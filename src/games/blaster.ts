@@ -30,9 +30,9 @@ class Blaster implements Game {
   sx = 320; lane = 1; shields = 3; score = 0; combo = 0; right = 0; asked = 0; qn = 0
   bolts: { x: number; y: number; hit?: boolean }[] = []
   al: Alien[] = []
-  boss: { P: WordProblem; steps: BQ[]; y: number; step: number; flash: number; dead: number; clean: boolean } | null = null
+  boss: { P: WordProblem; steps: BQ[]; y: number; s: number; step: number; flash: number; dead: number; clean: boolean } | null = null
   brief: { t: number } | null = null
-  msg: { t: string; c: string; life: number; wrap?: boolean } | null = null
+  msg: { t: string; c: string; life: number; wrap?: boolean; tip?: boolean } | null = null
   wait = 0.8; q: BQ | null = null; cool = 0; done = false; firstTry = true
   /** boss fight: where the answers start (just under the question), and whether new ones still need putting there */
   top = 220; place = false
@@ -52,11 +52,11 @@ class Blaster implements Game {
     } else {
       if (!this.boss) {
         const P = this.c.word()
-        this.boss = { P, steps: bossSteps(P), y: -140, step: 0, flash: 0, dead: 0, clean: true }
+        this.boss = { P, steps: bossSteps(P), y: -140, s: 2, step: 0, flash: 0, dead: 0, clean: true }
         this.brief = { t: 0 }; SFX.whoosh(); return
       }
       this.q = this.boss.steps[this.boss.step]
-      if (this.q.plan && this.c.support >= 4) this.msg = { t: 'Tip: ' + this.q.h, c: BLUE, life: 5, wrap: true }
+      if (this.q.plan && this.c.support >= 4) this.msg = { t: 'Tip: ' + this.q.h, c: BLUE, life: 99, wrap: true, tip: true }
       this.place = true
       this.spawn(250, (this.c.relaxed ? 12 : 17) * (this.q.plan ? 0.85 : 1) * (1 + 0.05 * lv(this.c)))
     }
@@ -112,8 +112,8 @@ class Blaster implements Game {
     this.sx += (LANES[this.lane] - this.sx) * Math.min(1, dt * 14); this.cool -= dt
     for (const s of this.stars) { s.y += s.s * 40 * dt; if (s.y > H) { s.y = 0; s.x = Math.random() * W } }
     const B = this.boss
-    // in an English fight the boss rises to the top edge, to leave room for the sentence and the answers
-    if (B && !B.dead) B.y += ((B.P.english && !this.brief ? 34 : 80) - B.y) * Math.min(1, dt * 3)
+    // once the fight starts the boss shrinks into the top-left corner, to leave the screen to the question and the answers
+    if (B && !B.dead) { const k = Math.min(1, dt * 3); B.y += ((this.brief ? 80 : 44) - B.y) * k; B.s += ((this.brief ? 2 : 1) - B.s) * k }
     if (B) B.flash = Math.max(0, B.flash - dt)
     if (this.brief) { this.brief.t += dt; return }
     if (this.wait > 0) { this.wait -= dt; if (this.wait <= 0) this.next() }
@@ -148,9 +148,11 @@ class Blaster implements Game {
     for (const s of this.stars) X.fillRect(Math.round(s.x), Math.round(s.y), s.s > 1.4 ? 3 : 2, s.s > 1.4 ? 3 : 2)
     const B = this.boss
     if (B) {
-      spr('boss', 110, Math.round(B.y + Math.sin(clock.t * 2) * 4), 0, { n: 2, flash: B.flash * 2, a: B.dead ? Math.max(0, 1 - (clock.t - B.dead)) : 1 })
+      // calm the busy backdrop so the sentence and the answers stand out
+      X.fillStyle = 'rgba(10,14,26,.4)'; X.fillRect(0, 0, W, H)
+      spr('boss', 58 + (B.s - 1) * 52, Math.round(B.y + Math.sin(clock.t * 2) * 2 * B.s), 0, { n: B.s, flash: B.flash * 2, a: B.dead ? Math.max(0, 1 - (clock.t - B.dead)) : 1 })
       if (!B.dead) {
-        const n = B.steps.length, bw = Math.min(50, 200 / n), by = Math.round(B.y) + 72
+        const n = B.steps.length, bw = Math.min(50, 200 / n), by = Math.round(B.y + 32 * B.s + 8)
         for (let i = 0; i < n; i++) { X.fillStyle = NAVY; X.fillRect(10 + i * (bw + 2), by, bw, 14); X.fillStyle = i < n - B.step ? CORAL : '#3b4560'; X.fillRect(12 + i * (bw + 2), by + 2, bw - 4, 10) }
         const fight = !!this.q && !this.brief
         if (fight) TP(`Hit ${B.step + 1} of ${B.steps.length}`, 12, by + 28, 15, SUN, 'left')
@@ -173,8 +175,14 @@ class Blaster implements Game {
           ql.forEach((l, i) => TP(l, 234, qy + i * (qs + 6), qs, this.q!.plan ? SUN : WHITE, 'left'))
           bottom = 12 + ph
         }
+        if (this.msg?.tip && fight) {
+          // the tip sits under the question, not across the answers' path
+          X.globalAlpha = Math.min(1, this.msg.life * 3)
+          bottom += 8 + pill(this.msg.t, 423, bottom + 8, 16, BLUE, WHITE, 10, 410, true).h
+          X.globalAlpha = 1
+        }
         // answers start just under the question, and clear of the boss's health bar
-        this.top = Math.max(bottom + 42, by + 70)
+        this.top = Math.max(bottom + 34, by + 66)
         if (this.place) { for (const al of this.al) al.y = this.top; this.place = false }
       }
     }
@@ -188,8 +196,9 @@ class Blaster implements Game {
       const x = al.x + Math.sin(al.wob) * 10, y = al.y
       X.globalAlpha = Math.max(0, al.a) * (al.wrong ? 0.45 : 1)
       if (al.ok && !this.firstTry && !this.done) { const g = Math.round(46 + Math.sin(clock.t * 8) * 4); X.fillStyle = 'rgba(240,165,69,.3)'; X.fillRect(x - g, y - g, g * 2, g * 2) }
-      spr(al.k, x, y, 0, { n: 2, flash: al.flash * 2 })
-      pill(al.val, x, y + 52, this.q?.plan ? 16 : 22, al.wrong ? '#ffd7d3' : WHITE, NAVY, 10, 146)
+      // smaller aliens in the boss fight, so the screen is less crowded
+      spr(al.k, x, y, 0, { n: B ? 1.4 : 2, flash: al.flash * 2 })
+      pill(al.val, x, y + (B ? 40 : 52), this.q?.plan ? 16 : 22, al.wrong ? '#ffd7d3' : WHITE, NAVY, 10, 146)
       if (al.wrong) TO('✗', x, y, 48, CORAL)
       X.globalAlpha = 1
     }
@@ -202,7 +211,7 @@ class Blaster implements Game {
     if (this.combo > 1) TO(`Combo ×${this.combo}`, 64, B ? 430 : 62, 18, SUN)
     for (let i = 0; i < 3; i++) heart(572 + i * 26, B ? 460 : 30, 22, i < this.shields)
     if (!B) TO(`${Math.min(this.qn, TOTAL)} / ${TOTAL}`, 600, 62, 16, WHITE)
-    if (this.msg) {
+    if (this.msg && !this.msg.tip) {
       X.globalAlpha = Math.min(1, this.msg.life * 3)
       if (this.msg.wrap) {
         const ls = wrap(this.msg.t, 500, 19)

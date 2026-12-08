@@ -310,7 +310,7 @@ export function grammarBoss(year: number): WordProblem {
   const steps: WordStep[] = faults.map((f) => {
     const m = f.make()
     return {
-      planPrompt: `${m.bad}\nWhat needs fixing?`, plan: f.label, planWrong: two(FAULTS.map((x) => x.label), [f.label]), planHint: `Look for this: ${m.hint}`,
+      planPrompt: `${m.bad}\nWhat needs fixing?`, plan: f.label, planWrong: two(FAULTS.map((x) => x.label), [f.label]), planHint: m.hint,
       calcPrompt: `${m.bad}\n${m.ask}`, expr: `${m.bad}\n${m.ask}`, answer: m.answer, wrong: m.wrong.filter((w) => w !== m.answer).slice(0, 2), numeric: 0,
     }
   })

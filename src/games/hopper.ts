@@ -1,5 +1,5 @@
 import {
-  X, W, NAVY, SUN, CORAL, TEAL, WHITE, PANEL, clock, shake, spr, ask, bg, TO, TP, pill, heart, fit, wrap, burst, ring, floatT, SFX, shuffle, speak,
+  askPill, X, W, NAVY, SUN, CORAL, TEAL, WHITE, PANEL, clock, shake, spr, ask, bg, TO, TP, pill, heart, fit, wrap, burst, ring, floatT, SFX, shuffle, speak,
   type Game, type GameCtx, type GameInfo,
 } from './engine'
 import type { WordProblem } from '../curriculum'
@@ -36,11 +36,11 @@ class Hopper implements Game {
       const q = this.c.q()
       return { prompt: ask(q.prompt), hint: q.hint, skill: q.skill, tier: q.tier, opts: q.choices.map((ch, i) => ({ label: ch, ok: ch === q.answer, broken: 0, x: XS[i] })) }
     }
-    if (!this.word) { this.word = this.c.word(); this.msg = { t: 'Summit! Read the story to finish the climb.', c: SUN, life: 3 }; SFX.whoosh() }
-    const k = this.rows.length - this.ROWS, s = this.word.steps[Math.floor(k / 2)]
+    if (!this.word) { this.word = this.c.word(); this.msg = { t: this.word.english ? 'Summit! Fix the sentences to finish the climb.' : 'Summit! Read the story to finish the climb.', c: SUN, life: 3 }; SFX.whoosh() }
+    const k = this.rows.length - this.ROWS, s = this.word.steps[Math.floor(k / 2)], en = !!this.word.english
     const plan = k % 2 === 0
     const opts = plan ? shuffle([s.plan, ...s.planWrong]) : shuffle([s.answer, ...s.wrong])
-    return { prompt: plan ? 'Which sum next?' : `${s.expr} = ?`, hint: plan ? s.planHint : `Work out ${s.expr}.`, plan, opts: opts.map((o, i) => ({ label: o, ok: o === (plan ? s.plan : s.answer), broken: 0, x: XS[i] })) }
+    return { prompt: plan ? (en ? s.planPrompt : 'Which sum next?') : ask(s.expr), hint: en ? s.planHint : plan ? s.planHint : `Work out ${s.expr}.`, plan, opts: opts.map((o, i) => ({ label: o, ok: o === (plan ? s.plan : s.answer), broken: 0, x: XS[i] })) }
   }
   get total() { return this.ROWS + (this.word ? this.word.steps.length * 2 : 2) }
   jump(i: number) {
@@ -154,7 +154,7 @@ class Hopper implements Game {
         while (ls.length > 5 && sz > 12) { sz--; ls = wrap(this.word.text, 460, sz) }
         ls.forEach((l, i) => TP(l, 126, 28 + i * (sz + 6), sz, WHITE, 'left'))
         TP('🔊', 582, 128, 14, WHITE)
-        pill(cur.prompt, 330, 164, fit(cur.prompt, 22, 440), cur.plan ? SUN : WHITE, NAVY, 16)
+        askPill(cur.prompt, 330, 172, 22, 480, cur.plan ? SUN : WHITE)
       } else {
         pill(cur.prompt, 330, 40, fit(cur.prompt, 32, 440), WHITE, NAVY, 20)
         if (this.limit) {
@@ -182,6 +182,7 @@ class Hopper implements Game {
 }
 
 export const HOPPER: GameInfo = {
+  english: true,
   id: 'hopper', name: 'Sky Hopper', hero: 'hero_robot', bg: 'bg_hopper',
   levelName: (l: number) => (l % 2 === 0 ? `Level ${l} · timed` : `Level ${l}`),
   harder: (l: number) => (l % 2 === 0 ? 'Same climb, now with a jump timer!' : 'A longer climb. No timer this time.'),

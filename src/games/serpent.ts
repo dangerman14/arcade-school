@@ -1,5 +1,5 @@
 import {
-  X, lv, W, NAVY, SUN, CORAL, TEAL, WHITE, clock, shake, bg, ask, solved, TO, TP, pill, heart, fit, burst, ring, floatT, SFX, R,
+  askPill, X, lv, W, NAVY, SUN, CORAL, TEAL, WHITE, clock, shake, bg, ask, solved, TO, TP, pill, heart, fit, burst, ring, floatT, SFX, R,
   type Game, type GameCtx, type GameInfo, type TQ,
 } from './engine'
 import type { ClassifyRound, Tier } from '../curriculum'
@@ -195,7 +195,7 @@ class Serpent implements Game {
       TO(`${ph.got} / ${ph.need}`, 600, 30, 20, WHITE)
     } else {
       const label = ask(ph.q.prompt)
-      pill(label, 330, 30, fit(label, 24, 400), WHITE, NAVY, 16)
+      askPill(label, 330, 34, 24, 440)
       TO(`${ph.n} / ${ph.of}`, 600, 30, 20, WHITE)
     }
     if (this.combo > 1) TO(`Combo ×${this.combo}`, 330, 68, 16, SUN)
@@ -231,6 +231,7 @@ class Serpent implements Game {
 }
 
 export const SERPENT: GameInfo = {
+  english: true,
   id: 'serpent', name: 'Number Serpent', hero: 'serpent', bg: 'bg_serpent',
   harder: 'The serpent moves faster.',
   how: ['Eat the numbers that match the rule.', 'Swipe, tap or use the arrow keys to steer.'],

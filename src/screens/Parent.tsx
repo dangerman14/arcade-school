@@ -7,6 +7,7 @@ import { ChildForm } from './ChildForm'
 import { Avatar } from '../ui/Px'
 import { SPELL_KEY, newSpell, setStar, summary, currentList, passList, type SpellState } from '../english/spelling'
 import { WORD, WORDS, PATTERN } from '../english/words'
+import { GRAMMAR, EN_KEY, EN_TOP, newEn, type EnState } from '../english/grammar'
 
 interface Props { fam: Family; store: Store; onBack: () => void; onChanged: () => Promise<void>; onSignOut: () => void; initialTab?: string }
 
@@ -104,7 +105,43 @@ function Reports({ fam, store }: { fam: Family; store: Store }) {
         <div className="card"><h3>Learning now</h3>{learning.length ? <ul>{learning.map((s) => <li key={s.id}>{s.title} <span className="muted small">Y{s.year} · stage {skills[s.id].tier} of 3 · {Math.round(skills[s.id].m * 100)}%</span></li>)}</ul> : <p className="muted">Nothing started yet.</p>}</div>
         <div className="card"><h3>Mastered</h3>{mastered.length ? <ul>{mastered.map((s) => <li key={s.id}>{s.title} <span className="muted small">Y{s.year}</span></li>)}</ul> : <p className="muted">None yet. A skill is mastered after reaching the hardest stage with high accuracy. It then comes back for spaced review.</p>}</div>
       </div>
+      <GrammarReport key={'g' + c.id} child={c} fam={fam} store={store} skills={skills} />
       <SpellReport key={c.id} child={c} fam={fam} store={store} />
+    </div>
+  )
+}
+
+/** Grammar and punctuation: the English level, and each skill's progress. */
+function GrammarReport({ child, fam, store, skills }: { child: Child; fam: Family; store: Store; skills: Record<string, SkillState> }) {
+  const [, bump] = useState(0)
+  const en = (fam.states[child.id]?.[EN_KEY] as EnState | undefined) ?? newEn(child.year_level)
+  const setYear = (wy: number) => {
+    const ne: EnState = { ...en, wy }
+    ;(fam.states[child.id] ??= {})[EN_KEY] = ne
+    void store.saveStates(child.id, { [EN_KEY]: ne })
+    bump((n) => n + 1)
+  }
+  const yp = yearProgress(skills, en.wy, GRAMMAR)
+  const mode = { maths: 'maths only', english: 'English only', mix: 'a mix of maths and English' }[en.subject]
+  return (
+    <div className="card">
+      <h3>Grammar and punctuation</h3>
+      <div className="row sp-level">
+        <label>English level{' '}
+          <select value={en.wy} onChange={(e) => setYear(+e.target.value)} style={{ width: 'auto' }}>
+            {Array.from({ length: EN_TOP }, (_, i) => i + 1).map((y) => <option key={y} value={y}>Year {y}</option>)}
+          </select>
+        </label>
+        <span>{yp.mastered} of {yp.total} Year {en.wy} skills mastered</span>
+      </div>
+      <p className="muted small">The arcade games are set to {mode}. {child.name} can switch between Maths, English and Mix above the games. English plays in Star Blaster, Banner Brawl, Catapult Keep, Sky Hopper and Number Serpent; the others stay maths. The level moves up by itself once most of a year is mastered.</p>
+      <table className="tbl">
+        <thead><tr><th>Skill</th><th>Year</th><th>Progress</th></tr></thead>
+        <tbody>{GRAMMAR.filter((s) => s.year <= en.wy + 1).map((s) => {
+          const k = skills[s.id]
+          return <tr key={s.id}><td>{s.title} <span className="muted small">{s.blurb}</span></td><td>{s.year}</td><td>{!k?.seen ? <span className="muted">not started</span> : k.mastered ? 'Mastered' : `Stage ${k.tier} of 3 · ${Math.round(k.m * 100)}% · ${Math.round((k.correct / k.seen) * 100)}% right`}</td></tr>
+        })}</tbody>
+      </table>
     </div>
   )
 }

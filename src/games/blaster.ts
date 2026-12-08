@@ -1,22 +1,26 @@
 import {
-  X, lv, W, H, NAVY, BLUE, SUN, CORAL, TEAL, WHITE, CREAM2, PANEL, INK, clock, shake, spr, ask, solved, bg, TO, TP, pill, heart, wrap, fit, burst, ring, floatT, SFX, speak, hush, shuffle,
+  X, lv, W, H, askPill, NAVY, BLUE, SUN, CORAL, TEAL, WHITE, CREAM2, PANEL, INK, clock, shake, spr, ask, solved, bg, TO, TP, pill, heart, wrap, burst, ring, floatT, SFX, speak, hush, shuffle,
   type Game, type GameCtx, type GameInfo, type TQ,
 } from './engine'
 import type { WordProblem } from '../curriculum'
 
-export interface BQ { plan: boolean; q: string; a: string; opts: string[]; h?: string; l?: string; skill?: string; tier?: 1 | 2 | 3 }
+export interface BQ { plan: boolean; en?: boolean; q: string; a: string; opts: string[]; h?: string; l?: string; skill?: string; tier?: 1 | 2 | 3 }
 interface Alien { i: number; x: number; y: number; v: number; val: string; ok: boolean; k: string; wob: number; wrong: boolean; flash: number; gone: boolean; flee: boolean; a: number }
 
 const LANES = [170, 320, 470]
 const TOTAL = 8
 
-/** A word problem as boss steps: for each step, choose the sum, then work it out. */
+/**
+ * A word problem as boss steps: for each step, choose the sum, then work it out.
+ * An English boss asks what kind of mistake each sentence has, then fixes it.
+ */
 export function bossSteps(P: WordProblem): BQ[] {
   const out: BQ[] = []
   P.steps.forEach((s, i) => {
     const last = i === P.steps.length - 1
-    out.push({ plan: true, q: P.steps.length > 1 ? (i === 0 ? 'Which sum do you need first?' : 'Which sum finishes it?') : 'Which sum solves it?', a: s.plan, opts: shuffle([s.plan, ...s.planWrong]), h: s.planHint })
-    out.push({ plan: false, l: last ? 'Finish it' : 'Work it out', q: s.expr, a: s.answer, opts: shuffle([s.answer, ...s.wrong]) })
+    const ask = P.english ? s.planPrompt : P.steps.length > 1 ? (i === 0 ? 'Which sum do you need first?' : 'Which sum finishes it?') : 'Which sum solves it?'
+    out.push({ plan: true, en: P.english, q: ask, a: s.plan, opts: shuffle([s.plan, ...s.planWrong]), h: s.planHint })
+    out.push({ plan: false, en: P.english, l: P.english ? 'Fix it' : last ? 'Finish it' : 'Work it out', q: s.expr, a: s.answer, opts: shuffle([s.answer, ...s.wrong]), h: P.english ? s.planHint : undefined })
   })
   return out
 }
@@ -70,7 +74,7 @@ class Blaster implements Game {
       if (this.firstTry) { this.combo++; this.right++; const pts = 100 + 50 * (this.combo - 1); this.score += pts; floatT('+' + pts, al.x, al.y - 40) }
       if (q.skill) this.c.report(q.skill, this.firstTry, q.tier!)
       this.al.forEach((o) => { if (o !== al) o.flee = true })
-      this.msg = { t: q.plan ? `Yes! ${q.a} is the right sum` : solved(q.q, q.a), c: TEAL, life: 1.3 }
+      this.msg = { t: q.plan ? (q.en ? `Yes! ${q.a}` : `Yes! ${q.a} is the right sum`) : solved(q.q, q.a), c: TEAL, life: 1.3 }
       const B = this.boss
       if (B) {
         B.flash = 0.4; B.step++; burst(320, B.y, [SUN, CORAL, WHITE], 30, 340)
@@ -120,7 +124,7 @@ class Blaster implements Game {
     if (!this.done && this.al.some((al) => !al.gone && !al.flee && al.y > 375)) {
       this.done = true
       const q = this.q!, c = this.al.find((a) => a.ok)!
-      this.msg = { t: q.plan ? `The sum was ${q.a}` : solved(q.q, q.a), c: CORAL, life: 1.8 }
+      this.msg = { t: q.plan ? (q.en ? `It needed: ${q.a}` : `The sum was ${q.a}`) : solved(q.q, q.a), c: CORAL, life: 1.8 }
       shake(10); SFX.bad(); this.combo = 0
       if (this.boss) this.boss.clean = false
       if (q.skill && this.firstTry) this.c.report(q.skill, false, q.tier!)
@@ -162,7 +166,7 @@ class Blaster implements Game {
     }
     if (this.q && !this.brief && (!B || !B.dead)) {
       const y = B ? 200 : 38, label = this.q.plan ? this.q.q : B ? `${this.q.l}: ${ask(this.q.q)}` : ask(this.q.q)
-      pill(label, 320, y, fit(label, B ? 22 : 34, 560), this.q.plan ? SUN : WHITE, NAVY, 20)
+      askPill(label, 320, y, B ? 22 : 34, 600, this.q.plan ? SUN : WHITE, NAVY, 20)
     }
     const laser = this.c.skins.laser
     for (const b of this.bolts) { X.globalAlpha = 0.45; X.fillStyle = laser; X.fillRect(b.x - 6, b.y - 20, 12, 40); X.globalAlpha = 1; X.fillStyle = '#fff2c4'; X.fillRect(b.x - 2, b.y - 18, 4, 36) }
@@ -223,6 +227,7 @@ class Blaster implements Game {
 }
 
 export const BLASTER: GameInfo = {
+  english: true,
   id: 'blaster', name: 'Star Blaster', hero: 'ship', bg: 'bg_space',
   harder: 'Aliens fly in faster.',
   how: ['Blast the alien carrying the right answer.', 'Then read the boss message to beat it.'],

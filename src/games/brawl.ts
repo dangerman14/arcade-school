@@ -1,5 +1,5 @@
 import {
-  X, lv, W, H, NAVY, SUN, CORAL, TEAL, WHITE, CREAM2, PANEL, INK, shake, spr, ask, solved, bg, TO, TP, pill, heart, fit, burst, ring, floatT, SFX, button, inRect, artH, artW, wrap, pstar,
+  askPill, X, lv, W, H, NAVY, SUN, CORAL, TEAL, WHITE, CREAM2, PANEL, INK, shake, spr, ask, solved, bg, TO, TP, pill, heart, fit, burst, ring, floatT, SFX, button, inRect, artH, artW, wrap, pstar,
   type Game, type GameCtx, type GameInfo, type TQ,
 } from './engine'
 import { DEF, CAP, ROUNDS, dealCards, applyCard, enemyArmy, plan, apply, outcome, autoOrder, type Unit, type Card, type Act, type Tier } from './brawlcore'
@@ -62,7 +62,8 @@ class Brawl implements Game {
       this.say(`${this.tier === 3 ? 'Gold' : 'Silver'} cards! Pick one.`, TIER_COL[this.tier], 2)
     } else {
       this.tier = 1; SFX.bad()
-      this.say(`${i < 0 ? 'Out of time!' : `Not ${this.q.choices[i]}.`} ${solved(ask(this.q.prompt), this.q.answer)}. ${this.q.hint}`, CORAL, 4.5)
+      const fix = solved(ask(this.q.prompt), this.q.answer)
+      this.say(`${i < 0 ? 'Out of time!' : `Not ${this.q.choices[i]}.`} ${/[.!?]$/.test(fix) ? fix : fix + '.'} ${this.q.hint}`, CORAL, 4.5)
     }
     this.cards = dealCards(this.army, this.tier); this.ph = 'cards'
   }
@@ -263,7 +264,7 @@ class Brawl implements Game {
   }
   drawQuestion() {
     const p = ask(this.q.prompt)
-    pill(p, W / 2, 368, fit(p, 26, 560), WHITE, NAVY, 16, 600)
+    askPill(p, W / 2, 368, 26, 600)
     // countdown: gold zone first, then silver, then bronze when it runs out
     const bx = 120, bw = 400, by = 394
     X.fillStyle = INK; X.fillRect(bx - 2, by - 2, bw + 4, 14)
@@ -362,6 +363,7 @@ class Brawl implements Game {
 }
 
 export const BRAWL: GameInfo = {
+  english: true,
   id: 'brawl', name: 'Banner Brawl', hero: 'u_knight', bg: 'bg_arena',
   how: ['Answer fast for gold cards, build your army,', 'then watch it battle. Beat the troll in round 5!'],
   blurb: 'Draft an army with quick answers: fast and right earns gold cards. Five battles, one troll warlord.',

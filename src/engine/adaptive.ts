@@ -69,16 +69,19 @@ const prereqsOk = (sk: Skill, st: States, wy: number) =>
 export interface Pick { skill: Skill; tier: Tier; why: 'focus' | 'review' | 'warmup' | 'fix' }
 
 /** The 3 skills the child is currently building at their working year. */
-export function focusSkills(st: States, wy: number, need: Need = 'choice'): Skill[] {
-  const yearSkills = SKILLS.filter((s) => s.year === wy && !st[s.id]?.mastered && fits(s, need) && prereqsOk(s, st, wy))
+export function focusSkills(st: States, wy: number, need: Need = 'choice', all: Skill[] = SKILLS): Skill[] {
+  const yearSkills = all.filter((s) => s.year === wy && !st[s.id]?.mastered && fits(s, need) && prereqsOk(s, st, wy))
   yearSkills.sort((a, b) => Number(!!st[b.id]?.seen) - Number(!!st[a.id]?.seen))
   return yearSkills.slice(0, 3)
 }
 
-/** Choose the next skill to practise: 60% focus, 25% due review / fixing gaps, 15% warm-up. */
-export function pickSkill(st: States, wy: number, need: Need = 'choice', now = Date.now(), rnd = Math.random): Pick {
-  const pool = SKILLS.filter((s) => fits(s, need))
-  const focus = focusSkills(st, wy, need)
+/**
+ * Choose the next skill to practise: 60% focus, 25% due review / fixing gaps, 15% warm-up.
+ * `all` is the subject's skills: maths by default, or the English grammar skills.
+ */
+export function pickSkill(st: States, wy: number, need: Need = 'choice', now = Date.now(), rnd = Math.random, all: Skill[] = SKILLS): Pick {
+  const pool = all.filter((s) => fits(s, need))
+  const focus = focusSkills(st, wy, need, all)
   const due = pool.filter((s) => st[s.id]?.mastered && st[s.id].due !== null && st[s.id].due! <= now)
   const gaps = pool.filter((s) => s.year < wy && !st[s.id]?.mastered && st[s.id] && st[s.id].seen >= 4 && st[s.id].m < 0.5)
   const easy = pool.filter((s) => s.year <= wy && (st[s.id]?.mastered || s.year < wy))
@@ -103,9 +106,9 @@ export function pickSkill(st: States, wy: number, need: Need = 'choice', now = D
   return { skill: s, tier: st[s.id]?.tier ?? 2, why: 'warmup' }
 }
 
-export function questionFor(st: States, wy: number, need: 'choice' | 'numeric' = 'choice', rnd = Math.random): Question & { tier: Tier } {
+export function questionFor(st: States, wy: number, need: 'choice' | 'numeric' = 'choice', rnd = Math.random, all: Skill[] = SKILLS): Question & { tier: Tier } {
   for (let i = 0; i < 25; i++) {
-    const p = pickSkill(st, wy, 'choice', Date.now(), rnd)
+    const p = pickSkill(st, wy, 'choice', Date.now(), rnd, all)
     const q = p.skill.q(p.tier)
     if (need !== 'numeric' || q.numeric) return { ...q, tier: p.tier }
   }
@@ -116,8 +119,8 @@ export function questionFor(st: States, wy: number, need: 'choice' | 'numeric' =
 export function lineFor(st: States, wy: number): NumberLineQ & { tier: Tier } {
   const p = pickSkill(st, wy, 'line'); return { ...p.skill.line!(p.tier), tier: p.tier }
 }
-export function classifyFor(st: States, wy: number): ClassifyRound & { tier: Tier } {
-  const p = pickSkill(st, wy, 'classify'); return { ...p.skill.classify!(p.tier), tier: p.tier }
+export function classifyFor(st: States, wy: number, all: Skill[] = SKILLS): ClassifyRound & { tier: Tier } {
+  const p = pickSkill(st, wy, 'classify', Date.now(), Math.random, all); return { ...p.skill.classify!(p.tier), tier: p.tier }
 }
 export function divisorsFor(st: States, wy: number): { skill: string; divisors: number[]; tier: Tier } {
   const p = pickSkill(st, wy, 'divide'); return { skill: p.skill.id, divisors: padDivisors(p.skill.divisors!), tier: p.tier }
@@ -134,17 +137,17 @@ export function padDivisors(ds: number[]): number[] {
 }
 
 /** Progress through a year: share of its skills mastered. */
-export function yearProgress(st: States, y: number) {
-  const ys = SKILLS.filter((s) => s.year === y)
+export function yearProgress(st: States, y: number, all: Skill[] = SKILLS) {
+  const ys = all.filter((s) => s.year === y)
   const mastered = ys.filter((s) => st[s.id]?.mastered).length
   const partial = ys.reduce((a, s) => a + (st[s.id]?.m ?? 0), 0)
   return { total: ys.length, mastered, pct: ys.length ? partial / ys.length : 0 }
 }
 
 /** Move up a year once 70% of the current one is mastered. */
-export function nextWorkingYear(st: States, wy: number): YearLevel {
-  const p = yearProgress(st, wy)
-  return (wy < 8 && p.mastered / p.total >= 0.7 ? wy + 1 : wy) as YearLevel
+export function nextWorkingYear(st: States, wy: number, all: Skill[] = SKILLS, top = 8): YearLevel {
+  const p = yearProgress(st, wy, all)
+  return (wy < top && p.total && p.mastered / p.total >= 0.7 ? wy + 1 : wy) as YearLevel
 }
 
 /** Initial working year when a child is added: one year below school year, so they start winning. */

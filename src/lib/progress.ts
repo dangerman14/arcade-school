@@ -5,15 +5,17 @@ import {
 } from '../engine/adaptive'
 import { xpFor, coinsFor, levelOf, dailyQuests, TROPHIES, QUEST_BONUS, equippedItem, MAX_GAME_LEVEL, LEVEL_STARS, type Quest, type QuestKind, type GoalMetric } from '../engine/rewards'
 import type { GameCtx, GameResult } from '../games/engine'
-import { skin } from '../games/engine'
+import { skin, fixedFor, type TQ } from '../games/engine'
+import { GAME } from '../games'
 import { SPELL_KEY, newSpell, record as spellRecord, setStar, passList, type SpellState } from '../english/spelling'
 import { PATTERN } from '../english/words'
+import { GRAMMAR, GRAMMAR_SKILL, grammarBoss, EN_KEY, EN_TOP, newEn, type EnState, type Subject } from '../english/grammar'
 import { today, type Child, type Family, type Goal, type Store, type Attempt, type AnyState } from './store'
 
 export interface Toast { id: number; kind: 'level' | 'mastered' | 'tier' | 'trophy' | 'quest' | 'goal' | 'year' | 'coins'; text: string; sub?: string }
 
-/** States that aren't maths skills: word-problem coaching and spelling. */
-const isWord = (k: string) => k.startsWith('words-') || k === SPELL_KEY
+/** States that aren't skills: word-problem coaching, spelling and English settings. */
+const isWord = (k: string) => k.startsWith('words-') || k === SPELL_KEY || k === EN_KEY
 const yesterday = () => { const d = new Date(Date.now() - 86_400_000); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 
 /** Everything that happens while one child is playing. Mutates the family in place and saves in the background. */
@@ -97,15 +99,20 @@ export class Progress {
     this.emit()
   }
   private events(skill: string, ev: LearnEvent[]) {
-    const s = SKILL[skill]
+    const en = GRAMMAR_SKILL[skill], s = SKILL[skill] ?? en
     if (!s) return
     if (ev.includes('tierUp')) this.toast('tier', 'Level up: ' + s.title, 'Questions get a bit harder now')
     if (ev.includes('mastered')) {
       this.child.stats = { ...this.child.stats, mastered: (this.child.stats.mastered ?? 0) + 1 }
       this.toast('mastered', 'Skill mastered!', s.title)
       this.goalAdd('mastered', 1)
-      const ny = nextWorkingYear(this.states, this.wy)
-      if (ny !== this.wy) { this.child.working_year = ny; this.toast('year', `Welcome to Year ${ny} skills!`, 'You have mastered most of the last level') }
+      if (en) {
+        const e = this.en(), ny = nextWorkingYear(this.states, e.wy, GRAMMAR, EN_TOP)
+        if (ny !== e.wy) { this.setEn({ ...e, wy: ny }); this.toast('year', `Welcome to Year ${ny} English!`, 'You have mastered most of the last level') }
+      } else {
+        const ny = nextWorkingYear(this.states, this.wy)
+        if (ny !== this.wy) { this.child.working_year = ny; this.toast('year', `Welcome to Year ${ny} skills!`, 'You have mastered most of the last level') }
+      }
       this.checkTrophies()
     }
   }
@@ -121,6 +128,31 @@ export class Progress {
     this.checkTrophies()
     this.emit()
   }
+  /* -------- English: grammar and punctuation -------- */
+  en(): EnState { return (this.fam.states[this.childId]?.[EN_KEY] as EnState) ?? newEn(this.child.year_level) }
+  private setEn(e: EnState) { (this.fam.states[this.childId] ??= {})[EN_KEY] = e; this.dirtyStates[EN_KEY] = e; this.save(); this.emit() }
+  setSubject(subject: Subject) { this.setEn({ ...this.en(), subject }) }
+  setEnYear(wy: number) { this.setEn({ ...this.en(), wy: Math.max(1, Math.min(EN_TOP, wy)) }) }
+  /** Does this game ask English this time? Only games built on plain questions can. */
+  private english(game: string) {
+    const sub = this.en().subject
+    return !!GAME[game]?.english && (sub === 'english' || (sub === 'mix' && Math.random() < 0.5))
+  }
+  /** A grammar question, with its corrected sentence registered for feedback. */
+  private enQ(): TQ {
+    const q = questionFor(this.states, this.en().wy, 'choice', Math.random, GRAMMAR)
+    if (q.fixed) fixedFor(q.prompt, q.fixed)
+    return q
+  }
+  /** A fix-the-sentence boss beaten. */
+  private enBoss(clean: boolean) {
+    const c = this.child
+    c.xp += clean ? 30 : 20; c.coins += 10
+    c.stats = { ...c.stats, coinsEarned: (c.stats.coinsEarned ?? 0) + 10 }
+    this.childDirty = true
+    this.emit()
+  }
+
   /* -------- spelling -------- */
   spell(): SpellState { return (this.fam.states[this.childId]?.[SPELL_KEY] as SpellState) ?? newSpell() }
   private setSpell(s: SpellState) { (this.fam.states[this.childId] ??= {})[SPELL_KEY] = s; this.dirtyStates[SPELL_KEY] = s; this.save(); this.emit() }
@@ -285,16 +317,17 @@ export class Progress {
   gameCtx(game: string, end: (r: GameResult) => void): GameCtx {
     const c = this.child, eq = c.equipped
     const ship = equippedItem(eq, 'ship'), hero = equippedItem(eq, 'hero'), archer = equippedItem(eq, 'archer')
+    let enBoss = false
     return {
-      q: () => questionFor(this.states, this.wy),
+      q: () => (this.english(game) ? this.enQ() : questionFor(this.states, this.wy)),
       qNumeric: () => questionFor(this.states, this.wy, 'numeric'),
       line: () => lineFor(this.states, this.wy),
-      classify: () => classifyFor(this.states, this.wy),
+      classify: () => (this.english(game) ? classifyFor(this.states, this.en().wy, GRAMMAR) : classifyFor(this.states, this.wy)),
       divisors: () => divisorsFor(this.states, this.wy),
-      word: () => wordProblem(this.band),
+      word: () => { enBoss = this.english(game); return enBoss ? grammarBoss(this.en().wy) : wordProblem(this.band) },
       support: this.word().support,
       report: (skill, correct, tier) => this.answer(skill, correct, tier, game),
-      reportWord: (clean) => this.wordSolved(clean),
+      reportWord: (clean) => (enBoss ? this.enBoss(clean) : this.wordSolved(clean)),
       skins: {
         ship: skin(ship.sprite!, ship.hue, ship.sat), laser: equippedItem(eq, 'laser').colour!, archer: skin(archer.sprite!, archer.hue, archer.sat),
         serpent: equippedItem(eq, 'serpent').colours!, hero: skin(hero.sprite!, hero.hue, hero.sat),

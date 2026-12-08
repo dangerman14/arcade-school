@@ -3,6 +3,7 @@ import type { Screen } from '../App'
 import { GAMES, levelName } from '../games'
 import { levelOf, rankOf, GOAL_METRICS, QUEST_BONUS } from '../engine/rewards'
 import { focusSkills, yearProgress } from '../engine/adaptive'
+import { GRAMMAR } from '../english/grammar'
 import { Avatar, Px } from '../ui/Px'
 
 export function TopBar({ p, go, back }: { p: Progress; go: (s: Screen) => void; back?: boolean }) {
@@ -32,6 +33,8 @@ export function Hub({ p, go, onSwitch }: { p: Progress; go: (s: Screen) => void;
   const allClaimed = quests.length > 0 && quests.every((q) => q.claimed)
   const played = p.child.stats.gamesPlayed ?? {}
   const word = p.word()
+  const en = p.en()
+  const enFocus = en.subject === 'english' ? focusSkills(p.states, en.wy, 'choice', GRAMMAR)[0] : undefined
 
   return (
     <div className="page hub">
@@ -45,8 +48,8 @@ export function Hub({ p, go, onSwitch }: { p: Progress; go: (s: Screen) => void;
           <span className="yearbar"><i style={{ width: `${Math.round(yp.pct * 100)}%` }} /></span>
         </div>
         <div className="mgrid">
-          <button className="mbtn learn" onClick={() => go({ s: 'learn', mode: 'lesson' })}>
-            <span className="mi">✎</span><b>Learn</b><span>{focus[0]?.title ?? 'Pick a skill'}</span>
+          <button className="mbtn learn" onClick={() => go({ s: 'learn', mode: en.subject === 'english' ? 'english' : 'lesson' })}>
+            <span className="mi">✎</span><b>Learn</b><span>{(enFocus ?? focus[0])?.title ?? 'Pick a skill'}</span>
           </button>
           <button className="mbtn words" onClick={() => go({ s: 'learn', mode: 'words' })}>
             <span className="mi">?!</span><b>Word problem</b><span>Coach level {5 - word.support} of 4</span>
@@ -61,14 +64,26 @@ export function Hub({ p, go, onSwitch }: { p: Progress; go: (s: Screen) => void;
       </section>
 
       <section>
-        <h2 className="sh">Arcade</h2>
+        <div className="arcade-head">
+          <h2 className="sh">Arcade</h2>
+          <div className="subject">
+            <span className="muted small">Questions</span>
+            <div className="seg">
+              {([['maths', 'Maths'], ['english', 'English'], ['mix', 'Mix']] as const).map(([k, label]) => (
+                <button key={k} className={en.subject === k ? 'on' : ''} aria-pressed={en.subject === k} onClick={() => p.setSubject(k)}>{label}</button>
+              ))}
+            </div>
+            {en.subject !== 'maths' && <span className="muted small">Grammar and punctuation, Year {en.wy}</span>}
+          </div>
+        </div>
         <div className="games">
           {GAMES.map((g) => (
-            <button key={g.id} className="game" onClick={() => go({ s: 'play', game: g.id })}>
+            <button key={g.id} className={`game ${en.subject === 'english' && !g.english ? 'mathsonly' : ''}`} onClick={() => go({ s: 'play', game: g.id })}>
               <span className="thumb" style={{ backgroundImage: `url(./art/${g.bg}.png)` }}>
                 {g.hero !== 'serpent' ? <Px k={g.id === 'blaster' ? 'ship' : g.id === 'hopper' ? 'hero_robot' : g.hero} h={g.id === 'vault' ? 64 : 72} /> : <span className="mini-snake"><i /><i /><i /><i /></span>}
               </span>
               <b>{g.name}</b>
+              {en.subject !== 'maths' && <span className={`badge ${g.english ? 'en' : ''}`}>{g.english ? (en.subject === 'mix' ? 'Maths + English' : 'English') : 'Maths only'}</span>}
               <span className="muted small">{g.blurb}</span>
               {played[g.id] ? <span className="badge">{levelName(g, p.gameLevel(g.id))} · played {played[g.id]}×</span> : p.gameLevel(g.id) > 1 ? <span className="badge">{levelName(g, p.gameLevel(g.id))}</span> : <span className="badge new">New</span>}
             </button>

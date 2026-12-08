@@ -1,4 +1,4 @@
-export type Strand = 'number' | 'algebra' | 'measurement' | 'space' | 'statistics' | 'probability'
+export type Strand = 'number' | 'algebra' | 'measurement' | 'space' | 'statistics' | 'probability' | 'grammar' | 'punctuation'
 export type Tier = 1 | 2 | 3
 export type YearLevel = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8
 
@@ -15,6 +15,8 @@ export interface Question {
   hint: string
   /** True when the answer is a plain number a keypad can type */
   numeric: boolean
+  /** English: the sentence written correctly, shown as feedback in place of the prompt with the answer filled in */
+  fixed?: string
 }
 
 /** Place-a-value-on-a-line round (Number Line Archer) */
@@ -52,6 +54,8 @@ export interface WordProblem {
   text: string
   steps: WordStep[]
   final: string
+  /** An English "fix the sentence" boss: plan steps ask what kind of mistake it is, not which sum */
+  english?: boolean
 }
 
 export interface Skill {

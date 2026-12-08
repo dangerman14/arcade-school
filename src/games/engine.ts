@@ -144,6 +144,15 @@ export function pill(s: string | number, x: number, y: number, sz: number, bgc =
   lines.forEach((l, i) => TP(l, x, y0 + 5 + lh * i + lh / 2, sz, fg))
   return { w, h }
 }
+/**
+ * A question pill: one line when it fits at a readable size, otherwise wrapped onto two lines, so a long
+ * English sentence stays big enough to read.
+ */
+export function askPill(s: string, x: number, y: number, sz: number, maxW: number, bgc = WHITE, fg = NAVY, pad = 16) {
+  const one = fit(s, sz, maxW - pad * 2)
+  if (one >= Math.min(18, sz)) return pill(s, x, y, one, bgc, fg, pad)
+  return pill(s, x, y, Math.max(15, Math.round(sz * 0.75)), bgc, fg, pad, maxW)
+}
 const HP = ['0110110', '1111111', '1111111', '0111110', '0011100', '0001000']
 export function heart(x: number, y: number, s: number, full: boolean) {
   const p = Math.max(2, Math.round(s / 8)), x0 = Math.round(x - 3.5 * p), y0 = Math.round(y - 3 * p)
@@ -268,6 +277,8 @@ export interface Game {
 }
 export interface GameInfo {
   id: string
+  /** Built on plain multiple-choice questions, so it can ask English (grammar and punctuation) too */
+  english?: boolean
   name: string
   hero: string
   how: string[]
@@ -286,6 +297,9 @@ export interface GameInfo {
 export const normAns = (s: string) => s.replace(/-/g, '−').replace(/\s+/g, '').replace(/^(−?\d+)\.0+$/, '$1').replace(/^(−?)\./, '$10.')
 
 /** "7 × 8" → "7 × 8 = ?"; leaves real questions ("Which is prime?", "? + 3 = 9") alone */
-export const ask = (p: string) => (p.includes('?') ? p : `${p} = ?`)
+export const ask = (p: string) => (p.includes('?') || p.includes('___') ? p : `${p} = ?`)
+/** English questions register their prompt's corrected sentence here (see Question.fixed), for feedback. */
+export const FIXED = new Map<string, string>()
+export function fixedFor(p: string, fixed: string) { if (FIXED.size > 300) FIXED.clear(); FIXED.set(p, fixed) }
 /** Prompt with its answer filled in, for feedback */
-export const solved = (p: string, a: string) => (/\?\s*$/.test(p) && !/=\s*\?\s*$/.test(p) ? `${p} ${a}` : p.includes('?') ? p.replace(/\?(?![^?]*\?)/, a) : `${p} = ${a}`)
+export const solved = (p: string, a: string) => FIXED.get(p) ?? (p.includes('___') ? p.replace('___', a) : /\?\s*$/.test(p) && !/=\s*\?\s*$/.test(p) ? `${p} ${a}` : p.includes('?') ? p.replace(/\?(?![^?]*\?)/, a) : `${p} = ${a}`)

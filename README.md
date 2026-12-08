@@ -20,6 +20,20 @@ Spelling and music are planned as further subjects.
   - Too easy? A list test (up to 8 words, one miss allowed) counts the whole list as learnt and moves on. Parents can also set the spelling level (Year 1–4) and skip a list.
   - Two voices: Maisie (British, the default) and Matilda (Australian). Each voice's clips are in `public/audio/<voice>/`.
   - Kids can star words to put them in "My words". Parents can add any listed word from the report.
+- **Grammar and punctuation, Years 1–4:** 22 skills from the Australian Curriculum Language strand. They cover:
+  - capital letters and end marks
+  - nouns, verbs, adjectives, adverbs and prepositions
+  - tense
+  - joining words
+  - pronouns
+  - contractions and apostrophes for owning
+  - commas in lists and after fronted adverbials
+  - speech marks
+  - their / there / they're
+
+  Above the games is a **Questions: Maths | English | Mix** switch. English plays in Star Blaster, Banner Brawl, Catapult Keep, Sky Hopper and Number Serpent ("Eat the NOUNS"). Their boss fights become "fix the sentence": first say what's wrong, then fix it. The other games stay maths.
+
+  The skills use the same adaptive engine as maths, with their own working year. There are English lessons in Learn, and an English level and skill report in the parent area.
 - **Arcade games:**
 
   | Game | Maths |
@@ -87,7 +101,7 @@ The site is published to GitHub Pages by `.github/workflows/pages.yml` on every 
 | `src/lib/` | Store (localStorage or Supabase) and `Progress`, which links answers to rewards |
 | `src/games/` | Canvas arcade engine and the games. Each game implements `Game` from `engine.ts`. |
 | `src/learn/` | Grid paper and digit recognition |
-| `src/english/` | Spelling word lists, the spaced-review scheduler and audio playback |
+| `src/english/` | Spelling (word lists, spaced-review scheduler, audio playback) and grammar and punctuation skills |
 | `src/screens/` | React screens |
 
 ## Credits

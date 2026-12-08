@@ -333,3 +333,9 @@ label.check input { width: 22px; min-height: 22px; }
 .sp-voice { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 14px; }
 .sp-voice .seg { margin: 0; }
 .sp-level { align-items: center; gap: 14px; flex-wrap: wrap; }
+.arcade-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.arcade-head .subject { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.arcade-head .seg { margin: 0; }
+.game.mathsonly { opacity: 0.6; }
+.badge.en { background: var(--teal); color: #0b1020; }
+.lesson .fixed { font-size: 22px; font-weight: 700; color: var(--teal); margin: 8px 0; }

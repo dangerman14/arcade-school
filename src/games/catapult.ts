@@ -1,6 +1,6 @@
 import Matter from 'matter-js'
 import {
-  X, lv, W, H, NAVY, BLUE, SUN, CORAL, TEAL, WHITE, CREAM2, PANEL, INK, clock, shake, spr, ask, solved, bg, TO, TP, pill, wrap, fit, tw, burst, ring, floatT, SFX, speak, hush, heart, shuffle,
+  askPill, X, lv, W, H, NAVY, BLUE, SUN, CORAL, TEAL, WHITE, CREAM2, PANEL, INK, clock, shake, spr, ask, solved, bg, TO, TP, pill, wrap, fit, tw, burst, ring, floatT, SFX, speak, hush, heart, shuffle,
   type Game, type GameCtx, type GameInfo,
 } from './engine'
 import { bossSteps, type BQ } from './blaster'
@@ -130,7 +130,7 @@ class Catapult implements Game {
     const pick = shuffle([...live]).slice(0, 3).sort((a, b) => a.x - b.x)
     this.flags = this.q.opts.map((label, i) => {
       const col = pick[i], top = this.top(col)
-      const w = Math.min(74, Math.max(44, tw(label, 18) + 16)), h = 26, x = col.x - w / 2, y = top - 46
+      const w = Math.min(96, Math.max(44, tw(label, 18) + 16)), h = 26, x = col.x - w / 2, y = top - 46
       const body = Bodies.rectangle(col.x, (y + top) / 2, w, top - y, { isStatic: true, isSensor: true, label: 'flag' })
       body.plugin = { flag: i }
       Composite.add(this.eng.world, body)
@@ -216,7 +216,7 @@ class Catapult implements Game {
       this.first = false; this.combo = 0
       f.shield = 1
       SFX.bad(); shake(5)
-      this.msg = { t: q.plan ? (q.h ?? 'Read the story again.') : `Not ${f.label}. ${q.h ?? ''}`.trim(), c: CORAL, life: 3 }
+      this.msg = { t: q.plan ? (q.h ?? (q.en ? 'Read the sentence again.' : 'Read the story again.')) : `Not ${f.label}. ${q.h ?? ''}`.trim(), c: CORAL, life: 3 }
       for (const o2 of this.flags) if (o2.ok) o2.shield = -1.6 // the right answer flashes
       setTimeout(() => this.fireCannon(), 450) // and the Keep Lord fires back
       setTimeout(() => this.reload(), 900)
@@ -348,7 +348,7 @@ class Catapult implements Game {
       if (s < 1) return
       X.fillStyle = NAVY; X.fillRect(f.x - 2, f.y - 2, f.w + 4, f.h + 4)
       X.fillStyle = glow ?? (aimed === i ? SUN : WHITE); X.fillRect(f.x, f.y, f.w, f.h)
-      TP(f.label, f.x + f.w / 2, f.y + f.h / 2, fit(f.label, 18, f.w - 8), NAVY)
+      TP(f.label, f.x + f.w / 2, f.y + f.h / 2, fit(f.label, 18, f.w - 8, 10), NAVY)
     })
   }
   drawCannon() {
@@ -398,11 +398,11 @@ class Catapult implements Game {
       TP('🔊', 612, 110, 14, WHITE)
       if (this.q && this.ph !== 'over') {
         const p = this.q.plan ? this.q.q : `${this.q.l ?? 'Work it out'}: ${ask(this.q.q)}`
-        pill(p, 390, 146, fit(p, 22, 440), this.q.plan ? SUN : WHITE, NAVY, 16)
+        askPill(p, 390, 146, 22, 480, this.q.plan ? SUN : WHITE)
       }
     } else if (this.ph !== 'brief' && this.ph !== 'over') {
       const p = ask(this.q.q)
-      pill(p, 390, 40, fit(p, 30, 440), WHITE, NAVY, 20)
+      askPill(p, 390, 44, 30, 480, WHITE, NAVY, 20)
     }
     for (let i = 0; i < HEARTS; i++) heart(18 + i * 24, 20, 18, i < this.hearts)
     pill(`Score ${this.score}`, 62, 52, 15, 'rgba(239,227,200,.92)')
@@ -512,6 +512,7 @@ class Catapult implements Game {
 }
 
 export const CATAPULT: GameInfo = {
+  english: true,
   id: 'catapult', name: 'Catapult Keep', hero: 'catapult', bg: 'bg_keep',
   how: ['Drag back and let go: hit the flag with the right answer.', 'Each hit breaks off a piece. Tap cannonballs to smash them!'],
   blurb: 'Smash the castle piece by piece with right answers while the Keep Lord fires back. Finish with a word-problem riddle.',

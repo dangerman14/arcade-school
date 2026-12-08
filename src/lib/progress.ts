@@ -3,7 +3,7 @@ import {
   record, newWordState, recordWord, questionFor, lineFor, classifyFor, divisorsFor, nextWorkingYear, yearProgress,
   type States, type SkillState, type WordState, type LearnEvent,
 } from '../engine/adaptive'
-import { xpFor, coinsFor, levelOf, dailyQuests, TROPHIES, QUEST_BONUS, equippedItem, type Quest, type QuestKind, type GoalMetric } from '../engine/rewards'
+import { xpFor, coinsFor, levelOf, dailyQuests, TROPHIES, QUEST_BONUS, equippedItem, MAX_GAME_LEVEL, LEVEL_STARS, type Quest, type QuestKind, type GoalMetric } from '../engine/rewards'
 import type { GameCtx, GameResult } from '../games/engine'
 import { skin } from '../games/engine'
 import { today, type Child, type Family, type Goal, type Store, type Attempt, type AnyState } from './store'
@@ -14,6 +14,9 @@ const isWord = (k: string) => k.startsWith('words-')
 const yesterday = () => { const d = new Date(Date.now() - 86_400_000); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 
 /** Everything that happens while one child is playing. Mutates the family in place and saves in the background. */
+/** A game's level after a run: `up` is the new level when this run raised it. */
+export interface LevelInfo { level: number; up: number | null; have: number; need: number; max: boolean }
+
 export class Progress {
   dirtyStates: Record<string, AnyState> = {}
   attempts: Attempt[] = []
@@ -117,9 +120,20 @@ export class Progress {
   }
   lessonDone() { this.child.stats = { ...this.child.stats, lessons: (this.child.stats.lessons ?? 0) + 1 }; this.questAdd('learn', 1); this.childDirty = true; this.save(); this.emit() }
 
-  gameEnd(game: string, r: GameResult) {
+  /** The child's level in one game, from 1. */
+  gameLevel(game: string) { return this.child.stats.gameLevel?.[game] ?? 1 }
+
+  /** Stars collected towards this game's next level. */
+  gameStars(game: string) { return this.child.stats.gameStars?.[game] ?? 0 }
+
+  /** Records a finished game, filling the level bar. Returns the level reached, the new level if it went up, and the bar. */
+  gameEnd(game: string, r: GameResult): LevelInfo {
     const c = this.child, st = { ...c.stats }
     st.stars = (st.stars ?? 0) + r.stars
+    const was = this.gameLevel(game)
+    let have = this.gameStars(game) + (r.stars >= 2 && was < MAX_GAME_LEVEL ? r.stars : 0), up: number | null = null
+    if (have >= LEVEL_STARS) { up = was + 1; have = 0; st.gameLevel = { ...(st.gameLevel ?? {}), [game]: up } }
+    st.gameStars = { ...(st.gameStars ?? {}), [game]: have }
     st.gamesPlayed = { ...(st.gamesPlayed ?? {}), [game]: (st.gamesPlayed?.[game] ?? 0) + 1 }
     if (r.boss) { st.bosses = (st.bosses ?? 0) + 1; this.questAdd('boss', 1); this.goalAdd('boss', 1) }
     c.stats = st
@@ -133,6 +147,7 @@ export class Progress {
     this.checkTrophies()
     this.save()
     this.emit()
+    return { level: was, up, have, need: LEVEL_STARS, max: was >= MAX_GAME_LEVEL }
   }
 
   /* -------- quests, goals, trophies -------- */
@@ -235,6 +250,7 @@ export class Progress {
         serpent: equippedItem(eq, 'serpent').colours!, hero: skin(hero.sprite!, hero.hue, hero.sat),
       },
       relaxed: !!c.settings.relaxed,
+      level: this.gameLevel(game),
       end,
     }
   }

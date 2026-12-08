@@ -1,13 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  W, H, NAVY, SUN, WHITE, CREAM2, PANEL, INK, setCtx, X, clock, spr, TO, TP, star, fxUpdate, fxDraw, clearFx, loadArt, audio, SFX, hush,
+  W, H, NAVY, SUN, WHITE, CREAM2, PANEL, INK, TEAL, levelName, setCtx, button, inRect, fit as fitText, X, clock, spr, TO, TP, star, fxUpdate, fxDraw, clearFx, loadArt, audio, SFX, hush,
   type Game, type GameCtx, type GameInfo, type GameResult,
 } from '../games/engine'
+import type { LevelInfo } from '../lib/progress'
 
 interface Props {
   info: GameInfo
   makeCtx: (end: (r: GameResult) => void) => GameCtx
-  onResult: (r: GameResult) => void
+  /** Records the result and fills the game's level bar. */
+  onResult: (r: GameResult) => LevelInfo
+  /** The child's current level in this game. */
+  level: () => number
+  /** Another game to suggest on the results screen. */
+  other: GameInfo
+  onSwitch: (id: string) => void
   onExit: () => void
   muted: boolean
   setMuted: (m: boolean) => void
@@ -16,13 +23,16 @@ interface Props {
 
 type St = 'menu' | 'play' | 'over'
 
-export function GameHost({ info, makeCtx, onResult, onExit, muted, setMuted, serpent }: Props) {
+type Res = GameResult & { t: number; lv: LevelInfo }
+type Btn = { id: 'again' | 'other' | 'all'; x: number; y: number; w: number; h: number }
+
+export function GameHost({ info, makeCtx, onResult, level, other, onSwitch, onExit, muted, setMuted, serpent }: Props) {
   const cv = useRef<HTMLCanvasElement>(null)
   const box = useRef<HTMLDivElement>(null)
-  const S = useRef<{ st: St; g: Game | null; res: (GameResult & { t: number }) | null; raf: number; t0: number }>({ st: 'menu', g: null, res: null, raf: 0, t0: 0 })
+  const S = useRef<{ st: St; g: Game | null; res: Res | null; raf: number; t0: number; btns: Btn[]; pending: Btn['id'] | null }>({ st: 'menu', g: null, res: null, raf: 0, t0: 0, btns: [], pending: null })
   const [full, setFull] = useState(false)
-  const props = useRef({ makeCtx, onResult, info, serpent })
-  props.current = { makeCtx, onResult, info, serpent }
+  const props = useRef({ makeCtx, onResult, info, serpent, level, other, onSwitch, onExit })
+  props.current = { makeCtx, onResult, info, serpent, level, other, onSwitch, onExit }
   audio.muted = muted
 
   useEffect(() => {
@@ -39,34 +49,58 @@ export function GameHost({ info, makeCtx, onResult, onExit, muted, setMuted, ser
       s.g = g; s.res = null; s.st = 'play'
       g.init(props.current.makeCtx((r) => {
         if (s.st !== 'play' || s.g !== g) return
-        s.st = 'over'; s.res = { ...r, t: clock.t }
-        props.current.onResult(r)
+        s.st = 'over'; s.res = { ...r, t: clock.t, lv: props.current.onResult(r) }
       }))
       SFX.whoosh()
       c.focus({ preventScroll: true })
     }
+    const pulse = (label: string, y: number, w: number) => {
+      const k = 1 + Math.sin(clock.t * 5) * 0.04
+      X.save(); X.translate(320, y); X.scale(k, k)
+      X.fillStyle = INK; X.fillRect(-w / 2 - 4, -34, w + 8, 64); X.fillStyle = '#9a5a1c'; X.fillRect(-w / 2, -26, w, 52); X.fillStyle = SUN; X.fillRect(-w / 2, -30, w, 50)
+      TP(label, 0, -4, fitText(label, 24, w - 20), NAVY)
+      X.restore()
+    }
     const overlay = () => {
       X.fillStyle = 'rgba(10,14,26,.6)'; X.fillRect(0, 0, W, H)
-      X.fillStyle = WHITE; X.fillRect(86, 56, 468, 368); X.fillStyle = NAVY; X.fillRect(90, 60, 460, 360); X.fillStyle = PANEL; X.fillRect(90, 60, 460, 6)
       const info = props.current.info
       if (s.st === 'menu') {
+        X.fillStyle = WHITE; X.fillRect(86, 56, 468, 368); X.fillStyle = NAVY; X.fillRect(90, 60, 460, 360); X.fillStyle = PANEL; X.fillRect(90, 60, 460, 6)
         if (info.hero === 'serpent') {
           const cols = props.current.serpent
           for (let i = 0; i < 7; i++) { const x = 240 + i * 24, y = 150 + Math.sin(clock.t * 4 - i * 0.7) * 14; X.fillStyle = NAVY; X.fillRect(x - 12, y - 12, 26, 26); X.fillStyle = cols[i % cols.length]; X.fillRect(x - 10, y - 10, 22, 22) }
-        } else spr(info.hero, 320, 150 + Math.sin(clock.t * 3) * 6, info.hero === 'vault_door' ? 110 : 120)
-        TO(info.name, 320, 240, 42, SUN)
-        info.how.forEach((l, i) => TP(l, 320, 284 + i * 26, 19, CREAM2))
-      } else if (s.res) {
-        const r = s.res
-        TO(r.title, 320, 112, 38, SUN)
-        for (let i = 0; i < 3; i++) { const p = Math.min(1, Math.max(0, (clock.t - r.t) * 3 - i * 0.6)); star(250 + i * 70, 180 - (i === 1 ? 12 : 0), 34 * (0.5 + 0.5 * p), i < r.stars && p >= 1) }
-        r.lines.forEach((l, i) => TP(l, 320, 252 + i * 28, 19, CREAM2))
+        } else spr(info.hero, 320, 140 + Math.sin(clock.t * 3) * 6, info.hero === 'vault_door' ? 100 : 110)
+        TO(info.name, 320, 226, 42, SUN)
+        TP(levelName(info, props.current.level()), 320, 260, 18, TEAL)
+        info.how.forEach((l, i) => TP(l, 320, 292 + i * 26, 19, CREAM2))
+        pulse('Tap to play', 380, 200)
+        return
       }
-      const k = 1 + Math.sin(clock.t * 5) * 0.04
-      X.save(); X.translate(320, 370); X.scale(k, k)
-      X.fillStyle = INK; X.fillRect(-104, -34, 208, 64); X.fillStyle = '#9a5a1c'; X.fillRect(-100, -26, 200, 52); X.fillStyle = SUN; X.fillRect(-100, -30, 200, 50)
-      TP(s.st === 'menu' ? 'Tap to play' : 'Play again', 0, -4, 24, NAVY)
-      X.restore()
+      const r = s.res
+      if (!r) return
+      X.fillStyle = WHITE; X.fillRect(66, 20, 508, 440); X.fillStyle = NAVY; X.fillRect(70, 24, 500, 432); X.fillStyle = PANEL; X.fillRect(70, 24, 500, 6)
+      TO(r.title, 320, 66, fitText(r.title, 36, 460), SUN)
+      for (let i = 0; i < 3; i++) { const p = Math.min(1, Math.max(0, (clock.t - r.t) * 3 - i * 0.6)); star(250 + i * 70, 124 - (i === 1 ? 12 : 0), 32 * (0.5 + 0.5 * p), i < r.stars && p >= 1) }
+      r.lines.forEach((l, i) => TP(l, 320, 178 + i * 26, 18, CREAM2))
+      const ly = 178 + r.lines.length * 26 + 18
+      const lv = r.lv
+      if (lv.up) { TO(`${levelName(info, lv.up)} unlocked!`, 320, ly + 4, 28, SUN); TP(typeof info.harder === 'function' ? info.harder(lv.up) : info.harder, 320, ly + 34, 16, CREAM2) }
+      else if (lv.max) TP(`Top level ${lv.level}. You've mastered ${info.name}!`, 320, ly + 10, 17, TEAL)
+      else {
+        // level bar: one slot per star needed
+        const n = lv.need, sw = 26, x0 = 320 - (n * sw) / 2 + sw / 2 + 40
+        TP(`Level ${lv.level}`, x0 - 64, ly + 8, 18, TEAL)
+        for (let i = 0; i < n; i++) star(x0 + i * sw, ly + 8, 11, i < lv.have)
+        TP(r.stars >= 2 ? `${n - lv.have} more star${n - lv.have === 1 ? '' : 's'} to level ${lv.level + 1}` : 'Runs with 2 or 3 stars fill the level bar', 320, ly + 36, 15, CREAM2)
+      }
+      // Buttons: play again (or the next level), try another game, back to all games
+      pulse(r.lv.up ? `Play level ${r.lv.up} ▶` : 'Play again', 352, 280)
+      const o = props.current.other
+      s.btns = [
+        { id: 'again', x: 180, y: 318, w: 280, h: 60 },
+        { id: 'other', ...button(`Try ${o.name}`, 92, 398, 220, 44, TEAL, WHITE, 18) },
+        { id: 'all', ...button('All games', 328, 398, 220, 44, '#cfc3a5', NAVY, 18) },
+      ]
     }
     const draw = () => {
       setCtx(ctx)
@@ -95,21 +129,41 @@ export function GameHost({ info, makeCtx, onResult, onExit, muted, setMuted, ser
     const down = (e: PointerEvent) => {
       e.preventDefault()
       const [x, y] = pos(e)
-      if (s.st !== 'play') { if (s.st === 'over' && s.res && clock.t - s.res.t < 0.8) return; start(); return }
+      if (s.st === 'menu') { start(); return }
+      if (s.st === 'over') {
+        if (!s.res || clock.t - s.res.t < 0.8) return
+        const b = s.btns.find((r) => inRect(x, y, r))
+        if (b?.id === 'again') start()
+        // Leaving the game waits for the click, so the same tap can't land on the next screen.
+        else if (b) s.pending = b.id
+        return
+      }
       // Keep receiving moves and the release even if a drag leaves the canvas.
       if (c.setPointerCapture) try { c.setPointerCapture(e.pointerId) } catch { /* pointer already gone */ }
       s.g?.tap(x, y)
+    }
+    const click = () => {
+      const p = s.pending
+      s.pending = null
+      if (p === 'other') props.current.onSwitch(props.current.other.id)
+      else if (p === 'all') props.current.onExit()
     }
     const up = (e: PointerEvent) => { if (s.st === 'play' && s.g?.up) { const [x, y] = pos(e); s.g.up(x, y) } }
     const move = (e: PointerEvent) => { if (s.st === 'play' && s.g?.move && (e.pointerType === 'mouse' || e.buttons > 0)) { const [x, y] = pos(e); s.g.move(x, y, e.buttons > 0) } }
     const key = (e: KeyboardEvent) => {
       if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' ', 'Enter', 'Backspace'].includes(e.key)) e.preventDefault()
-      if (s.st !== 'play') { if (e.key === ' ' || e.key === 'Enter') start(); return }
+      if (s.st !== 'play') {
+        if (s.st === 'over' && s.res && clock.t - s.res.t < 0.8) return
+        if (e.key === ' ' || e.key === 'Enter') start()
+        else if (e.key === 'Escape' && s.st === 'over') props.current.onExit()
+        return
+      }
       s.g?.key(e.key, e.shiftKey)
     }
     c.addEventListener('pointerdown', down)
     c.addEventListener('pointerup', up)
     c.addEventListener('pointercancel', up)
+    c.addEventListener('click', click)
     c.addEventListener('pointermove', move)
     c.addEventListener('keydown', key)
     const io = new IntersectionObserver((es) => { vis = es[0].isIntersecting; if (vis) run(); else stop() })
@@ -123,7 +177,7 @@ export function GameHost({ info, makeCtx, onResult, onExit, muted, setMuted, ser
     return () => {
       alive = false; stop(); io.disconnect(); ro.disconnect(); hush()
       document.removeEventListener('visibilitychange', vc)
-      c.removeEventListener('pointerdown', down); c.removeEventListener('pointerup', up); c.removeEventListener('pointercancel', up); c.removeEventListener('pointermove', move); c.removeEventListener('keydown', key)
+      c.removeEventListener('pointerdown', down); c.removeEventListener('pointerup', up); c.removeEventListener('pointercancel', up); c.removeEventListener('click', click); c.removeEventListener('pointermove', move); c.removeEventListener('keydown', key)
       s.g = null; s.st = 'menu'; clearFx()
     }
   }, [])

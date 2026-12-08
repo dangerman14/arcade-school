@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { LocalStore, cloudAvailable, getCloud, type Family, type Store } from './lib/store'
 import { Progress, type Toast } from './lib/progress'
-import { GAME } from './games'
+import { GAME, suggestGame } from './games'
 import { equippedItem } from './engine/rewards'
 import { Auth } from './screens/Auth'
 import { Profiles } from './screens/Profiles'
@@ -118,6 +118,9 @@ export default function App() {
         info={info}
         makeCtx={(end) => prog.gameCtx(screen.game, end)}
         onResult={(r) => prog.gameEnd(screen.game, r)}
+        level={() => prog.gameLevel(screen.game)}
+        other={suggestGame(prog.child.stats.gamesPlayed ?? {}, screen.game)}
+        onSwitch={(id) => { void prog.flush(); go({ s: 'play', game: id }) }}
         onExit={() => { void prog.flush(); go({ s: 'hub' }) }}
         muted={muted}
         setMuted={setMuted}

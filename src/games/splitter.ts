@@ -1,5 +1,5 @@
 import {
-  X, W, NAVY, BLUE, SUN, CORAL, TEAL, WHITE, INK, clock, shake, spr, bg, TO, TP, pill, heart, tw, artH, burst, ring, floatT, SFX, R, pick,
+  X, lv, W, NAVY, BLUE, SUN, CORAL, TEAL, WHITE, INK, clock, shake, spr, bg, TO, TP, pill, heart, tw, artH, burst, ring, floatT, SFX, R, pick,
   type Game, type GameCtx, type GameInfo,
 } from './engine'
 import type { Tier } from '../curriculum'
@@ -27,13 +27,13 @@ class Splitter implements Game {
   }
   update(dt: number) {
     if (this.over) return
-    const sp = (this.c.relaxed ? 15 : 21) * (1 + 0.15 * (this.wave - 1))
+    const sp = (this.c.relaxed ? 15 : 21) * (1 + 0.15 * (this.wave - 1)) * (1 + 0.08 * lv(this.c))
     if (this.spawned < this.per) {
       this.spawnT -= dt
       if (this.spawnT <= 0) {
         const d = pick(this.btn), q = this.tier === 1 ? R(2, 10) : this.tier === 2 ? R(3, 12) : R(6, 15)
         this.mons.push({ x: 700, n: d * q, mini: false, k: pick(['slime1', 'slime2']), b: Math.random() * 6, fl: 0 })
-        this.spawned++; this.spawnT = (this.c.relaxed ? 6 : 4.8) - 0.4 * (this.wave - 1)
+        this.spawned++; this.spawnT = Math.max(2.4, (this.c.relaxed ? 6 : 4.8) - 0.4 * (this.wave - 1) - 0.2 * lv(this.c))
       }
     }
     for (const m of this.mons) { m.x -= sp * dt * (m.mini ? 1.7 : 1); m.b += dt * (m.mini ? 12 : 7); m.fl = Math.max(0, m.fl - dt) }
@@ -128,6 +128,7 @@ class Splitter implements Game {
 
 export const SPLITTER: GameInfo = {
   id: 'splitter', name: 'Splitter Defence', hero: 'slime1', bg: 'bg_meadow',
+  harder: 'Monsters march faster and closer together.',
   how: ['Pick a divider that splits the monster', 'into equal groups with nothing left over.'],
   blurb: 'Defend the tower by splitting monsters into equal groups. Division, factors and remainders.',
   make: () => new Splitter(),

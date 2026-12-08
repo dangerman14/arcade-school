@@ -47,7 +47,13 @@ export function dailyQuests(seed: string): Quest[] {
 
 /* ---------------- Trophies ---------------- */
 
-export interface ChildStats { questions?: number; correct?: number; bosses?: number; stars?: number; bestCombo?: number; days?: number; words?: number; lessons?: number; mastered?: number; coinsEarned?: number; gamesPlayed?: Record<string, number> }
+export interface ChildStats { questions?: number; correct?: number; bosses?: number; stars?: number; bestCombo?: number; days?: number; words?: number; lessons?: number; mastered?: number; coinsEarned?: number; gamesPlayed?: Record<string, number>; gameLevel?: Record<string, number>; gameStars?: Record<string, number> }
+
+/**
+ * Each game has its own level, 1 to MAX_GAME_LEVEL. A level bar fills with the stars from
+ * runs that earned 2 or 3 stars; LEVEL_STARS fills it, so levelling takes at least two good runs.
+ */
+export const MAX_GAME_LEVEL = 10, LEVEL_STARS = 6
 export interface Trophy { id: string; name: string; desc: string; icon: string; test: (s: ChildStats, extra: { streak: number; yearsDone: number[] }) => boolean }
 
 export const TROPHIES: Trophy[] = [

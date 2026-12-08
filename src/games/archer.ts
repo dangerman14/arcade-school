@@ -1,5 +1,5 @@
 import {
-  X, NAVY, SUN, CORAL, TEAL, WHITE, clock, spr, bg, TO, pill, fit, burst, ring, floatT, SFX,
+  X, lv, NAVY, SUN, CORAL, TEAL, WHITE, clock, spr, bg, TO, pill, fit, burst, ring, floatT, SFX,
   type Game, type GameCtx, type GameInfo,
 } from './engine'
 import type { NumberLineQ, Tier } from '../curriculum'
@@ -119,7 +119,9 @@ class Archer implements Game {
       X.strokeStyle = 'rgba(239,227,200,.8)'; X.lineWidth = 2; X.beginPath(); X.moveTo(...TIP1); X.lineTo(...BOW); X.lineTo(...TIP2); X.stroke()
       return
     }
-    const ok = this.shot.land !== null, pts = this.shot.pts
+    // Higher levels show less of the arc (and no landing marker), so the estimate matters more.
+    const ok = this.shot.land !== null, all = this.shot.pts, d = lv(this.c)
+    const pts = all.slice(0, Math.ceil(all.length * [1, 0.75, 0.6, 0.5, 0.4, 0.33][Math.min(5, d)]))
     X.globalAlpha = ok ? 1 : 0.45
     for (let k = 3; k < pts.length; k += 3) {
       const x = Math.round(pts[k][0]), y = Math.round(pts[k][1])
@@ -127,7 +129,7 @@ class Archer implements Game {
       X.fillStyle = WHITE; X.fillRect(x - 3, y - 3, 6, 6)
     }
     X.globalAlpha = 1
-    if (ok) {
+    if (ok && d < 2) {
       const x = this.shot.land!
       X.beginPath(); X.moveTo(x - 10, LY - 28); X.lineTo(x + 10, LY - 28); X.lineTo(x, LY - 14); X.closePath(); X.fillStyle = CORAL; X.fill()
       X.strokeStyle = NAVY; X.lineWidth = 2; X.stroke()
@@ -198,6 +200,7 @@ class Archer implements Game {
 
 export const ARCHER: GameInfo = {
   id: 'archer', name: 'Number Line Archer', hero: 'archer', bg: 'bg_field',
+  harder: 'You see less of the aiming arc.',
   how: ['Drag back to draw the bow. The dotted arc', 'shows where it lands. Let go to shoot!'],
   blurb: 'Estimate where numbers, fractions, decimals and negatives sit on a number line.',
   make: () => new Archer(),

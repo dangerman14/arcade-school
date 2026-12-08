@@ -1,5 +1,5 @@
 import {
-  X, NAVY, SUN, CORAL, TEAL, WHITE, CREAM2, PANEL, INK, clock, shake, spr, ask, solved, bg, TO, TP, pill, heart, fit, wrap, burst, ring, floatT, SFX, button, inRect, normAns,
+  X, lv, NAVY, SUN, CORAL, TEAL, WHITE, CREAM2, PANEL, INK, clock, shake, spr, ask, solved, bg, TO, TP, pill, heart, fit, wrap, burst, ring, floatT, SFX, button, inRect, normAns,
   type Game, type GameCtx, type GameInfo, type TQ,
 } from './engine'
 
@@ -64,7 +64,7 @@ class Vault implements Game {
       }
       return
     }
-    if (!this.c.relaxed) this.alert += dt / (50 + 10 * this.vault)
+    if (!this.c.relaxed) this.alert += (dt * (1 + 0.12 * lv(this.c))) / (50 + 10 * this.vault)
     if (this.alert >= 1) {
       this.lives--; this.alert = 0.35; shake(14); SFX.bad()
       this.msg = { t: this.lives > 0 ? 'Spotted! The guard chased you off. Keep going!' : 'Caught!', c: CORAL, life: 2.4 }
@@ -137,6 +137,7 @@ class Vault implements Game {
 
 export const VAULT: GameInfo = {
   id: 'vault', name: 'Vault Breaker', hero: 'vault_door', bg: 'bg_vault',
+  harder: 'The guard comes sooner.',
   how: ['Type each answer on the keypad to crack', 'a lock. Open 3 vaults before you are caught!'],
   blurb: 'Type the answers yourself: no choices to guess from. Crack the locks before the guard arrives.',
   make: () => new Vault(),

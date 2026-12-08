@@ -120,7 +120,17 @@ export function classifyFor(st: States, wy: number): ClassifyRound & { tier: Tie
   const p = pickSkill(st, wy, 'classify'); return { ...p.skill.classify!(p.tier), tier: p.tier }
 }
 export function divisorsFor(st: States, wy: number): { skill: string; divisors: number[]; tier: Tier } {
-  const p = pickSkill(st, wy, 'divide'); return { skill: p.skill.id, divisors: p.skill.divisors!, tier: p.tier }
+  const p = pickSkill(st, wy, 'divide'); return { skill: p.skill.id, divisors: padDivisors(p.skill.divisors!), tier: p.tier }
+}
+
+/**
+ * Splitter needs a real choice: a skill with fewer than 3 dividers (halving only uses 2)
+ * gets the friendliest extra ones, so the child still has to check which split works.
+ */
+export function padDivisors(ds: number[]): number[] {
+  const out = [...ds]
+  for (const d of [2, 5, 10, 3, 4]) if (out.length < 3 && !out.includes(d)) out.push(d)
+  return out
 }
 
 /** Progress through a year: share of its skills mastered. */

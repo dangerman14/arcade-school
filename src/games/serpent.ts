@@ -1,5 +1,5 @@
 import {
-  X, W, NAVY, SUN, CORAL, TEAL, WHITE, clock, shake, bg, ask, solved, TO, TP, pill, heart, fit, burst, ring, floatT, SFX, R,
+  X, lv, W, NAVY, SUN, CORAL, TEAL, WHITE, clock, shake, bg, ask, solved, TO, TP, pill, heart, fit, burst, ring, floatT, SFX, R,
   type Game, type GameCtx, type GameInfo, type TQ,
 } from './engine'
 import type { ClassifyRound, Tier } from '../curriculum'
@@ -25,7 +25,7 @@ class Serpent implements Game {
 
   init(c: GameCtx) {
     this.c = c
-    this.stepT = c.relaxed ? 0.21 : 0.17
+    this.stepT = (c.relaxed ? 0.21 : 0.17) * Math.max(0.6, 1 - 0.04 * lv(c))
     const mid = Math.floor((TOP + ROWS) / 2)
     this.body = [3, 2, 1, 0].map((i) => ({ x: 4 + i, y: mid }))
     this.prev = this.body.map((p) => ({ ...p }))
@@ -219,6 +219,7 @@ class Serpent implements Game {
 
 export const SERPENT: GameInfo = {
   id: 'serpent', name: 'Number Serpent', hero: 'serpent', bg: 'bg_serpent',
+  harder: 'The serpent moves faster.',
   how: ['Eat the numbers that match the rule.', 'Swipe, tap or use the arrow keys to steer.'],
   blurb: 'Steer the serpent to gobble numbers that fit the rule: multiples, primes, fractions and more.',
   make: () => new Serpent(),

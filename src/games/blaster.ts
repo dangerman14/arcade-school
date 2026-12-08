@@ -1,5 +1,5 @@
 import {
-  X, W, H, NAVY, BLUE, SUN, CORAL, TEAL, WHITE, CREAM2, PANEL, INK, clock, shake, spr, ask, solved, bg, TO, TP, pill, heart, wrap, fit, burst, ring, floatT, SFX, speak, hush, shuffle,
+  X, lv, W, H, NAVY, BLUE, SUN, CORAL, TEAL, WHITE, CREAM2, PANEL, INK, clock, shake, spr, ask, solved, bg, TO, TP, pill, heart, wrap, fit, burst, ring, floatT, SFX, speak, hush, shuffle,
   type Game, type GameCtx, type GameInfo, type TQ,
 } from './engine'
 import type { WordProblem } from '../curriculum'
@@ -40,7 +40,7 @@ class Blaster implements Game {
       this.qn++
       const t: TQ = this.c.q()
       this.q = { plan: false, q: t.prompt, a: t.answer, opts: t.choices, h: t.hint, skill: t.skill, tier: t.tier }
-      this.spawn(100, (this.c.relaxed ? 26 : 34) * (1 + this.qn * 0.04))
+      this.spawn(100, (this.c.relaxed ? 26 : 34) * (1 + this.qn * 0.04) * (1 + 0.08 * lv(this.c)))
     } else {
       if (!this.boss) {
         const P = this.c.word()
@@ -49,7 +49,7 @@ class Blaster implements Game {
       }
       this.q = this.boss.steps[this.boss.step]
       if (this.q.plan && this.c.support >= 4) this.msg = { t: 'Tip: ' + this.q.h, c: BLUE, life: 5, wrap: true }
-      this.spawn(250, (this.c.relaxed ? 12 : 17) * (this.q.plan ? 0.85 : 1))
+      this.spawn(250, (this.c.relaxed ? 12 : 17) * (this.q.plan ? 0.85 : 1) * (1 + 0.05 * lv(this.c)))
     }
     this.asked++
   }
@@ -223,6 +223,7 @@ class Blaster implements Game {
 
 export const BLASTER: GameInfo = {
   id: 'blaster', name: 'Star Blaster', hero: 'ship', bg: 'bg_space',
+  harder: 'Aliens fly in faster.',
   how: ['Blast the alien carrying the right answer.', 'Then read the boss message to beat it.'],
   blurb: 'Answer to blast aliens, then read the boss transmission and plan the sums to win.',
   make: () => new Blaster(),

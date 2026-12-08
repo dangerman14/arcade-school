@@ -1,6 +1,6 @@
 import type { Progress } from '../lib/progress'
 import type { Screen } from '../App'
-import { GAMES } from '../games'
+import { GAMES, levelName } from '../games'
 import { levelOf, rankOf, GOAL_METRICS, QUEST_BONUS } from '../engine/rewards'
 import { focusSkills, yearProgress } from '../engine/adaptive'
 import { Avatar, Px } from '../ui/Px'
@@ -67,7 +67,7 @@ export function Hub({ p, go, onSwitch }: { p: Progress; go: (s: Screen) => void;
               </span>
               <b>{g.name}</b>
               <span className="muted small">{g.blurb}</span>
-              {played[g.id] ? <span className="badge">Played {played[g.id]}×</span> : <span className="badge new">New</span>}
+              {played[g.id] ? <span className="badge">{levelName(g, p.gameLevel(g.id))} · played {played[g.id]}×</span> : <span className="badge new">New</span>}
             </button>
           ))}
         </div>

@@ -9,3 +9,11 @@ import type { GameInfo } from './engine'
 export const GAMES: GameInfo[] = [BLASTER, HOPPER, SERPENT, VAULT, SPLITTER, ARCHER]
 export const GAME: Record<string, GameInfo> = Object.fromEntries(GAMES.map((g) => [g.id, g]))
 export type { GameInfo, GameCtx, GameResult } from './engine'
+export { levelName } from './engine'
+
+/** Another game to try next: the one played least, then the next in the list after this one. */
+export function suggestGame(played: Record<string, number>, current: string): GameInfo {
+  const at = GAMES.findIndex((g) => g.id === current)
+  const order = GAMES.map((_, i) => GAMES[(at + 1 + i) % GAMES.length]).filter((g) => g.id !== current)
+  return order.reduce((best, g) => ((played[g.id] ?? 0) < (played[best.id] ?? 0) ? g : best), order[0])
+}

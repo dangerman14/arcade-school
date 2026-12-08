@@ -228,9 +228,14 @@ export interface GameCtx {
   skins: GameSkins
   /** gentle mode: no time pressure */
   relaxed: boolean
+  /** This game's level for the child (1 = starting level). */
+  level: number
   end(r: GameResult): void
 }
 export interface GameResult { title: string; stars: number; lines: string[]; boss?: boolean; words?: number }
+/** Game level, 1 and up: each game turns it into speed, timers or less help. */
+export const levelName = (g: { levelName?: (l: number) => string }, l: number) => (g.levelName ? g.levelName(l) : `Level ${l}`)
+export const lv = (c: { level: number }) => Math.max(0, c.level - 1)
 export interface Game {
   init(ctx: GameCtx): void
   update(dt: number): void
@@ -250,6 +255,10 @@ export interface GameInfo {
   make: () => Game
   /** minimum working year that makes sense (Vault needs typing) */
   minYear?: number
+  /** What gets harder as the game's level goes up, shown on level up (may depend on the new level). */
+  harder: string | ((level: number) => string)
+  /** How to name a level, if not just "Level N". */
+  levelName?: (level: number) => string
 }
 
 /** Normalise typed answers: hyphen → minus sign, strip spaces and trailing .0 */

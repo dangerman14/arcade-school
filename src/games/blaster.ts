@@ -8,6 +8,8 @@ export interface BQ { plan: boolean; en?: boolean; q: string; a: string; opts: s
 interface Alien { i: number; x: number; y: number; v: number; val: string; ok: boolean; k: string; wob: number; wrong: boolean; flash: number; gone: boolean; flee: boolean; a: number }
 
 const LANES = [170, 320, 470]
+/** about how long a child needs to read a short line: a second and a half, plus a third of a second a word, at most six */
+const readTime = (t: string) => Math.min(6, 1.5 + t.split(/\s+/).length / 3)
 const TOTAL = 8
 
 /**
@@ -36,13 +38,15 @@ class Blaster implements Game {
   wait = 0.8; q: BQ | null = null; cool = 0; done = false; firstTry = true
   /** boss fight: where the answers start (just under the question), and whether new ones still need putting there */
   top = 220; place = false
+  /** seconds the answers wait before they start falling: time to read a tip or a hint */
+  hold = 0
   stars = Array.from({ length: 60 }, () => ({ x: Math.random() * W, y: Math.random() * H, s: Math.random() * 1.8 + 0.4 }))
   bb: [number, string][] = []
 
   init(c: GameCtx) { this.c = c }
 
   next() {
-    this.al = []; this.done = false; this.firstTry = true
+    this.al = []; this.done = false; this.firstTry = true; this.hold = 0
     if (this.qn < TOTAL) {
       this.qn++
       const t: TQ = this.c.q()
@@ -56,7 +60,7 @@ class Blaster implements Game {
         this.brief = { t: 0 }; SFX.whoosh(); return
       }
       this.q = this.boss.steps[this.boss.step]
-      if (this.q.plan && this.c.support >= 4) this.msg = { t: 'Tip: ' + this.q.h, c: BLUE, life: 99, wrap: true, tip: true }
+      if (this.q.plan && this.c.support >= 4) { this.msg = { t: 'Tip: ' + this.q.h, c: BLUE, life: 99, wrap: true, tip: true }; this.hold = readTime(this.msg.t) }
       this.place = true
       this.spawn(250, (this.c.relaxed ? 12 : 17) * (this.q.plan ? 0.85 : 1) * (1 + 0.05 * lv(this.c)))
     }
@@ -95,6 +99,7 @@ class Blaster implements Game {
       if (this.boss) this.boss.clean = false
       if (this.firstTry) { this.firstTry = false; this.loseShield() }
       this.msg = q.plan ? { t: q.h ?? '', c: CORAL, life: 4, wrap: true } : { t: q.h ? q.h : `Not ${al.val}.`, c: CORAL, life: 2.4, wrap: true }
+      if (q.h) this.hold = Math.max(this.hold, Math.min(this.msg.life, readTime(q.h)))
     }
   }
   loseShield() {
@@ -122,9 +127,10 @@ class Blaster implements Game {
       for (const al of this.al) if (!al.gone && !al.flee && !b.hit && Math.abs(b.x - al.x) < 40 && Math.abs(b.y - al.y) < 36) { b.hit = true; this.hit(al) }
     }
     this.bolts = this.bolts.filter((b) => !b.hit && b.y > -30)
+    this.hold = Math.max(0, this.hold - dt)
     for (const al of this.al) {
       al.wob += dt * 3; al.flash = Math.max(0, al.flash - dt)
-      if (al.flee) { al.y -= 320 * dt; al.a -= dt * 2 } else { al.a = Math.min(1, al.a + dt * 4); if (!al.gone && !this.done) al.y += al.v * dt }
+      if (al.flee) { al.y -= 320 * dt; al.a -= dt * 2 } else { al.a = Math.min(1, al.a + dt * 4); if (!al.gone && !this.done && !this.hold) al.y += al.v * dt }
     }
     if (!this.done && this.al.some((al) => !al.gone && !al.flee && al.y > 375)) {
       this.done = true

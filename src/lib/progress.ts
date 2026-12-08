@@ -6,7 +6,8 @@ import {
 import { xpFor, coinsFor, levelOf, dailyQuests, TROPHIES, QUEST_BONUS, equippedItem, MAX_GAME_LEVEL, LEVEL_STARS, type Quest, type QuestKind, type GoalMetric } from '../engine/rewards'
 import type { GameCtx, GameResult } from '../games/engine'
 import { skin } from '../games/engine'
-import { SPELL_KEY, newSpell, record as spellRecord, setStar, type SpellState } from '../english/spelling'
+import { SPELL_KEY, newSpell, record as spellRecord, setStar, passList, type SpellState } from '../english/spelling'
+import { PATTERN } from '../english/words'
 import { today, type Child, type Family, type Goal, type Store, type Attempt, type AnyState } from './store'
 
 export interface Toast { id: number; kind: 'level' | 'mastered' | 'tier' | 'trophy' | 'quest' | 'goal' | 'year' | 'coins'; text: string; sub?: string }
@@ -142,6 +143,18 @@ export class Progress {
   }
   starWord(word: string, star: boolean) { this.setSpell(setStar(this.spell(), word, star)) }
   setSpellList(id: string | undefined) { this.setSpell({ ...this.spell(), list: id }) }
+  setSpellVoice(voice: string) { this.setSpell({ ...this.spell(), voice }) }
+  /** A list test passed: the list counts as learnt (apart from words just missed), with a reward. */
+  passSpellList(id: string, missed: string[]) {
+    this.setSpell(passList(this.spell(), id, missed))
+    const c = this.child
+    const lvl = levelOf(c.xp).level
+    c.xp += 50; c.coins += 20; c.stats = { ...c.stats, coinsEarned: (c.stats.coinsEarned ?? 0) + 20 }
+    this.toast('mastered', 'List passed!', `${PATTERN[id]?.title ?? 'Spelling list'}: +50 XP, +20 coins`)
+    if (levelOf(c.xp).level > lvl) this.toast('level', `Level ${levelOf(c.xp).level}!`, 'New items may be unlocked in the shop')
+    this.childDirty = true
+    this.save(); this.emit()
+  }
 
   lessonDone() { this.child.stats = { ...this.child.stats, lessons: (this.child.stats.lessons ?? 0) + 1 }; this.questAdd('learn', 1); this.childDirty = true; this.save(); this.emit() }
 

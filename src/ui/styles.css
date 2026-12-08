@@ -328,3 +328,8 @@ label.check input { width: 22px; min-height: 22px; }
   .sp-box { width: 40px; height: 50px; font-size: 34px; }
   .sp-word { font-size: 40px; }
 }
+.sp-test { display: flex; gap: 14px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-top: 14px; padding: 12px 14px; border: 2px dashed var(--line); }
+.sp-test > div { flex: 1 1 260px; }
+.sp-voice { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 14px; }
+.sp-voice .seg { margin: 0; }
+.sp-level { align-items: center; gap: 14px; flex-wrap: wrap; }

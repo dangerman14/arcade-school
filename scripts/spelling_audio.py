@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
 """Make the spelling audio with Inworld TTS: one clip per word (public/audio/w) and one per sentence (public/audio/s).
 
-Run from the repo root:  npm run audio:spelling
-Existing clips are kept, so only new or changed words are sent. Delete a clip to remake it
-(or delete public/audio/w and public/audio/s to re-record everything after changing VOICE or MODEL).
+Run from the repo root:  npm run audio:spelling            (Maisie, the default voice)
+                         npm run audio:spelling -- Matilda inworld-tts-2   (another voice and model)
+Each voice has its own folder, public/audio/<voice>/w and /s; a new voice also needs adding to VOICES in
+src/english/audio.ts. Existing clips are kept, so only new or changed words are sent. Delete a clip to remake it.
 Auth: set INWORLD_KEY to the "Basic (Base64)" key from the Inworld portal. (In a session whose network
 proxy adds the key, leave it unset.) The key is only used here; it never goes into the site.
 """
 import array, base64, json, math, os, shutil, subprocess, sys, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
-VOICE, MODEL = 'Maisie', 'inworld-tts-1.5-max'  # British voices are tagged 'british' in GET /tts/v1/voices
-OUT = os.path.join(os.path.dirname(__file__), '..', 'public', 'audio')
+# British voices are tagged 'british' in GET /tts/v1/voices
+VOICE = sys.argv[1] if len(sys.argv) > 1 else 'Maisie'
+MODEL = sys.argv[2] if len(sys.argv) > 2 else 'inworld-tts-1.5-max'
+OUT = os.path.join(os.path.dirname(__file__), '..', 'public', 'audio', VOICE.lower())
 KEY = os.environ.get('INWORLD_KEY')
 
 

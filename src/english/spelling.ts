@@ -17,24 +17,42 @@ export interface WordProg {
 export interface SpellState {
   kind: 'spell'
   w: Record<string, WordProg>
-  /** list (pattern) chosen to work through; otherwise the next one for the child's year */
+  /** list (pattern) chosen to work through; otherwise the next one for the spelling year */
   list?: string
+  /** spelling year (1 to 4) a parent set; otherwise the child's school year */
+  year?: number
+  /** voice id (see VOICES in audio.ts); otherwise the default */
+  voice?: string
 }
 export const SPELL_KEY = 'spell'
 export const MASTERED = 5
+/** A brand-new word spelt right first time goes straight to this box: one more right check, about a week later, masters it. */
+export const KNEW = 4
 /** days until a word in box b comes back */
 const GAP = [0, 1, 2, 4, 8, 16]
 export const SESSION = 10
+/** Words in a list test, and how many may be missed and still pass */
+export const TEST_SIZE = 8
+export const testMisses = (n: number) => (n >= 6 ? 1 : 0)
+
+/** Not tried yet. (A starred word that hasn't been tried is still new.) */
+const isNew = (p: WordProg | undefined) => !p || (!p.n && p.b === 0)
+const listWords = (id: string) => WORDS.filter((w) => w.pattern === id)
+export const spellYear = (s: SpellState, schoolYear: number) => Math.max(1, Math.min(4, s.year ?? schoolYear))
 
 export const newSpell = (): SpellState => ({ kind: 'spell', w: {} })
 /** Today as a day number, in local time. */
 export const dayNum = (d = new Date()) => Math.floor((d.getTime() - d.getTimezoneOffset() * 60_000) / 86_400_000)
 
-/** Record a word that was tested: right first time moves it up a box, a miss sends it back to box 1 for tomorrow. */
+/**
+ * Record a word that was tested: right first time moves it up a box, a miss sends it back to box 1 for tomorrow.
+ * A word right on its very first try is one they already knew, so it jumps to box KNEW.
+ */
 export function record(s: SpellState, word: string, right: boolean, day = dayNum()): SpellState {
   const p: WordProg = { ...(s.w[word] ?? { b: 0, due: day, n: 0, ok: 0, miss: 0 }) }
+  const first = !p.n
   p.n++
-  if (right) { p.ok++; p.b = Math.min(MASTERED, p.b + 1); p.due = day + GAP[p.b] }
+  if (right) { p.ok++; p.b = first ? Math.max(KNEW, p.b) : Math.min(MASTERED, p.b + 1); p.due = day + GAP[p.b] }
   else { p.miss++; p.b = 1; p.due = day + 1 }
   return { ...s, w: { ...s.w, [word]: p } }
 }
@@ -43,15 +61,36 @@ export function setStar(s: SpellState, word: string, star: boolean): SpellState 
   return { ...s, w: { ...s.w, [word]: p } }
 }
 
-/** The list to learn new words from: the chosen one, else the first in the child's year with words not yet tried. */
-export function currentList(s: SpellState, year: number): string {
-  if (s.list && PATTERNS.some((p) => p.id === s.list)) return s.list
-  const y = Math.max(1, Math.min(4, year))
-  const open = PATTERNS.find((p) => p.year >= y && WORDS.some((w) => w.pattern === p.id && !s.w[w.w]?.n))
-  return (open ?? PATTERNS.filter((p) => p.year === y).at(-1)!).id
+/**
+ * The list to learn new words from: the first with words not tried yet, starting at the chosen list or else at
+ * the spelling year's first list.
+ */
+export function currentList(s: SpellState, schoolYear: number): string {
+  const chosen = s.list ? PATTERNS.findIndex((p) => p.id === s.list) : -1
+  const from = chosen >= 0 ? chosen : PATTERNS.findIndex((p) => p.year >= spellYear(s, schoolYear))
+  const open = PATTERNS.slice(from).find((p) => listWords(p.id).some((w) => isNew(s.w[w.w])))
+  return (open ?? PATTERNS.at(-1)!).id
 }
 
-export type Mode = { kind: 'auto' } | { kind: 'list'; id: string } | { kind: 'starred' }
+/**
+ * Count a whole list as known: every word in it is mastered, apart from `keep` (words just missed, which carry on
+ * as normal). Mastered words still come back for a check in a couple of weeks. Used when a list test is passed,
+ * or a parent skips a list.
+ */
+export function passList(s: SpellState, id: string, keep: string[] = [], day = dayNum()): SpellState {
+  const w = { ...s.w }
+  for (const x of listWords(id)) {
+    if (keep.includes(x.w) || (w[x.w]?.b ?? 0) >= MASTERED) continue
+    w[x.w] = { ...(w[x.w] ?? { n: 0, ok: 0, miss: 0 }), b: MASTERED, due: day + GAP[MASTERED] }
+  }
+  // a list chosen and then passed: carry on from the list after it
+  const next = PATTERNS[PATTERNS.findIndex((p) => p.id === id) + 1]?.id
+  return { ...s, w, list: s.list === id ? next : s.list }
+}
+/** Did a list test pass? */
+export const testPassed = (results: { right: boolean }[]) => results.length > 0 && results.filter((r) => !r.right).length <= testMisses(results.length)
+
+export type Mode = { kind: 'auto' } | { kind: 'list'; id: string } | { kind: 'starred' } | { kind: 'test'; id: string }
 
 /**
  * Words for one practice session. Auto: some starred words, then words due for review, then new words from the
@@ -62,17 +101,22 @@ export function pickSession(s: SpellState, year: number, mode: Mode = { kind: 'a
   const byDue = (a: SpellWord, b: SpellWord) => (prog(a)?.due ?? 0) - (prog(b)?.due ?? 0) || (prog(a)?.b ?? 0) - (prog(b)?.b ?? 0)
   const starred = WORDS.filter((w) => prog(w)?.star).sort(byDue)
   if (mode.kind === 'starred') return starred.slice(0, size)
+  if (mode.kind === 'test') {
+    // words from the list not yet mastered, in a random order
+    const ws = listWords(mode.id).filter((w) => (prog(w)?.b ?? 0) < MASTERED).map((w) => [Math.random(), w] as const)
+    return ws.sort((a, b) => a[0] - b[0]).slice(0, TEST_SIZE).map(([, w]) => w)
+  }
   if (mode.kind === 'list') {
-    const ws = WORDS.filter((w) => w.pattern === mode.id)
-    const fresh = ws.filter((w) => !prog(w)?.n), learning = ws.filter((w) => prog(w)?.n && prog(w)!.b < MASTERED).sort(byDue)
+    const ws = listWords(mode.id)
+    const fresh = ws.filter((w) => isNew(prog(w))), learning = ws.filter((w) => prog(w)?.n && prog(w)!.b < MASTERED).sort(byDue)
     const rest = ws.filter((w) => !fresh.includes(w) && !learning.includes(w))
     return [...fresh, ...learning, ...rest].slice(0, Math.min(size, ws.length))
   }
   const out: SpellWord[] = []
   const add = (ws: SpellWord[], n: number) => { for (const w of ws) { if (out.length >= size || n <= 0) break; if (!out.includes(w)) { out.push(w); n-- } } }
-  const due = WORDS.filter((w) => prog(w)?.n && prog(w)!.due <= day && !prog(w)!.star).sort(byDue)
+  const due = WORDS.filter((w) => !isNew(prog(w)) && prog(w)!.due <= day && !prog(w)!.star).sort(byDue)
   const start = PATTERNS.findIndex((p) => p.id === currentList(s, year))
-  const fresh = PATTERNS.slice(start).flatMap((p) => WORDS.filter((w) => w.pattern === p.id && !prog(w)?.n))
+  const fresh = PATTERNS.slice(start).flatMap((p) => listWords(p.id).filter((w) => isNew(prog(w))))
   add(starred, 3)
   add(due, 3)
   add(fresh, size)

@@ -7,7 +7,16 @@ export const GAP_MS = 1200
 let el: HTMLAudioElement | null = null
 let run = 0
 
-const url = (kind: 'w' | 's', word: string) => `./audio/${kind}/${audioName(word)}.mp3`
+/** Voices with a full set of clips, in public/audio/<id>/. The first is the default. */
+export const VOICES = [
+  { id: 'maisie', name: 'Maisie', accent: 'British' },
+  { id: 'matilda', name: 'Matilda', accent: 'Australian' },
+] as const
+let voice: string = VOICES[0].id
+/** Choose the voice; an unknown id falls back to the default. */
+export function setVoice(id: string | undefined) { voice = VOICES.some((v) => v.id === id) ? id! : VOICES[0].id }
+
+const url = (kind: 'w' | 's', word: string) => `./audio/${voice}/${kind}/${audioName(word)}.mp3`
 
 /** One element, reused: on iPad, a sound element unlocked by a tap can keep playing later without one. */
 function player() {

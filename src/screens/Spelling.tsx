@@ -1,26 +1,28 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Progress } from '../lib/progress'
 import type { Screen } from '../App'
 import { TopBar } from './Hub'
 import { WORDS, PATTERN, PATTERNS, focusRange, type SpellWord } from '../english/words'
-import { pickSession, currentList, compare, summary, MASTERED, type Mode } from '../english/spelling'
-import { sayTest, sayWord, saySentence, stop } from '../english/audio'
+import { pickSession, currentList, compare, summary, spellYear, testPassed, testMisses, MASTERED, TEST_SIZE, type Mode } from '../english/spelling'
+import { sayTest, sayWord, saySentence, stop, setVoice, VOICES } from '../english/audio'
 
-type View = { v: 'home' } | { v: 'practice'; words: SpellWord[]; label: string } | { v: 'bank' }
+type View = { v: 'home' } | { v: 'practice'; words: SpellWord[]; label: string; test?: string } | { v: 'bank' }
 
 export function Spelling({ p, go }: { p: Progress; go: (s: Screen) => void }) {
   const [view, setView] = useState<View>({ v: 'home' })
   useEffect(() => () => stop(), [])
-  const year = Math.max(1, Math.min(4, p.child.year_level))
+  // the school year: a spelling year a parent set is applied inside the spelling functions
+  const year = p.child.year_level
+  setVoice(p.spell().voice)
   const start = (mode: Mode, label: string) => {
     const words = pickSession(p.spell(), year, mode)
-    if (words.length) setView({ v: 'practice', words, label })
+    if (words.length) setView({ v: 'practice', words, label, test: mode.kind === 'test' ? mode.id : undefined })
   }
   return (
     <div className="page spell">
       <TopBar p={p} go={go} back />
       {view.v === 'home' && <Home p={p} year={year} start={start} bank={() => setView({ v: 'bank' })} />}
-      {view.v === 'practice' && <Practice key={view.words.map((w) => w.w).join()} p={p} words={view.words} label={view.label} done={() => setView({ v: 'home' })} again={() => start({ kind: 'auto' }, 'Practice')} />}
+      {view.v === 'practice' && <Practice key={view.words.map((w) => w.w).join()} p={p} year={year} words={view.words} label={view.label} test={view.test} done={() => setView({ v: 'home' })} again={() => start({ kind: 'auto' }, 'Practice')} />}
       {view.v === 'bank' && <Bank p={p} year={year} back={() => setView({ v: 'home' })} start={start} />}
     </div>
   )
@@ -29,6 +31,8 @@ export function Spelling({ p, go }: { p: Progress; go: (s: Screen) => void }) {
 /* ---------------- Home ---------------- */
 function Home({ p, year, start, bank }: { p: Progress; year: number; start: (m: Mode, label: string) => void; bank: () => void }) {
   const s = p.spell(), sum = summary(s), list = PATTERN[currentList(s, year)]
+  const testable = pickSession(s, year, { kind: 'test', id: list.id }).length
+  const voice = s.voice ?? VOICES[0].id
   return (
     <>
       <section className="card sp-home">
@@ -41,13 +45,31 @@ function Home({ p, year, start, bank }: { p: Progress; year: number; start: (m: 
           <button className="btn big ghost" onClick={bank}>Word bank</button>
         </div>
         <p className="muted small">You hear the word, then a sentence with it, then the word again. Tap ★ on any word to add it to My words, and it will come up more often.</p>
+        {testable > 0 && (
+          <div className="sp-test">
+            <div>
+              <b>Too easy?</b> Take the test for this list: spell {testable} words. Get {testable - testMisses(testable) === testable ? 'them all' : `${testable - testMisses(testable)} of ${testable}`} right first time and you move on to the next list.
+            </div>
+            <button className="btn" onClick={() => start({ kind: 'test', id: list.id }, 'List test')}>Take the list test</button>
+          </div>
+        )}
+        <div className="sp-voice">
+          <span className="muted small">Voice</span>
+          <div className="seg">
+            {VOICES.map((v) => (
+              <button key={v.id} className={v.id === voice ? 'on' : ''} onClick={() => { p.setSpellVoice(v.id); setVoice(v.id); void sayWord(WORDS.find((w) => w.pattern === list.id)!.w) }}>
+                {v.name} <span className="small">· {v.accent}</span>
+              </button>
+            ))}
+          </div>
+        </div>
       </section>
       <div className="cols">
         <section className="card">
           <h3>Your spelling</h3>
           <div className="statrow">
             <div><b>{sum.tried}</b><span>words tried</span></div>
-            <div><b>{sum.mastered}</b><span>mastered</span></div>
+            <div><b>{sum.mastered}</b><span>words learnt</span></div>
             <div><b>{p.child.stats.spelled ?? 0}</b><span>right first time</span></div>
           </div>
         </section>
@@ -64,13 +86,19 @@ function Home({ p, year, start, bank }: { p: Progress; year: number; start: (m: 
 type Phase = 'write' | 'right' | 'wrong' | 'again' | 'got' | 'missed'
 const ROWS = ['qwertyuiop', 'asdfghjkl\'', 'zxcvbnm']
 
-function Practice({ p, words, label, done, again }: { p: Progress; words: SpellWord[]; label: string; done: () => void; again: () => void }) {
+function Practice({ p, year, words, label, test, done, again }: { p: Progress; year: number; words: SpellWord[]; label: string; test?: string; done: () => void; again: () => void }) {
   const [i, setI] = useState(0)
   const [input, setInput] = useState('')
   const [first, setFirst] = useState('')
   const [phase, setPhase] = useState<Phase>('write')
   const [results, setResults] = useState<{ w: string; right: boolean }[]>([])
   const x = words[i], finished = i >= words.length
+  const passed = !!test && finished && testPassed(results)
+  // a list test passed: count the list as learnt, once
+  const counted = useRef(false)
+  useEffect(() => {
+    if (passed && !counted.current) { counted.current = true; p.passSpellList(test!, results.filter((r) => !r.right).map((r) => r.w)) }
+  }, [passed, test, results, p])
 
   // say each new word as it comes up
   useEffect(() => { if (x) void sayTest(x.w) }, [x])
@@ -113,11 +141,22 @@ function Practice({ p, words, label, done, again }: { p: Progress; words: SpellW
   }, [press, check, next, cover, typing, phase])
 
   if (finished) {
-    const ok = results.filter((r) => r.right).length
+    const ok = results.filter((r) => r.right).length, need = results.length - testMisses(results.length)
+    const title = test ? PATTERN[test].title : ''
     return (
       <section className="card sp-end">
-        <h2>{ok === results.length ? 'Every word right first time!' : `${ok} of ${results.length} right first time`}</h2>
-        <p className="muted">{ok < results.length ? 'The words you missed will come back tomorrow. Tap ★ to add any word to My words.' : 'Great spelling. Tap ★ on any word you want to keep practising.'}</p>
+        {test ? (
+          passed ? <>
+            <h2>You passed {title}!</h2>
+            <p className="muted">{ok} of {results.length} right first time. This list counts as learnt (+50 XP, +20 coins). Next up: <b>{PATTERN[currentList(p.spell(), year)].title}</b>.{ok < results.length && ' The word you missed will come back tomorrow.'}</p>
+          </> : <>
+            <h2>{ok} of {results.length} right first time</h2>
+            <p className="muted">To pass {title} you need {need} right. Keep practising this list, and take the test again whenever you like. The words you missed will come back tomorrow.</p>
+          </>
+        ) : <>
+          <h2>{ok === results.length ? 'Every word right first time!' : `${ok} of ${results.length} right first time`}</h2>
+          <p className="muted">{ok < results.length ? 'The words you missed will come back tomorrow. Tap ★ to add any word to My words.' : 'Great spelling. Tap ★ on any word you want to keep practising.'}</p>
+        </>}
         <div className="sp-results">
           {results.map((r) => (
             <div key={r.w} className={`sp-res ${r.right ? 'ok' : 'bad'}`}>
@@ -206,8 +245,8 @@ function Star({ p, w, big }: { p: Progress; w: string; big?: boolean }) {
 
 /* ---------------- Word bank ---------------- */
 function Bank({ p, year, back, start }: { p: Progress; year: number; back: () => void; start: (m: Mode, label: string) => void }) {
-  const [y, setY] = useState(year)
   const s = p.spell(), cur = currentList(s, year)
+  const [y, setY] = useState(spellYear(s, year))
   const lists = useMemo(() => PATTERNS.filter((x) => x.year === y), [y])
   return (
     <section className="card sp-bank">
@@ -223,6 +262,7 @@ function Bank({ p, year, back, start }: { p: Progress; year: number; back: () =>
             <div><h3>{l.title}{l.id === cur && <span className="badge">Now learning</span>}</h3><p className="muted small">{l.tip}</p></div>
             <div className="row">
               <button className="btn small" onClick={() => start({ kind: 'list', id: l.id }, l.title)}>Practise</button>
+              {WORDS.some((w) => w.pattern === l.id && (s.w[w.w]?.b ?? 0) < MASTERED) && <button className="btn small ghost" onClick={() => start({ kind: 'test', id: l.id }, 'List test')} title={`Spell up to ${TEST_SIZE} words; pass to count the list as learnt`}>Test</button>}
               {l.id !== cur && <button className="btn small ghost" onClick={() => p.setSpellList(l.id)}>Learn this list next</button>}
             </div>
           </div>

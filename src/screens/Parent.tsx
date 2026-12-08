@@ -5,8 +5,8 @@ import { yearProgress, type SkillState, type WordState } from '../engine/adaptiv
 import { GOAL_METRICS, levelOf, type GoalMetric } from '../engine/rewards'
 import { ChildForm } from './ChildForm'
 import { Avatar } from '../ui/Px'
-import { SPELL_KEY, newSpell, setStar, summary, MASTERED, type SpellState } from '../english/spelling'
-import { WORD, WORDS } from '../english/words'
+import { SPELL_KEY, newSpell, setStar, summary, currentList, passList, type SpellState } from '../english/spelling'
+import { WORD, WORDS, PATTERN } from '../english/words'
 
 interface Props { fam: Family; store: Store; onBack: () => void; onChanged: () => Promise<void>; onSignOut: () => void; initialTab?: string }
 
@@ -115,12 +115,13 @@ function SpellReport({ child, fam, store }: { child: Child; fam: Family; store: 
   const [add, setAdd] = useState('')
   const sp = (fam.states[child.id]?.[SPELL_KEY] as SpellState | undefined) ?? newSpell()
   const sum = summary(sp)
-  const star = (w: string, on: boolean) => {
-    const ns = setStar(sp, w, on)
+  const save = (ns: SpellState) => {
     ;(fam.states[child.id] ??= {})[SPELL_KEY] = ns
     void store.saveStates(child.id, { [SPELL_KEY]: ns })
     bump((n) => n + 1)
   }
+  const star = (w: string, on: boolean) => save(setStar(sp, w, on))
+  const school = Math.max(1, Math.min(4, child.year_level)), cur = PATTERN[currentList(sp, child.year_level)]
   const starred = Object.entries(sp.w).filter(([w, p]) => p.star && WORD[w]).map(([w]) => w)
   const want = add.trim().toLowerCase().replace(/’/g, "'"), found = WORD[want]
   return (
@@ -128,9 +129,20 @@ function SpellReport({ child, fam, store }: { child: Child; fam: Family; store: 
       <h3>Spelling</h3>
       <div className="statrow">
         <div><b>{sum.tried}</b><span>words tried</span></div>
-        <div><b>{sum.mastered}</b><span>mastered ({MASTERED} times right, spaced out)</span></div>
+        <div><b>{sum.mastered}</b><span>words learnt</span></div>
         <div><b>{child.stats.spelled ?? 0}</b><span>right first time</span></div>
       </div>
+      <div className="row sp-level">
+        <label>Spelling level{' '}
+          <select value={sp.year ?? ''} onChange={(e) => save({ ...sp, year: e.target.value ? +e.target.value : undefined, list: undefined })} style={{ width: 'auto' }}>
+            <option value="">School year (Year {school})</option>
+            {[1, 2, 3, 4].map((y) => <option key={y} value={y}>Year {y} words</option>)}
+          </select>
+        </label>
+        <span>Now learning: <b>{cur.title}</b> <span className="muted small">(Year {cur.year})</span></span>
+        <button className="btn small ghost" onClick={() => save(passList({ ...sp, list: cur.id }, cur.id))} title="Count every word in this list as learnt and move to the next list. The words still come back for a check in about two weeks.">Skip this list</button>
+      </div>
+      <p className="muted small">Too easy? Raise the level, or skip a list. {child.name} can also take a list test from the Spelling screen to move on. Words spelt right on the very first try only need one more check.</p>
       <div className="cols">
         <div>
           <h4>My words (starred)</h4>

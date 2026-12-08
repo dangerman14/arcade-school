@@ -212,6 +212,7 @@ const KINDS: { k: GK; label: string; skill: string; minYear?: number }[] = [
   { k: 'add', label: 'Column addition', skill: 'y2-add' },
   { k: 'sub', label: 'Column subtraction', skill: 'y2-sub' },
   { k: 'mul', label: 'Multiplication', skill: 'y5-mult' },
+  { k: 'div', label: 'Short division', skill: 'y5-div', minYear: 5 },
   { k: 'dec', label: 'Decimals', skill: 'y5-dec', minYear: 5 },
 ]
 
@@ -234,7 +235,7 @@ function Grid({ p }: { p: Progress }) {
   useEffect(() => {
     const g = new GridPaper(root.current!, {
       onMsg: (m, r, d) => setMsg({ msg: m, read: r, done: d, ask: g.ask?.opts ?? null, excuse: g.excusable()?.val ?? null }),
-      onDone: (fixes) => { const sk = skillFor(g.dp ? 'dec' : g.title.includes('×') ? 'mul' : g.title.includes('−') ? 'sub' : 'add'); p.answer(sk.id, fixes === 0, (p.states[sk.id]?.tier ?? 1) as Tier, 'grid') },
+      onDone: (fixes) => { const sk = skillFor(g.dp ? 'dec' : g.title.includes('÷') ? 'div' : g.title.includes('×') ? 'mul' : g.title.includes('−') ? 'sub' : 'add'); p.answer(sk.id, fixes === 0, (p.states[sk.id]?.tier ?? 1) as Tier, 'grid') },
     }, mode)
     gp.current = g
     fresh()

@@ -12,8 +12,8 @@ function solve(s: Sheet, wrongFirst = false) {
 }
 
 describe('Sheet (written methods without drawing)', () => {
-  const TIERS: Record<Kind, number[]> = { add: [1, 2, 3, 4], sub: [1, 2, 3, 4, 5], mul: [1, 2, 3, 4] }
-  for (const kind of ['add', 'sub', 'mul'] as Kind[]) for (const tier of TIERS[kind]) {
+  const TIERS: Record<Kind, number[]> = { add: [1, 2, 3, 4], sub: [1, 2, 3, 4, 5], mul: [1, 2, 3, 4], div: [1, 2, 3] }
+  for (const kind of ['add', 'sub', 'mul', 'div'] as Kind[]) for (const tier of TIERS[kind]) {
     it(`${kind} tier ${tier}: the boxes spell the right answer and filling them in order solves it`, () => {
       for (let rep = 0; rep < 40; rep++) {
         const [a, b, dp] = gridNumbers(kind, tier)
@@ -29,13 +29,13 @@ describe('Sheet (written methods without drawing)', () => {
         solve(s)
         expect(s.done).toBe(true)
         expect(fixes).toBe(0)
-        const ans = kind === 'add' ? a + b : kind === 'sub' ? a - b : a * b
-        const want = dp ? (ans / 10 ** dp).toFixed(dp) : String(ans)
-        const last = s.rows[s.rows.length - 1]
+        const ans = kind === 'add' ? a + b : kind === 'sub' ? a - b : kind === 'div' ? Math.floor(a / b) : a * b
+        const want = dp ? (ans / 10 ** dp).toFixed(dp) : kind === 'div' ? `${ans}${a % b ? `r${a % b}` : ''}` : String(ans)
+        const last = s.rows[kind === 'div' ? 0 : s.rows.length - 1]
         if (last.type === 'line') throw new Error('no answer row')
         const got = last.cells.map((c) => (!c ? '' : c.kind === 'given' || c.kind === 'op' ? String(c.text) : (c as { exp: string }).exp)).join('')
         expect(got).toBe(want)
-        expect(s.title.endsWith(`= ${+want}`)).toBe(true)
+        expect(s.title.endsWith(`= ${kind === 'div' ? want.replace('r', ' r ') : +want}`)).toBe(true)
         if (dp) for (const r of s.rows) if (r.type === 'num') expect(r.cells[s.W - 1 - dp]).toEqual({ kind: 'given', text: '.' })
       }
     })
@@ -100,5 +100,18 @@ describe('Sheet (written methods without drawing)', () => {
     const c = s.active!
     c.val = String(wrongOf(c.exp)); s.judge(c)
     expect(s.excusable()).toBe(null)
+  })
+  it('short division: 745 ÷ 6 = 124 r 1, carrying remainders', () => {
+    const s = new Sheet('guided'); s.set('div', 745, 6)
+    expect(s.title).toBe('745 ÷ 6 = 124 r 1')
+    expect(s.order.map((c) => c.exp)).toEqual(['1', '1', '2', '2', '4', '1'])
+    expect(s.order[0].ask).toBe('How many 6s go into 7?')
+    expect(s.order[3].explain).toContain('so you now divide 25')
+  })
+  it('short division where the first digit is too small: 245 ÷ 7 = 35', () => {
+    const s = new Sheet('guided'); s.set('div', 245, 7)
+    expect(s.order.map((c) => c.exp)).toEqual(['2', '3', '3', '5'])
+    expect(s.order[0].ask).toContain("7 doesn't go into 2")
+    solve(s); expect(s.done).toBe(true)
   })
 })

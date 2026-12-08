@@ -188,6 +188,7 @@ label.check input { width: 22px; min-height: 22px; }
 .gc.in.unsure span { color: #b0662a; }
 .gc.in.xd span { text-decoration: line-through; color: #b99; }
 .gc.gv.op { color: var(--blue); }
+.gc.gv.bstop { box-shadow: inset -4px 0 0 #141b2d; }
 .gl { grid-column: 1 / -1; height: 4px; background: #141b2d; margin: 2px 0; }
 .gmsg { font-size: 19px; font-weight: 700; min-height: 2.6em; margin-top: 12px; }
 .gmsg.win { border: 0; color: #8fe0d6; background: none; padding: 0; }

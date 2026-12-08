@@ -15,7 +15,7 @@ const AGAIN = { x: 230, y: 158, w: 180, h: 28 }
 const EXCUSE = { x: 200, y: 146, w: 240, h: 34 }
 
 interface Box { c: Cell; x: number; y: number; w: number; h: number; col: number; small: boolean }
-interface Fixed { x: number; y: number; text: string; op: boolean; h: number }
+interface Fixed { x: number; y: number; text: string; op: boolean; h: number; bar?: boolean; w?: number }
 /** One bridge: which written method, and its tier in gridNumbers. */
 interface Step { k: Kind; t: number }
 interface Crate { x0: number; x1: number; t: number; label: string }
@@ -30,7 +30,7 @@ class Bridge implements Game {
   sheet!: Sheet
   kind: Kind = 'add'; tier = 1; dp = 0; plan: Step[] = []
   round = 0; fixesAll = 0; perfect = 0; stars: number[] = []
-  boxes: Box[] = []; fixed: Fixed[] = []; lines: number[] = []; cs = 50; x0 = 0; cols: number[] = []
+  boxes: Box[] = []; fixed: Fixed[] = []; lines: { y: number; x0: number; x1: number }[] = []; cs = 50; x0 = 0; cols: number[] = []
   ph: 'write' | 'deck' | 'cross' | 'done' | 'over' = 'write'; pt = 0; t = 0
   pen: Box | null = null; pending: Box | null = null; pendT = 0; focus: Box | null = null
   okAt = new Map<number, number>(); crates: Crate[] = []; bad = false
@@ -49,17 +49,18 @@ class Bridge implements Game {
   makePlan(): Step[] {
     const y = this.c.year, d = this.d
     const either = (a: Step, b: Step) => (Math.random() < 0.5 ? a : b)
-    const add = (t: number): Step => ({ k: 'add', t }), sub = (t: number): Step => ({ k: 'sub', t }), mul = (t: number): Step => ({ k: 'mul', t })
+    const add = (t: number): Step => ({ k: 'add', t }), sub = (t: number): Step => ({ k: 'sub', t }), mul = (t: number): Step => ({ k: 'mul', t }), div = (t: number): Step => ({ k: 'div', t })
     const dec = () => either(add(4), sub(5))
     if (y <= 2) { const t = d >= 4 ? 2 : 1; return [add(t), sub(t), add(t)] }
     if (y === 3) { const t = d >= 2 ? 2 : 1; return [add(t), sub(t), either(add(t), sub(t))] }
     if (y === 4) return [add(d >= 3 ? 3 : 2), sub(d >= 5 ? 4 : d >= 3 ? 3 : 2), mul(d >= 3 ? 2 : 1)]
-    if (y === 5) return [mul(d >= 5 ? 4 : d >= 3 ? 3 : 2), d >= 3 ? sub(4) : either(add(3), sub(3)), d >= 2 ? dec() : mul(d >= 3 ? 3 : 2)]
-    if (y === 6) return [mul(d >= 3 ? 4 : 3), sub(4), dec()]
-    return [mul(4), sub(4), dec()]
+    if (y === 5) return [mul(d >= 5 ? 4 : d >= 3 ? 3 : 2), div(d >= 3 ? 2 : 1), d >= 2 ? either(dec(), sub(d >= 3 ? 4 : 3)) : either(add(3), sub(3))]
+    if (y === 6) return [mul(d >= 3 ? 4 : 3), div(d >= 3 ? 3 : 2), either(dec(), sub(4))]
+    return [mul(4), div(3), either(dec(), sub(4))]
   }
   skillFor(k: Kind, t: number) {
     if (k === 'mul') return t === 1 ? 'y4-mult' : 'y5-mult'
+    if (k === 'div') return 'y5-div'
     if ((k === 'add' && t >= 4) || (k === 'sub' && t >= 5)) return 'y5-dec'
     return `${t === 1 ? 'y2' : 'y3'}-${k}`
   }
@@ -80,9 +81,10 @@ class Bridge implements Game {
     this.focus = this.boxOf(this.sheet.active)
     this.critters = [0, 1, 2].map((i) => ({ x: this.gapR() + 34 + i * 34, delay: i * 0.35, home: false }))
     this.ph = 'write'; this.pt = 0
-    const how = this.kind === 'mul' ? 'Multiply' : this.kind === 'add' ? 'Add' : 'Take away'
+    const how = this.kind === 'mul' ? 'Multiply' : this.kind === 'add' ? 'Add' : this.kind === 'div' ? 'Divide' : 'Take away'
     const sum = this.sheet.title.split(' = ')[0]
-    this.note = this.dp ? { t: `Bridge ${this.round}: ${sum}. The decimal points are lined up for you. Start with the hundredths!`, c: NAVY, life: 4 }
+    this.note = this.kind === 'div' ? { t: `Bridge ${this.round}: ${sum}. Short division works from the left: answers go on top, and what's left over is carried to the next digit.`, c: NAVY, life: 5 }
+      : this.dp ? { t: `Bridge ${this.round}: ${sum}. The decimal points are lined up for you. Start with the hundredths!`, c: NAVY, life: 4 }
       : this.round === 1 ? { t: `${how} on the grid paper: write one digit in each box with your finger. Start with the ones!`, c: NAVY, life: 5 }
       : { t: `Bridge ${this.round}: ${sum}`, c: NAVY, life: 2.5 }
   }
@@ -112,12 +114,12 @@ class Bridge implements Game {
     let y = PAPER_Y + 12 + Math.max(0, (H - PAPER_Y - 26 - U * cs) / 2)
     this.boxes = []; this.fixed = []; this.lines = []
     for (const r of s.rows) {
-      if (r.type === 'line') { this.lines.push(y + cs * 0.1); y += cs * 0.2; continue }
+      if (r.type === 'line') { this.lines.push({ y: y + cs * 0.1, x0: this.x0 + (r.from ? r.from * cs - 2 : 4), x1: this.x0 + (r.to ?? s.W) * cs - 4 }); y += cs * 0.2; continue }
       const rh = r.type === 'carry' ? cs * 0.62 : cs, small = r.type === 'carry'
       r.cells.forEach((k, j) => {
         if (!k) return
         const cx = this.x0 + j * cs
-        if ('kind' in k && (k.kind === 'given' || k.kind === 'op')) { this.fixed.push({ x: cx + cs / 2, y: y + rh / 2, text: String(k.text), op: k.kind === 'op', h: rh }); return }
+        if ('kind' in k && (k.kind === 'given' || k.kind === 'op')) { this.fixed.push({ x: cx + cs / 2, y: y + rh / 2, text: String(k.text), op: k.kind === 'op', h: rh, bar: k.bar, w: cs }); return }
         const c = k as Cell, w = small ? cs * 0.62 : cs - 6, h = rh - (small ? 4 : 6)
         this.boxes.push({ c, x: cx + (cs - w) / 2, y: y + (rh - h) / 2, w, h, col: j, small })
       })
@@ -172,8 +174,9 @@ class Bridge implements Game {
   }
   /** A carry swings left into the next column; a regroup lends a ten to the column on its right. */
   crate(b: Box) {
-    const sub = this.kind === 'sub', from = sub ? b.col : b.col + 1, to = sub ? b.col + 1 : b.col
-    this.crates.push({ x0: this.colX(from), x1: this.colX(to), t: 0, label: sub ? '10' : b.c.exp })
+    // a carry swings left; a regroup lends to the right; a division remainder moves right to the next digit
+    const k = this.kind, from = k === 'sub' ? b.col : k === 'div' ? b.col - 1 : b.col + 1, to = k === 'sub' ? b.col + 1 : b.col
+    this.crates.push({ x0: this.colX(from), x1: this.colX(to), t: 0, label: k === 'sub' ? '10' : b.c.exp })
     SFX.whoosh()
   }
   check() {
@@ -274,8 +277,12 @@ class Bridge implements Game {
     X.fillStyle = GRIDLINE
     for (let x = 8 + 16; x < W - 8; x += 16) X.fillRect(x, PAPER_Y, 1, H - PAPER_Y - 6)
     for (let y = PAPER_Y + 16; y < H - 6; y += 16) X.fillRect(8, y, W - 16, 1)
-    for (const f of this.fixed) TP(f.text, f.x, f.y, Math.round(f.h * (f.op ? 0.5 : 0.56)), f.op ? TEAL : NAVY)
-    for (const y of this.lines) { X.fillStyle = NAVY; X.fillRect(this.x0 + 4, y - 1, this.sheet.W * this.cs - 8, 3) }
+    for (const f of this.fixed) {
+      if (f.text) TP(f.text, f.x, f.y, Math.round(f.h * (f.op ? 0.5 : 0.56)), f.op ? TEAL : NAVY)
+      // the upright of the short-division bracket
+      if (f.bar) { const up = f.w! * 0.12; X.fillStyle = NAVY; X.fillRect(f.x + f.w! / 2 - 2, f.y - f.h / 2 - up, 3, f.h + up) }
+    }
+    for (const l of this.lines) { X.fillStyle = NAVY; X.fillRect(l.x0, l.y - 1, l.x1 - l.x0, 3) }
     const act = this.ph === 'write' ? (this.sheet.ask ? this.boxOf(this.sheet.ask.c) : this.sheet.mode === 'guided' ? this.boxOf(this.sheet.active) : this.focus) : null
     for (const b of this.boxes) this.drawBox(b, b === act)
     if (this.ph === 'write' && this.sheet.read) TP(this.sheet.read, 20, H - 18, 13, NAVY, 'left')
@@ -366,6 +373,6 @@ export const BRIDGE: GameInfo = {
   id: 'bridge', name: 'Bridge Builders', hero: 'crane', bg: 'bg_canyon', minYear: 2,
   how: ['Do the sum on grid paper, one digit per box.', 'Each right box adds a stone to the bridge!'],
   blurb: 'Column addition, subtraction and multiplication on grid paper. Every right box builds the bridge.',
-  harder: 'Bigger numbers, borrowing across zeros, decimals and 3-digit × 2-digit long multiplication; and less help: step-by-step, then boxes checked as you go, then checking it all yourself at the end.',
+  harder: 'Bigger numbers, borrowing across zeros, decimals, short division and 3-digit × 2-digit long multiplication; and less help: step-by-step, then boxes checked as you go, then checking it all yourself at the end.',
   make: () => new Bridge(),
 }

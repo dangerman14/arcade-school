@@ -4,7 +4,7 @@
 const PL = ['ones', 'tens', 'hundreds', 'thousands', 'ten thousands']
 const PS = ['one', 'ten', 'hundred', 'thousand', 'ten thousand']
 const DPL = ['tenths', 'hundredths'], DPS = ['tenth', 'hundredth']
-export type Kind = 'add' | 'sub' | 'mul'
+export type Kind = 'add' | 'sub' | 'mul' | 'div'
 export type Mode = 'guided' | 'live' | 'end'
 
 export interface Cell {
@@ -27,8 +27,10 @@ export interface Cell {
   ctx?: CanvasRenderingContext2D
   timer?: ReturnType<typeof setTimeout>
 }
-export type Fixed = { kind: 'given' | 'op'; text: string | number }
-export type Row = { type: 'carry' | 'num'; cells: (Cell | Fixed | null)[] } | { type: 'line' }
+/** A printed cell; bar draws the upright of the short-division bracket down its right edge. */
+export type Fixed = { kind: 'given' | 'op'; text: string | number; bar?: boolean }
+/** A line under a row of the sum; from/to (column indexes, to exclusive) default to the whole width. */
+export type Row = { type: 'carry' | 'num'; cells: (Cell | Fixed | null)[] } | { type: 'line'; from?: number; to?: number }
 
 interface Layer { w: Float32Array; b: Float32Array; ni: number; no: number }
 let MODEL: Layer[] | null = null
@@ -131,9 +133,10 @@ export class Sheet {
   protected fmt = (x: number) => (this.dp ? String(+(x / 10 ** this.dp).toFixed(this.dp)) : String(x))
 
   set(kind: Kind, a: number, b: number, dp = 0) {
-    this.cells = []; this.order = []; this.dp = kind === 'mul' ? 0 : dp
+    this.cells = []; this.order = []; this.dp = kind === 'add' || kind === 'sub' ? dp : 0
     if (kind === 'add') this.mkAdd(a, b)
     else if (kind === 'sub') this.mkSub(a, b)
+    else if (kind === 'div') this.mkDiv(a, b)
     else this.mkMul(a, b)
     if (this.dp) this.point()
     this.done = false; this.crossed = false; this.fixes = 0; this.read = ''; this.pending = null; this.ask = null; this.excused = 0
@@ -292,6 +295,51 @@ export class Sheet {
     this.title = `${a} × ${b} = ${a * b}`
   }
 
+  /**
+   * Short division ("bus stop"), worked from the left: each answer digit goes on top, and what is left over
+   * is carried as a small digit in front of the next one. a ÷ b, with any remainder after an "r".
+   */
+  protected mkDiv(a: number, b: number) {
+    const ad = [...String(a)].map(Number), n = ad.length, q = Math.floor(a / b), rem = a % b
+    this.W = n + 1 + (rem ? 2 : 0)
+    const an = this.row('num'), cr = this.row('carry'), dv = this.row('num')
+    dv.cells[0] = { kind: 'given', text: b, bar: true }
+    cr.cells[0] = { kind: 'given', text: '', bar: true }
+    ad.forEach((d, i) => (dv.cells[1 + i] = { kind: 'given', text: d }))
+    const place = (i: number) => PL[n - 1 - i]
+    const left = (cur: number) => { const k = Math.floor(cur / b); return `${b} × ${k} = ${b * k}, and ${cur} − ${b * k} = ${cur - b * k}` }
+    let carry = 0, last = 0
+    for (let i = 0; i < n; i++) {
+      const d = ad[i], cur = carry * 10 + d, qd = Math.floor(cur / b), r = cur - qd * b
+      if (i > 0) {
+        const first = !this.order.length // b didn't go into the first digit, so it is carried whole
+        const k = this.cell('carry', {
+          exp: carry ? String(carry) : '', label: `carry into the ${place(i)}`,
+          ask: first ? `${b} doesn't go into ${ad[0]}, so the ${ad[0]} is carried. What small number goes next to the ${d}?` : `What is left over from ${last}? Carry it to the next digit.`,
+          explain: carry ? `${first ? '' : `${left(last)}. `}Write a small ${carry} by the ${d}, so you now divide ${cur}.` : 'Nothing is left over, so nothing to carry here.',
+        })
+        cr.cells[1 + i] = k
+        if (carry) this.order.push(k)
+      }
+      last = cur; carry = r
+      if (i === 0 && qd === 0) continue // b doesn't go into the first digit: nothing goes on top of it
+      const t = this.cell('in', {
+        exp: String(qd), label: `answer ${place(i)}`, ask: `How many ${b}s go into ${cur}?`,
+        explain: `${b} × ${qd} = ${b * qd}${r ? `, with ${r} left over` : ''}, and ${b} × ${qd + 1} = ${b * (qd + 1)} is too big. Write ${qd} on top.`,
+      })
+      an.cells[1 + i] = t
+      this.order.push(t)
+    }
+    if (rem) {
+      an.cells[n + 1] = { kind: 'op', text: 'r' }
+      const rc = this.cell('in', { exp: String(rem), label: 'remainder', ask: 'There are no digits left. What is left over at the end?', explain: `${left(last)}. Write ${rem} after the r.` })
+      an.cells[n + 2] = rc
+      this.order.push(rc)
+    }
+    this.rows = [an, { type: 'line', from: 1, to: n + 1 }, cr, dv]
+    this.title = `${a} ÷ ${b} = ${q}${rem ? ` r ${rem}` : ''}`
+  }
+
   /* ---------- checking ---------- */
   okv(c: Cell) { return c.kind === 'carry' && c.exp === '' ? c.val === null || c.val === '0' : c.val === c.exp }
   diag(c: Cell) {
@@ -414,9 +462,9 @@ export class GridPaper extends Sheet {
   render() {
     const g = this.root
     g.style.setProperty('--w', String(this.W))
-    g.innerHTML = this.rows.map((r) => r.type === 'line' ? '<div class="gl"></div>' : r.cells.map((c) => {
+    g.innerHTML = this.rows.map((r) => r.type === 'line' ? `<div class="gl" style="grid-column: ${(r.from ?? 0) + 1} / ${r.to !== undefined ? r.to + 1 : -1}"></div>` : r.cells.map((c) => {
       if (!c) return `<div class="gc ${r.type}"></div>`
-      if (c.kind === 'given' || c.kind === 'op') return `<div class="gc ${r.type} gv${c.kind === 'op' ? ' op' : ''}">${c.text}</div>`
+      if (c.kind === 'given' || c.kind === 'op') return `<div class="gc ${r.type} gv${c.kind === 'op' ? ' op' : ''}${c.bar ? ' bstop' : ''}">${c.text}</div>`
       const k = c as Cell
       return `<div class="gc ${r.type} in${k.kind === 'scratch' ? ' sc' : ''}" data-id="${k.id}" tabindex="0" role="textbox" aria-label="${k.label}"><canvas></canvas><span></span></div>`
     }).join('')).join('')
@@ -512,6 +560,7 @@ export class GridPaper extends Sheet {
  * Numbers for a written-method practice sum, sized by tier, as [a, b, decimal places].
  * add: 1-3 = 2-4 digits, 4 = decimals. sub: 1-3 = 2-4 digits, 4 = borrowing across zeros, 5 = decimals.
  * mul: 1 = 2-digit × 1, 2 = 3-digit × 1, 3 = 2-digit × 2-digit, 4 = 3-digit × 2-digit.
+ * div (short division by 1 digit): 1 = exact; 2 = 2-3 digits with a remainder; 3 = 3-4 digits with a remainder.
  */
 export function gridNumbers(kind: Kind, tier: number): [number, number, number] {
   const R = (a: number, b: number) => a + Math.floor(Math.random() * (b - a + 1))
@@ -544,6 +593,15 @@ export function gridNumbers(kind: Kind, tier: number): [number, number, number] 
       if (ad.slice(1).some((d) => d === 0)) continue // no lending through zeros
       if (ad[0] >= (b % 10)) continue // make sure there is at least one regroup
       return [a, b, 0]
+    }
+  }
+  if (kind === 'div') {
+    // like y5-div: exact at tier 1, then with a remainder; at least one carry along the way
+    for (;;) {
+      const d = R(3, 9), qu = tier === 1 ? R(12, 30) : tier === 2 ? R(21, 99) : R(102, 199), r = tier === 1 ? 0 : R(1, d - 1), n = d * qu + r
+      let c = 0, carried = false
+      for (const x of [...String(n)].map(Number).slice(0, -1)) { c = (c * 10 + x) % d; if (c) carried = true }
+      if (carried) return [n, d, 0]
     }
   }
   if (tier === 1) return [R(12, 99), R(3, 9), 0]

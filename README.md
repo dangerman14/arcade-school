@@ -18,7 +18,7 @@ Spelling and music are planned as further subjects.
   | Game | Maths |
   | --- | --- |
   | Star Blaster | Answers, with a word-problem boss |
-  | Bridge Builders | Written methods on handwriting grid paper (column add, subtract with regrouping and across zeros, decimals with the points lined up, long multiply up to 3-digit × 2-digit): every right box adds a stone to its column's pillar, carries swing across on the crane |
+  | Bridge Builders | Written methods on handwriting grid paper (column add, subtract with regrouping and across zeros, decimals with the points lined up, long multiply up to 3-digit × 2-digit, short division with remainders): every right box adds a stone to its column's pillar, carries swing across on the crane |
   | Catapult Keep | Answers aimed with a drag-back catapult (physics), with a riddle boss |
   | Banner Brawl | Draft an army on a countdown: fast right answers deal gold cards, slower ones silver, misses bronze; recruit, train and line up units, then watch five auto-battles ending with a troll warlord |
   | Critter Crossing | Lead critters home across forest, canyon and river maps: unlock gates, build bridges by division, set lifts on a number line; wobbling critters fall or swim if you're too slow |

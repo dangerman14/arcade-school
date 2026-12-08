@@ -1,5 +1,5 @@
 import type { Skill, Tier } from './types'
-import { R, pick, mk, num, money, frac, mixed, neg, isPrime, gcd, round } from './util'
+import { R, pick, mk, num, money, frac, mixed, neg, isPrime, gcd, round, shuffle } from './util'
 
 const T = <V,>(t: Tier, a: V, b: V, c: V): V => (t === 1 ? a : t === 2 ? b : c)
 const sgn = (v: number) => (v < 0 ? `(${neg(v)})` : neg(v))
@@ -270,7 +270,7 @@ export const Y5_8: Skill[] = [
     q: (t) => {
       const x = R(T(t, 1, 2, -6), 12) || 3, a = R(2, 9), b = R(1, 15)
       if (t === 1) return mk('y7-solve', `x + ${b} = ${x + b}. x = ?`, x, [x + 2 * b, b, x - 1], `Take ${b} from both sides.`)
-      return mk('y7-solve', `${a}x ${t === 3 ? '−' : '+'} ${b} = ${t === 3 ? a * x - b : a * x + b}. x = ?`, x, [x + 1, (t === 3 ? a * x - b : a * x + b) / a, a * x], t === 3 ? `Add ${b} to both sides, then ÷ ${a}.` : `Take ${b} from both sides, then ÷ ${a}.`)
+      return mk('y7-solve', `${a}x ${t === 3 ? '−' : '+'} ${b} = ${neg(t === 3 ? a * x - b : a * x + b)}. x = ?`, x, [x + 1, (t === 3 ? a * x - b : a * x + b) / a, a * x], t === 3 ? `Add ${b} to both sides, then ÷ ${a}.` : `Take ${b} from both sides, then ÷ ${a}.`)
     },
   },
   {
@@ -305,10 +305,13 @@ export const Y5_8: Skill[] = [
       const n = pick([3, 4, 5]), m = R(4, 15), xs = Array.from({ length: n }, () => m + R(-3, 3))
       const s = xs.reduce((a, b) => a + b, 0), diff = n * m - s; xs[0] += diff
       const kind = T(t, 0, 1, 2)
-      if (kind === 0) return mk('y7-stats', `Mean of ${xs.join(', ')}`, m, [m + 1, Math.max(...xs), s], `Total ${n * m} ÷ ${n} = ${m}.`)
+      if (kind === 0) return mk('y7-stats', `Mean of ${xs.map(neg).join(', ')}`, m, [m + 1, Math.max(...xs), s], `Total ${n * m} ÷ ${n} = ${m}.`)
       const ys = Array.from({ length: 5 }, () => R(1, 20)); const sorted = [...ys].sort((a, b) => a - b)
       if (kind === 1) return mk('y7-stats', `Median of ${ys.join(', ')}`, sorted[2], [ys[2], sorted[1], sorted[3]], `In order: ${sorted.join(', ')}. The middle is ${sorted[2]}.`)
-      const mo = R(1, 9), zs = [mo, R(10, 15), mo, R(1, 9) === mo ? 12 : R(16, 19), R(20, 25)].sort(() => Math.random() - 0.5)
+      // exactly one mode: it appears twice, everything else once
+      const mo = R(1, 9), others = new Set<number>()
+      while (others.size < 3) { const v = R(1, 25); if (v !== mo) others.add(v) }
+      const zs = shuffle([mo, mo, ...others])
       return mk('y7-stats', `Mode of ${zs.join(', ')}`, mo, [zs.find((z) => z !== mo)!, Math.max(...zs), 2], 'The mode is the value that appears most often.')
     },
   },
@@ -393,9 +396,10 @@ export const Y5_8: Skill[] = [
     prereq: ['y7-solve', 'y8-expand'],
     q: (t) => {
       const x = R(-5, 10) || 4, a = R(2, 6), b = R(1, 9)
-      if (t !== 3) return mk('y8-equations', `${a}(x + ${b}) = ${a * (x + b)}. x = ?`, x, [x + b, a * (x + b) / a, x - 1], `Divide by ${a}, then take away ${b}.`)
+      if (t !== 3) return mk('y8-equations', `${a}(x + ${b}) = ${neg(a * (x + b))}. x = ?`, x, [x + b, a * (x + b) / a, x - 1], `Divide by ${a}, then take away ${b}.`)
       const c = R(1, a - 1) || 1, d = (a - c) * x + b
-      return mk('y8-equations', `${a}x + ${b} = ${c}x + ${d}. x = ?`, x, [x + 1, d - b, (d + b) / (a + c)], `Take ${c}x from both sides: ${a - c}x + ${b} = ${d}.`)
+      const rhs = `${c === 1 ? '' : c}x${d ? ` ${d < 0 ? '−' : '+'} ${Math.abs(d)}` : ''}`
+      return mk('y8-equations', `${a}x + ${b} = ${rhs}. x = ?`, x, [x + 1, d - b, (d + b) / (a + c)], `Take ${c === 1 ? '' : c}x from both sides: ${a - c === 1 ? '' : a - c}x + ${b} = ${neg(d)}.`)
     },
   },
   {

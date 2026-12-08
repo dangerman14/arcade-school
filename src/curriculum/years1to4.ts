@@ -12,8 +12,9 @@ export const Y1_4: Skill[] = [
     teach: ['Counting on means starting at a number and going up in equal jumps.', 'Count by 10s: 10, 20, 30, 40… only the tens digit changes.'],
     q: (t) => {
       const step = T(t, 1, pick([2, 5, 10]), pick([2, 5, 10, 3]))
-      const start = step * R(1, T(t, 30, 10, 20)) + (step === 1 ? R(0, 9) : 0)
       const back = t === 3 && Math.random() < 0.5
+      // counting back stays at or above zero: no negative numbers in Year 1
+      const start = step * R(back ? 3 : 1, T(t, 30, 10, 20)) + (step === 1 ? R(0, 9) : 0)
       const seq = [0, 1, 2].map((i) => start + (back ? -i : i) * step)
       const a = start + (back ? -3 : 3) * step
       return mk('y1-count', `${seq.join(', ')}, ?`, a, [a + step, a - step, a + 1], `The jumps are ${back ? '−' : '+'}${step} each time.`)
@@ -111,8 +112,10 @@ export const Y1_4: Skill[] = [
     blurb: 'Hundreds, tens and ones.',
     teach: ['347 = 3 hundreds, 4 tens and 7 ones.', 'The value of the 4 in 347 is 40.'],
     q: (t) => {
-      const n = R(T(t, 100, 100, 101), 999), d = [...String(n)]
-      const pos = R(0, 2), val = Number(d[pos]) * 10 ** (2 - pos)
+      // ask about a digit that appears once and isn't 0: "the 2 in 232" could mean 200 or 2
+      let n: number, d: string[], pos: number
+      do { n = R(T(t, 100, 100, 101), 999); d = [...String(n)]; pos = R(0, 2) } while (t !== 1 && (d[pos] === '0' || d.filter((x) => x === d[pos]).length > 1))
+      const val = Number(d[pos]) * 10 ** (2 - pos)
       if (t === 1) return mk('y2-place', `${d[0]} hundreds, ${d[1]} tens, ${d[2]} ones`, n, [Number(d[2] + d[1] + d[0]), n + 100, Number(d[0]) + Number(d[1]) + Number(d[2])], `${d[0]}00 + ${d[1]}0 + ${d[2]} = ${n}.`)
       return mk('y2-place', `Value of the ${d[pos]} in ${n}?`, val, [Number(d[pos]), Number(d[pos]) * 10 ** (pos === 0 ? 1 : 2), Number(d[pos]) * 1000], `The ${d[pos]} is in the ${['hundreds', 'tens', 'ones'][pos]} place.`)
     },

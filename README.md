@@ -19,8 +19,8 @@ Spelling and music are planned as further subjects.
   | --- | --- |
   | Star Blaster | Answers, with a word-problem boss |
   | Catapult Keep | Answers aimed with a drag-back catapult (physics), with a riddle boss |
-  | Critter Crossing | Lead critters home: unlock gates, build bridges by division, set lifts on a number line |
-  | Number Garrison | Tower defence: towers zap multiples, odds, primes, squares or factors; drag to build, move and sell |
+  | Critter Crossing | Lead critters home across forest, canyon and river maps: unlock gates, build bridges by division, set lifts on a number line; wobbling critters fall or swim if you're too slow |
+  | Number Garrison | Tower defence as a set-cover puzzle: more rule cards than towers, new rules every wave, armoured creatures need two fitting towers; sparks from supply-drop questions rescue leaks |
   | Sky Hopper | Platforms, with a summit word problem |
   | Number Serpent | Classifying numbers: multiples, primes, fractions |
   | Vault Breaker | Typed answers, no multiple choice |

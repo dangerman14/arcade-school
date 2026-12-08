@@ -15,7 +15,7 @@ const yesterday = () => { const d = new Date(Date.now() - 86_400_000); return `$
 
 /** Everything that happens while one child is playing. Mutates the family in place and saves in the background. */
 /** A game's level after a run: `up` is the new level when this run raised it. */
-export interface LevelInfo { level: number; up: number | null; have: number; need: number; max: boolean }
+export interface LevelInfo { /** level played */ level: number; /** highest unlocked */ top: number; up: number | null; have: number; need: number; max: boolean }
 
 export class Progress {
   dirtyStates: Record<string, AnyState> = {}
@@ -120,8 +120,15 @@ export class Progress {
   }
   lessonDone() { this.child.stats = { ...this.child.stats, lessons: (this.child.stats.lessons ?? 0) + 1 }; this.questAdd('learn', 1); this.childDirty = true; this.save(); this.emit() }
 
-  /** The child's level in one game, from 1. */
+  /** The highest level the child has unlocked in one game, from 1. */
   gameLevel(game: string) { return this.child.stats.gameLevel?.[game] ?? 1 }
+  /** The level the child chose to play: any unlocked level, their highest by default. */
+  playLevel(game: string) { const top = this.gameLevel(game); return Math.min(top, this.child.stats.gamePlay?.[game] ?? top) }
+  setPlayLevel(game: string, l: number) {
+    const c = this.child, v = Math.max(1, Math.min(this.gameLevel(game), l))
+    c.stats = { ...c.stats, gamePlay: { ...(c.stats.gamePlay ?? {}), [game]: v } }
+    this.childDirty = true; this.save()
+  }
 
   /** Stars collected towards this game's next level. */
   gameStars(game: string) { return this.child.stats.gameStars?.[game] ?? 0 }
@@ -130,9 +137,14 @@ export class Progress {
   gameEnd(game: string, r: GameResult): LevelInfo {
     const c = this.child, st = { ...c.stats }
     st.stars = (st.stars ?? 0) + r.stars
-    const was = this.gameLevel(game)
-    let have = this.gameStars(game) + (r.stars >= 2 && was < MAX_GAME_LEVEL ? r.stars : 0), up: number | null = null
-    if (have >= LEVEL_STARS) { up = was + 1; have = 0; st.gameLevel = { ...(st.gameLevel ?? {}), [game]: up } }
+    // Only runs at the highest unlocked level fill the bar; easier levels are practice.
+    const was = this.gameLevel(game), played = this.playLevel(game), atTop = played === was
+    let have = this.gameStars(game) + (atTop && r.stars >= 2 && was < MAX_GAME_LEVEL ? r.stars : 0), up: number | null = null
+    if (have >= LEVEL_STARS) {
+      up = was + 1; have = 0
+      st.gameLevel = { ...(st.gameLevel ?? {}), [game]: up }
+      st.gamePlay = { ...(st.gamePlay ?? {}), [game]: up }
+    }
     st.gameStars = { ...(st.gameStars ?? {}), [game]: have }
     st.gamesPlayed = { ...(st.gamesPlayed ?? {}), [game]: (st.gamesPlayed?.[game] ?? 0) + 1 }
     if (r.boss) { st.bosses = (st.bosses ?? 0) + 1; this.questAdd('boss', 1); this.goalAdd('boss', 1) }
@@ -147,7 +159,7 @@ export class Progress {
     this.checkTrophies()
     this.save()
     this.emit()
-    return { level: was, up, have, need: LEVEL_STARS, max: was >= MAX_GAME_LEVEL }
+    return { level: played, top: was, up, have, need: LEVEL_STARS, max: was >= MAX_GAME_LEVEL }
   }
 
   /* -------- quests, goals, trophies -------- */
@@ -250,7 +262,7 @@ export class Progress {
         serpent: equippedItem(eq, 'serpent').colours!, hero: skin(hero.sprite!, hero.hue, hero.sat),
       },
       relaxed: !!c.settings.relaxed,
-      level: this.gameLevel(game),
+      level: this.playLevel(game),
       end,
     }
   }

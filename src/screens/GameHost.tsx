@@ -10,8 +10,11 @@ interface Props {
   makeCtx: (end: (r: GameResult) => void) => GameCtx
   /** Records the result and fills the game's level bar. */
   onResult: (r: GameResult) => LevelInfo
-  /** The child's current level in this game. */
+  /** The level the child will play, and the highest they have unlocked. */
   level: () => number
+  top: () => number
+  /** Choose which unlocked level to play. */
+  pick: (level: number) => void
   /** Another game to suggest on the results screen. */
   other: GameInfo
   onSwitch: (id: string) => void
@@ -24,15 +27,15 @@ interface Props {
 type St = 'menu' | 'play' | 'over'
 
 type Res = GameResult & { t: number; lv: LevelInfo }
-type Btn = { id: 'again' | 'other' | 'all'; x: number; y: number; w: number; h: number }
+type Btn = { id: 'again' | 'other' | 'all' | 'down' | 'up'; x: number; y: number; w: number; h: number }
 
-export function GameHost({ info, makeCtx, onResult, level, other, onSwitch, onExit, muted, setMuted, serpent }: Props) {
+export function GameHost({ info, makeCtx, onResult, level, top, pick, other, onSwitch, onExit, muted, setMuted, serpent }: Props) {
   const cv = useRef<HTMLCanvasElement>(null)
   const box = useRef<HTMLDivElement>(null)
   const S = useRef<{ st: St; g: Game | null; res: Res | null; raf: number; t0: number; btns: Btn[]; pending: Btn['id'] | null }>({ st: 'menu', g: null, res: null, raf: 0, t0: 0, btns: [], pending: null })
   const [full, setFull] = useState(false)
-  const props = useRef({ makeCtx, onResult, info, serpent, level, other, onSwitch, onExit })
-  props.current = { makeCtx, onResult, info, serpent, level, other, onSwitch, onExit }
+  const props = useRef({ makeCtx, onResult, info, serpent, level, top, pick, other, onSwitch, onExit })
+  props.current = { makeCtx, onResult, info, serpent, level, top, pick, other, onSwitch, onExit }
   audio.muted = muted
 
   useEffect(() => {
@@ -69,10 +72,17 @@ export function GameHost({ info, makeCtx, onResult, level, other, onSwitch, onEx
         if (info.hero === 'serpent') {
           const cols = props.current.serpent
           for (let i = 0; i < 7; i++) { const x = 240 + i * 24, y = 150 + Math.sin(clock.t * 4 - i * 0.7) * 14; X.fillStyle = NAVY; X.fillRect(x - 12, y - 12, 26, 26); X.fillStyle = cols[i % cols.length]; X.fillRect(x - 10, y - 10, 22, 22) }
-        } else spr(info.hero, 320, 140 + Math.sin(clock.t * 3) * 6, info.hero === 'vault_door' ? 100 : 110)
-        TO(info.name, 320, 226, 42, SUN)
-        TP(levelName(info, props.current.level()), 320, 260, 18, TEAL)
-        info.how.forEach((l, i) => TP(l, 320, 292 + i * 26, 19, CREAM2))
+        } else spr(info.hero, 320, 132 + Math.sin(clock.t * 3) * 6, info.hero === 'vault_door' ? 92 : 100)
+        TO(info.name, 320, 210, 42, SUN)
+        const L = props.current.level(), T = props.current.top()
+        s.btns = []
+        if (T > 1) {
+          // Level picker: any unlocked level can be played; only the highest fills the level bar.
+          TP(levelName(info, L), 320, 258, 20, L === T ? TEAL : SUN)
+          if (L > 1) s.btns.push({ id: 'down', ...button('◀', 170, 240, 48, 36, '#cfc3a5', NAVY, 20) })
+          if (L < T) s.btns.push({ id: 'up', ...button('▶', 422, 240, 48, 36, '#cfc3a5', NAVY, 20) })
+        } else TP(levelName(info, L), 320, 252, 18, TEAL)
+        info.how.forEach((l, i) => TP(l, 320, 302 + i * 24, 18, CREAM2))
         pulse('Tap to play', 380, 200)
         return
       }
@@ -85,13 +95,14 @@ export function GameHost({ info, makeCtx, onResult, level, other, onSwitch, onEx
       const ly = 178 + r.lines.length * 26 + 18
       const lv = r.lv
       if (lv.up) { TO(`${levelName(info, lv.up)} unlocked!`, 320, ly + 4, 28, SUN); TP(typeof info.harder === 'function' ? info.harder(lv.up) : info.harder, 320, ly + 34, 16, CREAM2) }
+      else if (lv.level < lv.top) { TP(`Practice at level ${lv.level}`, 320, ly + 8, 18, TEAL); TP(`Play level ${lv.top} to fill your level bar`, 320, ly + 34, 15, CREAM2) }
       else if (lv.max) TP(`Top level ${lv.level}. You've mastered ${info.name}!`, 320, ly + 10, 17, TEAL)
       else {
         // level bar: one slot per star needed
         const n = lv.need, sw = 26, x0 = 320 - (n * sw) / 2 + sw / 2 + 40
         TP(`Level ${lv.level}`, x0 - 64, ly + 8, 18, TEAL)
         for (let i = 0; i < n; i++) star(x0 + i * sw, ly + 8, 11, i < lv.have)
-        TP(r.stars >= 2 ? `${n - lv.have} more star${n - lv.have === 1 ? '' : 's'} to level ${lv.level + 1}` : 'Runs with 2 or 3 stars fill the level bar', 320, ly + 36, 15, CREAM2)
+        TP(r.stars >= 2 ? `${n - lv.have} more star${n - lv.have === 1 ? '' : 's'} to level ${lv.level + 1}` : lv.level > 1 ? 'Too tricky? Pick an easier level with ◀ before you play.' : 'Runs with 2 or 3 stars fill the level bar', 320, ly + 36, 15, CREAM2)
       }
       // Buttons: play again (or the next level), try another game, back to all games
       pulse(r.lv.up ? `Play level ${r.lv.up} ▶` : 'Play again', 352, 280)
@@ -129,7 +140,12 @@ export function GameHost({ info, makeCtx, onResult, level, other, onSwitch, onEx
     const down = (e: PointerEvent) => {
       e.preventDefault()
       const [x, y] = pos(e)
-      if (s.st === 'menu') { start(); return }
+      if (s.st === 'menu') {
+        const b = s.btns.find((r) => inRect(x, y, r))
+        if (b?.id === 'down') { props.current.pick(props.current.level() - 1); SFX.click(); return }
+        if (b?.id === 'up') { props.current.pick(props.current.level() + 1); SFX.click(); return }
+        start(); return
+      }
       if (s.st === 'over') {
         if (!s.res || clock.t - s.res.t < 0.8) return
         const b = s.btns.find((r) => inRect(x, y, r))
@@ -154,7 +170,9 @@ export function GameHost({ info, makeCtx, onResult, level, other, onSwitch, onEx
       if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' ', 'Enter', 'Backspace'].includes(e.key)) e.preventDefault()
       if (s.st !== 'play') {
         if (s.st === 'over' && s.res && clock.t - s.res.t < 0.8) return
-        if (e.key === ' ' || e.key === 'Enter') start()
+        if (s.st === 'menu' && e.key === 'ArrowLeft') props.current.pick(props.current.level() - 1)
+        else if (s.st === 'menu' && e.key === 'ArrowRight') props.current.pick(props.current.level() + 1)
+        else if (e.key === ' ' || e.key === 'Enter') start()
         else if (e.key === 'Escape' && s.st === 'over') props.current.onExit()
         return
       }

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Child } from '../lib/store'
-import { ITEMS, DEFAULT_EQUIPPED } from '../engine/rewards'
+import { ITEMS, DEFAULT_EQUIPPED, MAX_GAME_LEVEL, type ChildStats } from '../engine/rewards'
+import { GAMES } from '../games'
 import { startingYear } from '../engine/adaptive'
 import { Avatar } from '../ui/Px'
 
@@ -12,6 +13,7 @@ export function ChildForm({ initial, onSave, onCancel }: { initial?: Child; onSa
   const [wy, setWy] = useState<number | null>(initial ? initial.working_year : null)
   const [av, setAv] = useState(initial?.avatar ?? 'av_fox')
   const [relaxed, setRelaxed] = useState(initial?.settings.relaxed ?? false)
+  const [levels, setLevels] = useState<Record<string, number>>(() => ({ ...(initial?.stats.gameLevel ?? {}) }))
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const avatars = initial ? ITEMS.filter((i) => i.slot === 'avatar') : FREE_AVATARS
@@ -25,7 +27,7 @@ export function ChildForm({ initial, onSave, onCancel }: { initial?: Child; onSa
         await onSave({
           name: name.trim(), year_level: year, working_year: wy ?? startingYear(year), avatar: av,
           coins: initial?.coins ?? 0, xp: initial?.xp ?? 0, streak: initial?.streak ?? 0, best_streak: initial?.best_streak ?? 0, last_active: initial?.last_active ?? null,
-          equipped: initial?.equipped ?? { ...DEFAULT_EQUIPPED, avatar: av }, settings: { ...(initial?.settings ?? {}), relaxed }, stats: initial?.stats ?? {},
+          equipped: initial?.equipped ?? { ...DEFAULT_EQUIPPED, avatar: av }, settings: { ...(initial?.settings ?? {}), relaxed }, stats: withLevels(initial?.stats ?? {}, levels),
         })
       } catch (e) { setErr((e as Error).message) }
       setBusy(false)
@@ -50,6 +52,21 @@ export function ChildForm({ initial, onSave, onCancel }: { initial?: Child; onSa
           ))}
         </div>
       </div>
+      {initial && (
+        <div>
+          <span className="lab">Game levels</span>
+          <div className="glevels">
+            {GAMES.map((g) => (
+              <label key={g.id}>{g.name}
+                <select value={levels[g.id] ?? 1} onChange={(e) => setLevels({ ...levels, [g.id]: +e.target.value })}>
+                  {Array.from({ length: MAX_GAME_LEVEL }, (_, i) => <option key={i} value={i + 1}>Level {i + 1}</option>)}
+                </select>
+              </label>
+            ))}
+          </div>
+          <p className="muted small">Levels go up by themselves after good runs. Lower one if a game is too hard, or raise it if it's too easy. They can still choose any level up to this one.</p>
+        </div>
+      )}
       <label className="check"><input type="checkbox" checked={relaxed} onChange={(e) => setRelaxed(e.target.checked)} /> Relaxed mode: slower games and no countdowns</label>
       {err && <p className="err">{err}</p>}
       <div className="row">
@@ -58,4 +75,14 @@ export function ChildForm({ initial, onSave, onCancel }: { initial?: Child; onSa
       </div>
     </form>
   )
+}
+
+/** Applies parent-set game levels: a changed level also becomes the level played, with an empty level bar. */
+function withLevels(st: ChildStats, levels: Record<string, number>): ChildStats {
+  const was = st.gameLevel ?? {}
+  const changed = Object.keys(levels).filter((g) => (was[g] ?? 1) !== levels[g])
+  if (!changed.length) return st
+  const play = { ...(st.gamePlay ?? {}) }, stars = { ...(st.gameStars ?? {}) }
+  for (const g of changed) { play[g] = levels[g]; stars[g] = 0 }
+  return { ...st, gameLevel: { ...was, ...levels }, gamePlay: play, gameStars: stars }
 }

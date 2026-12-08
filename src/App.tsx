@@ -118,7 +118,9 @@ export default function App() {
         info={info}
         makeCtx={(end) => prog.gameCtx(screen.game, end)}
         onResult={(r) => prog.gameEnd(screen.game, r)}
-        level={() => prog.gameLevel(screen.game)}
+        level={() => prog.playLevel(screen.game)}
+        top={() => prog.gameLevel(screen.game)}
+        pick={(l) => prog.setPlayLevel(screen.game, l)}
         other={suggestGame(prog.child.stats.gamesPlayed ?? {}, screen.game)}
         onSwitch={(id) => { void prog.flush(); go({ s: 'play', game: id }) }}
         onExit={() => { void prog.flush(); go({ s: 'hub' }) }}

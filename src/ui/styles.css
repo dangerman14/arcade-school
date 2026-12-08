@@ -63,6 +63,8 @@ p { margin: 0 0 10px; }
 .bar { display: block; height: 10px; background: var(--ink); border: 2px solid var(--ink); position: relative; }
 .bar i { display: block; height: 100%; background: var(--teal); }
 .bar.big { height: 16px; } .bar.big i { background: var(--sun); }
+.glevels { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px 14px; }
+.glevels label { display: grid; gap: 4px; font-weight: 700; font-size: 14px; }
 .badge { font-size: 12px; font-weight: 800; padding: 2px 8px; background: var(--panel2); justify-self: start; }
 .badge.new { background: var(--coral); color: #fff; }
 .done { color: var(--teal); font-weight: 800; }

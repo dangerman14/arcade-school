@@ -67,7 +67,7 @@ export function Hub({ p, go, onSwitch }: { p: Progress; go: (s: Screen) => void;
               </span>
               <b>{g.name}</b>
               <span className="muted small">{g.blurb}</span>
-              {played[g.id] ? <span className="badge">{levelName(g, p.gameLevel(g.id))} · played {played[g.id]}×</span> : <span className="badge new">New</span>}
+              {played[g.id] ? <span className="badge">{levelName(g, p.gameLevel(g.id))} · played {played[g.id]}×</span> : p.gameLevel(g.id) > 1 ? <span className="badge">{levelName(g, p.gameLevel(g.id))}</span> : <span className="badge new">New</span>}
             </button>
           ))}
         </div>

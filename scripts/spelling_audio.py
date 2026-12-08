@@ -2,14 +2,15 @@
 """Make the spelling audio with Inworld TTS: one clip per word (public/audio/w) and one per sentence (public/audio/s).
 
 Run from the repo root:  npm run audio:spelling
-Existing clips are kept, so only new or changed words are sent. Delete a clip to remake it.
+Existing clips are kept, so only new or changed words are sent. Delete a clip to remake it
+(or delete public/audio/w and public/audio/s to re-record everything after changing VOICE or MODEL).
 Auth: set INWORLD_KEY to the "Basic (Base64)" key from the Inworld portal. (In a session whose network
 proxy adds the key, leave it unset.) The key is only used here; it never goes into the site.
 """
 import base64, json, os, sys, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
-VOICE, MODEL = 'Matilda', 'inworld-tts-2'
+VOICE, MODEL = 'Matilda', 'inworld-tts-1.5-mini'  # British voices are tagged 'british' in GET /tts/v1/voices
 OUT = os.path.join(os.path.dirname(__file__), '..', 'public', 'audio')
 KEY = os.environ.get('INWORLD_KEY')
 

@@ -1,6 +1,8 @@
-# Maths Quest
+# Arcade School
 
-A maths practice app for kids in Years 1 to 8, built around the Australian Curriculum (v9). It has arcade games, coached word problems and on-screen grid paper for written methods. It is designed for tablets first, and also works on laptops and phones. It can be installed as an app (PWA).
+A learning arcade for kids. It starts with **maths** for Years 1 to 8, built around the Australian Curriculum (v9). It has arcade games, coached word problems and on-screen grid paper for written methods. It is designed for tablets first, and also works on laptops and phones. It can be installed as an app (PWA).
+
+Spelling and music are planned as further subjects.
 
 ## What's in it
 

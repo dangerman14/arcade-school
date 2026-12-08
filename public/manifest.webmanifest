@@ -1,6 +1,6 @@
 {
-  "name": "Maths Quest",
-  "short_name": "Maths Quest",
+  "name": "Arcade School",
+  "short_name": "Arcade School",
   "description": "Arcade maths for Years 1 to 8 that adapts as kids improve.",
   "start_url": "./",
   "scope": "./",

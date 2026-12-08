@@ -30,7 +30,7 @@ export function Auth({ error, onCloud, onLocal }: { error: string; onCloud: () =
     <div className="auth">
       <div className="brand">
         <Px k="ship" h={72} />
-        <h1>Maths Quest</h1>
+        <h1>Arcade School</h1>
         <p>Arcade maths for Years 1 to 8. It adapts as your kids get better.</p>
       </div>
       <form className="card authcard" onSubmit={submit}>

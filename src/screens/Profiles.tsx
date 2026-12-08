@@ -15,7 +15,7 @@ export function Profiles({ fam, store, onPick, onParent, onSignOut, onChanged }:
   if (first) {
     return (
       <div className="page narrow">
-        <h1 className="title">Welcome to Maths Quest</h1>
+        <h1 className="title">Welcome to Arcade School</h1>
         {step === 'pin' ? (
           <form className="card" onSubmit={async (e) => { e.preventDefault(); if (!/^\d{4}$/.test(pin)) return; await store.saveParent({ pin_hash: await sha256(pin) }); await onChanged(); setStep('child') }}>
             <h2>1. Choose a parent PIN</h2>

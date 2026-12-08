@@ -20,6 +20,8 @@ export interface Cell {
   explain: string
   grp?: number
   x?: boolean
+  /** Read from handwriting (not typed or chosen), so it may have been misread. */
+  hand?: boolean
   el?: HTMLElement
   ctx?: CanvasRenderingContext2D
   timer?: ReturnType<typeof setTimeout>
@@ -78,17 +80,19 @@ function predict(v: Float32Array) {
     h = o
   })
   const m = Math.max(...h), e = [...h].map((z) => Math.exp(z - m)), t = e.reduce((p, q) => p + q, 0)
-  let bi = 0
-  e.forEach((q, i) => { if (q > e[bi]) bi = i })
-  return { d: bi, p: e[bi] / t }
+  const [a, b] = e.map((q, d) => ({ d, p: q / t })).sort((x, y) => y.p - x.p)
+  return { d: a.d, p: a.p, alt: b }
 }
+export interface Reading { d: number; p: number; alt: { d: number; p: number } }
 /** Read one handwritten digit from strokes (any coordinate scale). Null if there is too little ink or no model yet. */
-export function readDigit(strokes: [number, number][][]): { d: number; p: number } | null {
+export function readDigit(strokes: [number, number][][]): Reading | null {
   if (!MODEL) return null
   const v = toInput(strokes)
   return v ? predict(v) : null
 }
 export const digitsReady = () => !!MODEL
+/** The reader can't separate its top two guesses, e.g. a quick 8 that might be a 5: ask instead of guessing. */
+export const unsure = (r: Reading) => r.p < 0.9 && r.alt.p >= 0.08
 
 /**
  * The written method itself, with no drawing: the boxes of the sum, the order to fill them, the
@@ -99,6 +103,10 @@ export class Sheet {
   msg = ''; read = ''; done = false; fixes = 0; crossed = false; title = ''
   /** A box written in but not yet read. */
   pending: Cell | null = null
+  /** The reader wasn't sure: "Did you write 5 or 8?" */
+  ask: { c: Cell; opts: number[] } | null = null
+  /** Misreads forgiven on this sum: one per sum, so it can't stand in for checking your work. */
+  excused = 0
   constructor(public mode: Mode = 'guided') {}
   /* hooks for whoever draws the sheet */
   render() {}
@@ -119,7 +127,7 @@ export class Sheet {
     if (kind === 'add') this.mkAdd(a, b)
     else if (kind === 'sub') this.mkSub(a, b)
     else this.mkMul(a, b)
-    this.done = false; this.crossed = false; this.fixes = 0; this.read = ''; this.pending = null
+    this.done = false; this.crossed = false; this.fixes = 0; this.read = ''; this.pending = null; this.ask = null; this.excused = 0
     this.active = this.mode === 'guided' ? this.order[0] : null
     this.msg = this.mode === 'guided' ? this.order[0].ask : this.mode === 'live' ? 'Work through the sum. Each box is checked as soon as you write in it.' : 'Work through the whole sum, then press "Check my working".'
     this.render()
@@ -258,6 +266,46 @@ export class Sheet {
     this.crossed = true
     for (const o of this.cells) if (o.kind === 'scratch' && (o.val !== null || o.strokes.length)) { o.x = true; this.paint(o) }
   }
+  /** Take what the reader saw in a box: use it, or ask which of two digits was meant. */
+  take(c: Cell, r: Reading) {
+    if (unsure(r)) {
+      const opts = [r.d, r.alt.d].sort((a, b) => a - b)
+      this.ask = { c, opts }; c.val = null; c.st = ''
+      this.read = `Did you write ${opts[0]} or ${opts[1]}?`
+      this.paint(c); this.ui(); return
+    }
+    c.val = String(r.d); c.conf = r.p; c.hand = true
+    this.read = `Read as ${r.d}.`
+    this.judge(c)
+  }
+  /** Answer "Did you write 5 or 8?": a digit, or null to write it again. */
+  choose(d: number | null) {
+    const a = this.ask
+    if (!a) return
+    this.ask = null
+    const c = a.c
+    if (d === null) { c.strokes = []; c.val = null; this.read = 'Write it again, nice and big.'; this.paint(c); this.ui(); return }
+    c.val = String(d); c.conf = 1; c.hand = false
+    this.read = `You chose ${d}.`
+    this.judge(c)
+  }
+  /** A box marked wrong that may just have been misread, and can still be forgiven. */
+  excusable(): Cell | null {
+    if (this.excused >= 1 || this.done) return null
+    return this.cells.find((c) => c.st === 'bad' && c.hand) ?? null
+  }
+  /** "That's not what I wrote": clear the box and don't count it as a mistake. */
+  misread(c: Cell) {
+    if (this.excusable() !== c) return
+    this.excused++
+    this.fixes = Math.max(0, this.fixes - 1)
+    c.val = null; c.strokes = []; c.st = ''; c.hand = false
+    this.msg = 'Sorry, I read that wrong! Write it again, nice and big.'
+    this.read = ''
+    if (this.mode === 'guided') this.active = c
+    this.cells.forEach((x) => this.paint(x))
+    this.ui()
+  }
   /** Check a box once it holds a value, and move the guidance on. */
   judge(c: Cell) {
     if (c.grp === 2 && c.val !== null) this.crossOut()
@@ -365,7 +413,7 @@ export class GridPaper extends Sheet {
     ;(c.el.lastChild as HTMLElement).textContent = c.val ?? ''
     c.el.classList.toggle('xd', !!c.x)
     c.el.classList.toggle('ok', c.st === 'ok'); c.el.classList.toggle('bad', c.st === 'bad')
-    c.el.classList.toggle('act', this.active === c); c.el.classList.toggle('unsure', c.val !== null && c.conf < 0.6)
+    c.el.classList.toggle('act', this.active === c || this.ask?.c === c); c.el.classList.toggle('unsure', c.val !== null && c.conf < 0.6)
   }
   ui() {
     const status = MODEL ? '' : 'Loading the handwriting reader… you can tap a box and type meanwhile.'
@@ -379,9 +427,7 @@ export class GridPaper extends Sheet {
     if (!MODEL) { this.read = 'The reader is still loading. Tap the box and type the digit.'; this.ui(); return }
     const r = readDigit(c.strokes)
     if (!r) { c.strokes = []; this.paint(c); return }
-    c.val = String(r.d); c.conf = r.p
-    this.read = `Read as ${r.d}.` + (r.p < 0.6 ? ' Not sure: if that is wrong, write over it.' : '')
-    this.judge(c)
+    this.take(c, r)
   }
 
   /* ---------- input ---------- */
@@ -391,8 +437,10 @@ export class GridPaper extends Sheet {
     e.preventDefault()
     const c = this.cells[+el.dataset.id!]
     if (this.pending && this.pending !== c) this.recog(this.pending)
+    // writing over a box that asked "5 or 8?" means "I'll write it again"
+    if (this.ask?.c === c) this.choose(null)
     clearTimeout(c.timer)
-    if (c.val !== null || c.x) { c.val = null; c.strokes = []; c.st = ''; c.x = false }
+    if (c.val !== null || c.x) { c.val = null; c.strokes = []; c.st = ''; c.x = false; c.hand = false }
     const r = el.getBoundingClientRect()
     c.strokes.push([[e.clientX - r.left, e.clientY - r.top]])
     this.draw = { c, r, id: e.pointerId }
@@ -418,7 +466,7 @@ export class GridPaper extends Sheet {
     const el = (e.target as HTMLElement).closest<HTMLElement>('.in')
     if (!el) return
     const c = this.cells[+el.dataset.id!]
-    if (/^[0-9]$/.test(e.key)) { c.x = false; c.val = e.key; c.conf = 1; c.strokes = []; this.read = `Typed ${e.key}.`; this.judge(c); e.preventDefault() }
+    if (/^[0-9]$/.test(e.key)) { if (this.ask?.c === c) this.ask = null; c.x = false; c.hand = false; c.val = e.key; c.conf = 1; c.strokes = []; this.read = `Typed ${e.key}.`; this.judge(c); e.preventDefault() }
     else if (e.key === 'Backspace' || e.key === 'Delete') { c.x = false; c.val = null; c.strokes = []; c.st = ''; this.paint(c); e.preventDefault() }
   }
 }

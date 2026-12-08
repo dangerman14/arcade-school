@@ -218,7 +218,7 @@ function Grid({ p }: { p: Progress }) {
   const gp = useRef<GridPaper | null>(null)
   const [kind, setKind] = useState<Kind>(p.wy >= 4 ? 'mul' : 'add')
   const [mode, setMode] = useState<Mode>('guided')
-  const [msg, setMsg] = useState({ msg: '', read: '', done: false })
+  const [msg, setMsg] = useState({ msg: '', read: '', done: false, ask: null as number[] | null, excuse: null as string | null })
   const skillFor = (k: Kind): Skill => SKILL[k === 'mul' ? (p.wy >= 5 ? 'y5-mult' : 'y4-mult') : KINDS.find((x) => x.k === k)!.skill]
   const fresh = (k = kind) => {
     const sk = skillFor(k)
@@ -228,7 +228,7 @@ function Grid({ p }: { p: Progress }) {
   }
   useEffect(() => {
     const g = new GridPaper(root.current!, {
-      onMsg: (m, r, d) => setMsg({ msg: m, read: r, done: d }),
+      onMsg: (m, r, d) => setMsg({ msg: m, read: r, done: d, ask: g.ask?.opts ?? null, excuse: g.excusable()?.val ?? null }),
       onDone: (fixes) => { const sk = skillFor(g.title.includes('×') ? 'mul' : g.title.includes('−') ? 'sub' : 'add'); p.answer(sk.id, fixes === 0, (p.states[sk.id]?.tier ?? 1) as Tier, 'grid') },
     }, mode)
     gp.current = g
@@ -247,6 +247,15 @@ function Grid({ p }: { p: Progress }) {
       <div className="paper"><div className="gp" ref={root} /></div>
       <p className={`gmsg ${msg.done ? 'win' : ''}`} aria-live="polite">{msg.msg}</p>
       <p className="gread">{msg.read}</p>
+      {msg.ask && (
+        <div className="row gask">
+          {msg.ask.map((d) => <button key={d} className="btn big" onClick={() => gp.current?.choose(d)}>{d}</button>)}
+          <button className="btn ghost" onClick={() => gp.current?.choose(null)}>Write it again</button>
+        </div>
+      )}
+      {msg.excuse !== null && !msg.ask && (
+        <div className="row"><button className="btn ghost" onClick={() => { const g = gp.current, c = g?.excusable(); if (g && c) g.misread(c) }}>I didn't write {msg.excuse}</button></div>
+      )}
       <div className="row">
         {mode === 'end' && !msg.done && <button className="btn" onClick={() => gp.current?.checkAll()}>Check my working</button>}
         <button className={msg.done ? 'btn' : 'btn ghost'} onClick={() => fresh()}>New sum</button>

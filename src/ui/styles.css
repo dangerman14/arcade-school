@@ -192,6 +192,7 @@ label.check input { width: 22px; min-height: 22px; }
 .gmsg { font-size: 19px; font-weight: 700; min-height: 2.6em; margin-top: 12px; }
 .gmsg.win { border: 0; color: #8fe0d6; background: none; padding: 0; }
 .gread { color: var(--muted); font-size: 14px; min-height: 1.4em; }
+.gask .btn.big { font-size: 32px; min-width: 84px; }
 
 /* shop */
 .items { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; margin: 10px 0; }

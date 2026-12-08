@@ -8,6 +8,11 @@ const ROUNDS = 3, DECK = 126, RIVER = 194, PAPER_Y = 204
 const PAPER = '#f3ead6', GRIDLINE = '#e2d6bb', PEN = '#1d2a5f'
 const ROCK = '#7a4530', ROCK_DK = '#5a3122', ROCK_LT = '#b8693f', STONE = '#a2988a'
 const CHECK = { x: 516, y: 424, w: 112, h: 40 }
+/** "Did you write 5 or 8?" panel, over the canyon */
+const ASK = { x: 180, y: 44, w: 280, h: 150 }
+const askBtn = (i: number) => ({ x: 226 + i * 118, y: 84, w: 70, h: 66 })
+const AGAIN = { x: 230, y: 158, w: 180, h: 28 }
+const EXCUSE = { x: 200, y: 146, w: 240, h: 34 }
 
 interface Box { c: Cell; x: number; y: number; w: number; h: number; col: number; small: boolean }
 interface Fixed { x: number; y: number; text: string; op: boolean; h: number }
@@ -123,9 +128,7 @@ class Bridge implements Game {
       else c.strokes = []
       return
     }
-    c.val = String(r.d); c.conf = r.p
-    this.sheet.read = `Read as ${r.d}.` + (r.p < 0.6 ? ' Not sure? Write over it.' : '')
-    this.judge(() => this.sheet.judge(c))
+    this.judge(() => this.sheet.take(c, r))
   }
   /** Run a check on the sheet, then turn what changed into stones, crates and tumbles. */
   judge(run: () => void) {
@@ -179,13 +182,14 @@ class Bridge implements Game {
     this.drawPaper()
     const msg = this.message()
     if (msg) pill(msg.t, W / 2, 58, fit(msg.t, 16, 600), msg.c, WHITE, 14, 616)
+    if (this.ph === 'write') this.drawAsk()
   }
   message(): { t: string; c: string } | null {
     if (this.ph === 'done') {
       const s = this.stars[this.stars.length - 1]
       return { t: s === 3 ? 'Perfect bridge! Every box right first time.' : `Bridge built! ${this.sheet.fixes} box${this.sheet.fixes > 1 ? 'es' : ''} needed fixing.`, c: TEAL }
     }
-    if (this.ph !== 'write') return null
+    if (this.ph !== 'write' || this.sheet.ask) return null
     if (this.note) return this.note
     return this.sheet.msg ? { t: this.sheet.msg, c: this.bad ? CORAL : NAVY } : null
   }
@@ -251,10 +255,28 @@ class Bridge implements Game {
     for (let y = PAPER_Y + 16; y < H - 6; y += 16) X.fillRect(8, y, W - 16, 1)
     for (const f of this.fixed) TP(f.text, f.x, f.y, Math.round(f.h * (f.op ? 0.5 : 0.56)), f.op ? TEAL : NAVY)
     for (const y of this.lines) { X.fillStyle = NAVY; X.fillRect(this.x0 + 4, y - 1, this.sheet.W * this.cs - 8, 3) }
-    const act = this.ph === 'write' ? (this.sheet.mode === 'guided' ? this.boxOf(this.sheet.active) : this.focus) : null
+    const act = this.ph === 'write' ? (this.sheet.ask ? this.boxOf(this.sheet.ask.c) : this.sheet.mode === 'guided' ? this.boxOf(this.sheet.active) : this.focus) : null
     for (const b of this.boxes) this.drawBox(b, b === act)
     if (this.ph === 'write' && this.sheet.read) TP(this.sheet.read, 20, H - 18, 13, NAVY, 'left')
     if (this.ph === 'write' && this.sheet.mode === 'end') button('Check ✓', CHECK.x, CHECK.y, CHECK.w, CHECK.h, SUN, NAVY, 18)
+  }
+  /** Ask which digit was meant when the reader can't tell, and let a misread be undone. */
+  drawAsk() {
+    const a = this.sheet.ask
+    if (a) {
+      X.fillStyle = 'rgba(20,27,45,.92)'; X.fillRect(ASK.x - 3, ASK.y - 3, ASK.w + 6, ASK.h + 6)
+      X.fillStyle = CREAM2; X.fillRect(ASK.x, ASK.y, ASK.w, ASK.h)
+      TP('Did you write…', ASK.x + ASK.w / 2, ASK.y + 20, 17, NAVY)
+      a.opts.forEach((d, i) => { const r = askBtn(i); button(String(d), r.x, r.y, r.w, r.h, SUN, NAVY, 40) })
+      TP('or', ASK.x + ASK.w / 2, askBtn(0).y + 33, 15, NAVY)
+      button('✎ Write it again', AGAIN.x, AGAIN.y, AGAIN.w, AGAIN.h, WHITE, NAVY, 14)
+      // point at the box being asked about
+      const b = this.boxOf(a.c)
+      if (b) { X.strokeStyle = SUN; X.lineWidth = 3; X.setLineDash([6, 5]); X.beginPath(); X.moveTo(ASK.x + ASK.w / 2, ASK.y + ASK.h + 3); X.lineTo(b.x + b.w / 2, b.y - 4); X.stroke(); X.setLineDash([]) }
+      return
+    }
+    const c = this.sheet.excusable()
+    if (c) button(`I didn't write ${c.val}`, EXCUSE.x, EXCUSE.y, EXCUSE.w, EXCUSE.h, WHITE, NAVY, 15)
   }
   drawBox(b: Box, active: boolean) {
     const c = b.c, scratch = c.kind === 'scratch'
@@ -275,12 +297,23 @@ class Bridge implements Game {
   boxAt(x: number, y: number) { return this.boxes.find((b) => x >= b.x - 4 && x <= b.x + b.w + 4 && y >= b.y - 4 && y <= b.y + b.h + 4) }
   tap(x: number, y: number) {
     if (this.ph !== 'write') return
+    const a = this.sheet.ask
+    if (a) {
+      const i = a.opts.findIndex((_, k) => inRect(x, y, askBtn(k)))
+      if (i >= 0) { SFX.click(); this.judge(() => this.sheet.choose(a.opts[i])); return }
+      if (inRect(x, y, AGAIN) || inRect(x, y, ASK)) { if (inRect(x, y, AGAIN)) { SFX.click(); this.sheet.choose(null); this.focus = this.boxOf(a.c) } return }
+    } else {
+      const ex = this.sheet.excusable()
+      if (ex && inRect(x, y, EXCUSE)) { SFX.click(); this.sheet.misread(ex); this.okAt.delete(ex.id); this.bad = false; this.focus = this.boxOf(ex); return }
+    }
     if (this.sheet.mode === 'end' && inRect(x, y, CHECK)) { if (this.pending) this.recog(this.pending); this.check(); return }
     const b = this.boxAt(x, y)
     if (this.pending && this.pending !== b) this.recog(this.pending)
     if (!b) return
     const c = b.c
-    if (c.val !== null || c.x) { c.val = null; c.strokes = []; c.st = ''; c.x = false; this.okAt.delete(c.id) }
+    // writing over the box that asked "5 or 8?" means "I'll write it again"
+    if (this.sheet.ask?.c === c) this.sheet.choose(null)
+    if (c.val !== null || c.x) { c.val = null; c.strokes = []; c.st = ''; c.x = false; c.hand = false; this.okAt.delete(c.id) }
     c.strokes.push([[x, y]])
     if (this.note && this.note.life < 4) this.note = null
     this.pen = b; this.focus = b; this.pending = null
@@ -299,7 +332,8 @@ class Bridge implements Game {
     const b = this.focus ?? this.boxOf(this.sheet.active) ?? this.boxOf(this.sheet.order.find((o) => o.val === null))
     if (/^[0-9]$/.test(k) && b) {
       const c = b.c
-      c.x = false; c.val = k; c.conf = 1; c.strokes = []; this.sheet.read = `Typed ${k}.`
+      if (this.sheet.ask?.c === c) this.sheet.ask = null
+      c.x = false; c.hand = false; c.val = k; c.conf = 1; c.strokes = []; this.sheet.read = `Typed ${k}.`
       this.judge(() => this.sheet.judge(c))
       if (this.sheet.mode !== 'guided') { const i = this.sheet.order.indexOf(c), nx = this.sheet.order.slice(i + 1).find((o) => o.val === null); this.focus = this.boxOf(nx) ?? this.focus }
     } else if ((k === 'Backspace' || k === 'Delete') && b) { b.c.val = null; b.c.strokes = []; b.c.st = ''; b.c.x = false; this.okAt.delete(b.c.id) }

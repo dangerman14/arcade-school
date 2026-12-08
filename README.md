@@ -13,7 +13,7 @@ Spelling and music are planned as further subjects.
   - Each child works at a "working year" that starts one year below their school year. It moves up once 70% of that year is mastered.
 - **Word problems:** Questions are broken into steps: plan which sum to do, then work it out. Support fades over four levels, from Guided to Solo, as the child solves problems cleanly.
 - **Grid paper:** Column addition, subtraction (with regrouping) and long multiplication. Kids write digits with a finger or stylus and the app recognises them. On a laptop they can type instead.
-- **Spelling, Years 1–4:** 363 words in 36 pattern lists that follow the Australian Curriculum's phonics and spelling progression. Each word has a recorded voice clip and an example sentence.
+- **Spelling, Years 1–4:** 363 words in 36 pattern lists that follow the Australian Curriculum's phonics and spelling progression. Each word and its example sentence is recorded in a British voice (Inworld TTS 1.5 Max, "Maisie").
   - Kids hear the word, then the sentence, then type the word on letter tiles.
   - A wrong attempt shows which letters were wrong and where letters were missing. The child then covers the word and writes it again.
   - Words come back on a spaced schedule (1, 2, 4, 8 and 16 days). A miss starts the word again.
@@ -64,7 +64,7 @@ Without Supabase settings the app runs in **demo mode** and saves to the browser
 | `npm run dev` | Dev server |
 | `npm test` | Unit tests. Every generator is checked across all tiers for valid, unique choices. |
 | `npm run build` | Type-check and production build to `dist/` |
-| `npm run audio:spelling` | Generates any missing spelling clips into `public/audio/` with Inworld TTS. It needs an Inworld key in `INWORLD_KEY` (`key:secret`) and is run only when the word lists change. The key never goes into the site. |
+| `npm run audio:spelling` | Generates any missing spelling clips into `public/audio/` with Inworld TTS, and re-records any clip that comes back cut short (needs ffmpeg for that check). It needs an Inworld key in `INWORLD_KEY` (`key:secret`) and is run only when the word lists change. The key never goes into the site. |
 
 ## Deploy
 

@@ -7,10 +7,10 @@ Existing clips are kept, so only new or changed words are sent. Delete a clip to
 Auth: set INWORLD_KEY to the "Basic (Base64)" key from the Inworld portal. (In a session whose network
 proxy adds the key, leave it unset.) The key is only used here; it never goes into the site.
 """
-import base64, json, os, sys, urllib.request
+import array, base64, json, math, os, shutil, subprocess, sys, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
-VOICE, MODEL = 'Matilda', 'inworld-tts-1.5-mini'  # British voices are tagged 'british' in GET /tts/v1/voices
+VOICE, MODEL = 'Maisie', 'inworld-tts-1.5-max'  # British voices are tagged 'british' in GET /tts/v1/voices
 OUT = os.path.join(os.path.dirname(__file__), '..', 'public', 'audio')
 KEY = os.environ.get('INWORLD_KEY')
 
@@ -19,22 +19,44 @@ def name(w):
     return w.lower().replace("'", '-')
 
 
+def cut_off(audio):
+    """How loud the last 60 ms is next to the peak. Clips the model cut short end loud; good ones end near 0.
+    Needs ffmpeg; without it every clip passes."""
+    if not shutil.which('ffmpeg'):
+        return 0.0
+    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', '-', '-f', 's16le', '-ac', '1', '-ar', '22050', '-'],
+                         input=audio, capture_output=True).stdout
+    a = array.array('h', raw[: len(raw) // 2 * 2])
+    if len(a) < 4000:
+        return 1.0
+    peak, end = max(abs(x) for x in a) or 1, a[-1323:]
+    return math.sqrt(sum(x * x for x in end) / len(end)) / peak
+
+
 def tts(text, path):
     body = json.dumps({'text': text, 'voiceId': VOICE, 'modelId': MODEL,
                        'audioConfig': {'audioEncoding': 'MP3', 'sampleRateHertz': 22050, 'bitRate': 32000}}).encode()
     req = urllib.request.Request('https://api.inworld.ai/tts/v1/voice', body, {'Content-Type': 'application/json'})
     if KEY:
         req.add_header('Authorization', 'Basic ' + KEY)
-    for attempt in range(4):
+    best, err = None, None
+    for attempt in range(5):
         try:
             with urllib.request.urlopen(req, timeout=60) as r:
                 audio = base64.b64decode(json.load(r)['audioContent'])
-            with open(path, 'wb') as f:
-                f.write(audio)
-            return None
         except Exception as e:  # retry network hiccups and rate limits
             err = e
-    return f'{path}: {err}'
+            continue
+        score = cut_off(audio)
+        if best is None or score < best[0]:
+            best = (score, audio)
+        if score < 0.003:  # ends in silence: not cut short
+            break
+    if best is None:
+        return f'{path}: {err}'
+    with open(path, 'wb') as f:
+        f.write(best[1])
+    return None if best[0] < 0.003 else f'{path}: may be cut short ({best[0]:.3f}); listen to it'
 
 
 def main():

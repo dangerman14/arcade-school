@@ -47,6 +47,7 @@ class Blaster implements Game {
       this.qn++
       const t: TQ = this.c.q()
       this.q = { plan: false, q: t.prompt, a: t.answer, opts: t.choices, h: t.hint, skill: t.skill, tier: t.tier }
+      this.place = true
       this.spawn(100, (this.c.relaxed ? 26 : 34) * (1 + this.qn * 0.04) * (1 + 0.08 * lv(this.c)))
     } else {
       if (!this.boss) {
@@ -177,6 +178,11 @@ class Blaster implements Game {
         if (this.place) { for (const al of this.al) al.y = this.top; this.place = false }
       }
     }
+    if (this.q && !this.brief && !B) {
+      // between the score (left) and the hearts (right); a long question wraps, and the answers start under it
+      const r = askPill(ask(this.q.q), 320, 8, 32, 420, WHITE, NAVY, 16, true)
+      if (this.place) { for (const al of this.al) al.y = Math.max(70, 8 + r.h + 40); this.place = false }
+    }
     for (const al of this.al) {
       if (al.gone || al.a <= 0) continue
       const x = al.x + Math.sin(al.wob) * 10, y = al.y
@@ -187,7 +193,6 @@ class Blaster implements Game {
       if (al.wrong) TO('✗', x, y, 48, CORAL)
       X.globalAlpha = 1
     }
-    if (this.q && !this.brief && !B) askPill(ask(this.q.q), 320, 38, 34, 600, WHITE, NAVY, 20)
     const laser = this.c.skins.laser
     for (const b of this.bolts) { X.globalAlpha = 0.45; X.fillStyle = laser; X.fillRect(b.x - 6, b.y - 20, 12, 40); X.globalAlpha = 1; X.fillStyle = '#fff2c4'; X.fillRect(b.x - 2, b.y - 18, 4, 36) }
     const fl = Math.round(Math.random() * 3) * 4, sx = Math.round(this.sx)

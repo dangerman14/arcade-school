@@ -18,11 +18,16 @@ Spelling and music are planned as further subjects.
   | Game | Maths |
   | --- | --- |
   | Star Blaster | Answers, with a word-problem boss |
+  | Catapult Keep | Answers aimed with a drag-back catapult (physics), with a riddle boss |
+  | Critter Crossing | Lead critters home: unlock gates, build bridges by division, set lifts on a number line |
+  | Number Garrison | Tower defence: towers zap multiples, odds, primes, squares or factors; drag to build, move and sell |
   | Sky Hopper | Platforms, with a summit word problem |
   | Number Serpent | Classifying numbers: multiples, primes, fractions |
   | Vault Breaker | Typed answers, no multiple choice |
   | Splitter Defence | Division and factors |
   | Number Line Archer | Estimating on a number line |
+
+  Each game has 10 levels. Two- and three-star runs fill a level bar; kids can replay easier levels and parents can set levels from the child's settings.
 
 - **Rewards:** XP, levels and ranks, coins, daily quests and trophies. A locker of skins: avatars, ships, lasers, heroes, serpents, archers and themes.
 - **Parent area:** Protected by a PIN. It has a progress report, child profiles, and family or per-child goals with a real-world reward.

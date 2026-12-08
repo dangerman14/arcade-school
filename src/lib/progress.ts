@@ -263,6 +263,7 @@ export class Progress {
       },
       relaxed: !!c.settings.relaxed,
       level: this.playLevel(game),
+      year: this.wy,
       end,
     }
   }

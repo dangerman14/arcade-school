@@ -231,6 +231,8 @@ export interface GameCtx {
   relaxed: boolean
   /** This game's level for the child (1 = starting level). */
   level: number
+  /** The year of maths the child is working at (1 to 8). */
+  year: number
   end(r: GameResult): void
 }
 export interface GameResult { title: string; stars: number; lines: string[]; boss?: boolean; words?: number }

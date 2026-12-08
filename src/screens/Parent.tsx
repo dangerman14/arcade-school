@@ -5,6 +5,8 @@ import { yearProgress, type SkillState, type WordState } from '../engine/adaptiv
 import { GOAL_METRICS, levelOf, type GoalMetric } from '../engine/rewards'
 import { ChildForm } from './ChildForm'
 import { Avatar } from '../ui/Px'
+import { SPELL_KEY, newSpell, setStar, summary, MASTERED, type SpellState } from '../english/spelling'
+import { WORD, WORDS } from '../english/words'
 
 interface Props { fam: Family; store: Store; onBack: () => void; onChanged: () => Promise<void>; onSignOut: () => void; initialTab?: string }
 
@@ -101,6 +103,49 @@ function Reports({ fam, store }: { fam: Family; store: Store }) {
       <div className="cols">
         <div className="card"><h3>Learning now</h3>{learning.length ? <ul>{learning.map((s) => <li key={s.id}>{s.title} <span className="muted small">Y{s.year} · stage {skills[s.id].tier} of 3 · {Math.round(skills[s.id].m * 100)}%</span></li>)}</ul> : <p className="muted">Nothing started yet.</p>}</div>
         <div className="card"><h3>Mastered</h3>{mastered.length ? <ul>{mastered.map((s) => <li key={s.id}>{s.title} <span className="muted small">Y{s.year}</span></li>)}</ul> : <p className="muted">None yet. A skill is mastered after reaching the hardest stage with high accuracy. It then comes back for spaced review.</p>}</div>
+      </div>
+      <SpellReport key={c.id} child={c} fam={fam} store={store} />
+    </div>
+  )
+}
+
+/** Spelling progress, and the words starred to work on: a parent can star any word from the word lists. */
+function SpellReport({ child, fam, store }: { child: Child; fam: Family; store: Store }) {
+  const [, bump] = useState(0)
+  const [add, setAdd] = useState('')
+  const sp = (fam.states[child.id]?.[SPELL_KEY] as SpellState | undefined) ?? newSpell()
+  const sum = summary(sp)
+  const star = (w: string, on: boolean) => {
+    const ns = setStar(sp, w, on)
+    ;(fam.states[child.id] ??= {})[SPELL_KEY] = ns
+    void store.saveStates(child.id, { [SPELL_KEY]: ns })
+    bump((n) => n + 1)
+  }
+  const starred = Object.entries(sp.w).filter(([w, p]) => p.star && WORD[w]).map(([w]) => w)
+  const want = add.trim().toLowerCase().replace(/’/g, "'"), found = WORD[want]
+  return (
+    <div className="card">
+      <h3>Spelling</h3>
+      <div className="statrow">
+        <div><b>{sum.tried}</b><span>words tried</span></div>
+        <div><b>{sum.mastered}</b><span>mastered ({MASTERED} times right, spaced out)</span></div>
+        <div><b>{child.stats.spelled ?? 0}</b><span>right first time</span></div>
+      </div>
+      <div className="cols">
+        <div>
+          <h4>My words (starred)</h4>
+          {starred.length ? <p>{starred.map((w) => <button key={w} className="chip sp-chip" onClick={() => star(w, false)} title="Remove from My words">★ {w} ✕</button>)}</p> : <p className="muted">None yet. Starred words come up in every practice until you remove them.</p>}
+          <div className="row">
+            <input list="spell-words" value={add} onChange={(e) => setAdd(e.target.value)} placeholder={`Add a word, e.g. ${WORDS[50].w}`} style={{ maxWidth: 260 }} />
+            <datalist id="spell-words">{WORDS.map((w) => <option key={w.w} value={w.w}>Year {w.year}</option>)}</datalist>
+            <button className="btn small" disabled={!found} onClick={() => { star(want, true); setAdd('') }}>★ Add</button>
+          </div>
+          {want && !found && <p className="muted small">That word isn't in the lists yet (Years 1 to 4, {WORDS.length} words).</p>}
+        </div>
+        <div>
+          <h4>Tricky words</h4>
+          {sum.tricky.length ? <p>{sum.tricky.map((w) => <span key={w} className="chip sp-chip">{w} <span className="muted small">missed {sp.w[w].miss}×</span>{!sp.w[w].star && <button className="sp-star" onClick={() => star(w, true)} title="Add to My words">☆</button>}</span>)}</p> : <p className="muted">Words missed more than once show here.</p>}
+        </div>
       </div>
     </div>
   )

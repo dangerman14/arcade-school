@@ -12,11 +12,12 @@ import { Shop } from './screens/Shop'
 import { SkillMap } from './screens/SkillMap'
 import { Trophies } from './screens/Trophies'
 import { Parent } from './screens/Parent'
+import { Spelling } from './screens/Spelling'
 import { Toasts } from './ui/Toasts'
 
 export type Screen =
   | { s: 'loading' } | { s: 'auth' } | { s: 'profiles' } | { s: 'hub' } | { s: 'play'; game: string }
-  | { s: 'learn'; mode: LearnMode; skill?: string } | { s: 'shop' } | { s: 'map' } | { s: 'trophies' } | { s: 'parent'; tab?: string }
+  | { s: 'learn'; mode: LearnMode; skill?: string } | { s: 'shop' } | { s: 'spell' } | { s: 'map' } | { s: 'trophies' } | { s: 'parent'; tab?: string }
 
 const MODE_KEY = 'mq.mode'
 
@@ -132,6 +133,7 @@ export default function App() {
     )
   } else if (screen.s === 'learn') body = <Learn p={prog} mode={screen.mode} skillId={screen.skill} go={go} />
   else if (screen.s === 'shop') body = <Shop p={prog} go={go} />
+  else if (screen.s === 'spell') body = <Spelling p={prog} go={go} />
   else if (screen.s === 'map') body = <SkillMap p={prog} go={go} />
   else if (screen.s === 'trophies') body = <Trophies p={prog} go={go} />
 

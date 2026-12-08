@@ -6,11 +6,13 @@ import {
 import { xpFor, coinsFor, levelOf, dailyQuests, TROPHIES, QUEST_BONUS, equippedItem, MAX_GAME_LEVEL, LEVEL_STARS, type Quest, type QuestKind, type GoalMetric } from '../engine/rewards'
 import type { GameCtx, GameResult } from '../games/engine'
 import { skin } from '../games/engine'
+import { SPELL_KEY, newSpell, record as spellRecord, setStar, type SpellState } from '../english/spelling'
 import { today, type Child, type Family, type Goal, type Store, type Attempt, type AnyState } from './store'
 
 export interface Toast { id: number; kind: 'level' | 'mastered' | 'tier' | 'trophy' | 'quest' | 'goal' | 'year' | 'coins'; text: string; sub?: string }
 
-const isWord = (k: string) => k.startsWith('words-')
+/** States that aren't maths skills: word-problem coaching and spelling. */
+const isWord = (k: string) => k.startsWith('words-') || k === SPELL_KEY
 const yesterday = () => { const d = new Date(Date.now() - 86_400_000); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 
 /** Everything that happens while one child is playing. Mutates the family in place and saves in the background. */
@@ -118,6 +120,29 @@ export class Progress {
     this.checkTrophies()
     this.emit()
   }
+  /* -------- spelling -------- */
+  spell(): SpellState { return (this.fam.states[this.childId]?.[SPELL_KEY] as SpellState) ?? newSpell() }
+  private setSpell(s: SpellState) { (this.fam.states[this.childId] ??= {})[SPELL_KEY] = s; this.dirtyStates[SPELL_KEY] = s; this.save(); this.emit() }
+  /** A word spelt in a practice session; only the first try counts for progress and rewards. */
+  spellWord(word: string, right: boolean) {
+    this.setSpell(spellRecord(this.spell(), word, right))
+    this.attempts.push({ child_id: this.childId, skill_id: `spell:${word}`, game: 'spelling', correct: right, tier: 1 })
+    const c = this.child, st = { ...c.stats }
+    st.spelled = (st.spelled ?? 0) + (right ? 1 : 0)
+    if (right) {
+      this.combo++
+      const lvl = levelOf(c.xp).level
+      c.xp += 10; c.coins += 3; st.coinsEarned = (st.coinsEarned ?? 0) + 3
+      if (levelOf(c.xp).level > lvl) this.toast('level', `Level ${levelOf(c.xp).level}!`, 'New items may be unlocked in the shop')
+      this.questAdd('answer', 1); this.questMax('combo', this.combo); this.goalAdd('questions', 1)
+    } else this.combo = 0
+    c.stats = st
+    this.childDirty = true
+    this.emit()
+  }
+  starWord(word: string, star: boolean) { this.setSpell(setStar(this.spell(), word, star)) }
+  setSpellList(id: string | undefined) { this.setSpell({ ...this.spell(), list: id }) }
+
   lessonDone() { this.child.stats = { ...this.child.stats, lessons: (this.child.stats.lessons ?? 0) + 1 }; this.questAdd('learn', 1); this.childDirty = true; this.save(); this.emit() }
 
   /** The highest level the child has unlocked in one game, from 1. */

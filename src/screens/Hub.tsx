@@ -51,6 +51,9 @@ export function Hub({ p, go, onSwitch }: { p: Progress; go: (s: Screen) => void;
           <button className="mbtn words" onClick={() => go({ s: 'learn', mode: 'words' })}>
             <span className="mi">?!</span><b>Word problem</b><span>Coach level {5 - word.support} of 4</span>
           </button>
+          <button className="mbtn spell" onClick={() => go({ s: 'spell' })}>
+            <span className="mi">Aa</span><b>Spelling</b><span>{p.spell().w && Object.values(p.spell().w).some((w) => w.star) ? '★ Your words are waiting' : 'Hear it, spell it'}</span>
+          </button>
           <button className="mbtn play" onClick={() => go({ s: 'play', game: GAMES[Math.floor(Date.now() / 86_400_000) % GAMES.length].id })}>
             <span className="mi">▶</span><b>Play</b><span>Game of the day</span>
           </button>

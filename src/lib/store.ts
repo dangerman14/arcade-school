@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import type { SkillState, WordState } from '../engine/adaptive'
 import type { ChildStats, Quest, GoalMetric } from '../engine/rewards'
+import type { SpellState } from '../english/spelling'
 
 export interface Child {
   id: string
@@ -30,7 +31,7 @@ export interface Goal {
   achieved_at: string | null
 }
 export interface Attempt { child_id: string; skill_id: string; game: string; correct: boolean; tier: number; ms?: number }
-export type AnyState = SkillState | WordState
+export type AnyState = SkillState | WordState | SpellState
 export interface Family {
   parent: { name: string; pin_hash: string | null }
   children: Child[]

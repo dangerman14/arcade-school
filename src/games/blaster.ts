@@ -4,13 +4,14 @@ import {
 } from './engine'
 import type { WordProblem } from '../curriculum'
 
-interface BQ { plan: boolean; q: string; a: string; opts: string[]; h?: string; l?: string; skill?: string; tier?: 1 | 2 | 3 }
+export interface BQ { plan: boolean; q: string; a: string; opts: string[]; h?: string; l?: string; skill?: string; tier?: 1 | 2 | 3 }
 interface Alien { i: number; x: number; y: number; v: number; val: string; ok: boolean; k: string; wob: number; wrong: boolean; flash: number; gone: boolean; flee: boolean; a: number }
 
 const LANES = [170, 320, 470]
 const TOTAL = 8
 
-function bossSteps(P: WordProblem): BQ[] {
+/** A word problem as boss steps: for each step, choose the sum, then work it out. */
+export function bossSteps(P: WordProblem): BQ[] {
   const out: BQ[] = []
   P.steps.forEach((s, i) => {
     const last = i === P.steps.length - 1

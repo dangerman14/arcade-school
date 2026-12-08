@@ -1,5 +1,5 @@
 import {
-  X, lv, W, NAVY, SUN, CORAL, TEAL, WHITE, CREAM2, PANEL, shake, spr, ask, solved, bg, TO, TP, pill, wrap, fit, burst, ring, floatT, SFX, R, pick, shuffle, button, inRect,
+  X, lv, W, NAVY, clock, SUN, CORAL, TEAL, WHITE, CREAM2, PANEL, shake, spr, ask, solved, bg, TO, TP, pill, wrap, fit, burst, ring, floatT, SFX, R, pick, shuffle, button, inRect,
   type Game, type GameCtx, type GameInfo, type TQ,
 } from './engine'
 import type { NumberLineQ, Tier } from '../curriculum'
@@ -11,13 +11,21 @@ const TRAY = { x: 14, y: 352, w: 74, h: 118 } // stop signs live here
 const LIFT_T = 116, LIFT_B = 318 // lift track, top and bottom
 
 type Kind = 'gate' | 'gap' | 'lift'
+/** Each stage is a different place, and its gap is dangerous in its own way. */
+type MapId = 'forest' | 'canyon' | 'river'
+const MAPS: Record<MapId, { bg: string; name: string; grass: string; dirt: string; under: string }> = {
+  forest: { bg: 'bg_crossing', name: 'Misty Forest', grass: '#4f7a5a', dirt: '#5b4a3a', under: '#26222c' },
+  canyon: { bg: 'bg_canyon', name: 'Red Canyon', grass: '#b0683f', dirt: '#7a4430', under: '#2a1c1c' },
+  river: { bg: 'bg_river', name: 'Wide River', grass: '#5e8a5a', dirt: '#4d4a3c', under: '#1d2a30' },
+}
+const SWIM = 3.2 // seconds to rescue a critter from the river
 interface Ob {
   kind: Kind; x: number; done: boolean; open: number; tries: number
   q?: TQ; keys?: { label: string; ok: boolean; x: number; y: number; hx: number; hy: number; shake: number }[]
   d?: number; len?: number; count?: number; skill?: string; tier?: Tier; fall?: number
   line?: NumberLineQ & { tier: Tier }; car?: number; set?: number | null
 }
-interface Critter { x: number; y: number; dir: 1 | -1; vy: number; state: 'walk' | 'fall' | 'home'; t: number; b: number }
+interface Critter { x: number; y: number; dir: 1 | -1; vy: number; state: 'walk' | 'teeter' | 'swim' | 'fall' | 'home'; t: number; b: number; tt: number; ob?: Ob; wait?: boolean }
 type Drag =
   | { kind: 'key'; ob: Ob; i: number; dx: number; dy: number }
   | { kind: 'plank'; ob: Ob; x: number; y: number; from: 'pile' | 'crate' }
@@ -35,19 +43,26 @@ class Crossing implements Game {
   banner: { t: string; life: number } | null = null
   btns: { id: string; ob: Ob; r: { x: number; y: number; w: number; h: number } }[] = []
   over = false; speed = 40; every = 1.8
+  maps: MapId[] = []; map: MapId = 'forest'
+  /** How long a critter wobbles at the edge of an unbuilt gap before it falls. */
+  grace = 4.5
+  rush = false
 
   init(c: GameCtx) {
     this.c = c
     this.speed = 40 + 4 * Math.min(5, lv(c)); this.every = Math.max(1.1, 1.8 - 0.1 * lv(c))
+    this.grace = Math.max(2.5, 5 - 0.3 * lv(c)) + (c.relaxed ? 2 : 0)
+    this.maps = shuffle<MapId>(['forest', 'canyon', 'river'])
     this.newStage()
   }
   newStage() {
     this.stage++
-    this.crit = []; this.released = 0; this.relT = 2.5; this.saved = 0; this.lost = 0
+    this.crit = []; this.released = 0; this.relT = 3; this.saved = 0; this.lost = 0; this.rush = false
+    this.map = this.maps[(this.stage - 1) % this.maps.length]
     this.signs = Array.from({ length: lv(this.c) >= 3 ? 1 : 2 }, () => ({ x: 0, placed: false }))
     const kinds = shuffle<Kind>(['gate', 'gap', 'lift'])
     this.obs = kinds.map((k, i) => this.make(k, ZX[i]))
-    this.banner = { t: `Stage ${this.stage} of ${STAGES}`, life: 2 }
+    this.banner = { t: `Stage ${this.stage}: ${MAPS[this.map].name}`, life: 2.2 }
   }
   make(kind: Kind, x: number): Ob {
     const ob: Ob = { kind, x, done: false, open: 0, tries: 0 }
@@ -93,6 +108,8 @@ class Crossing implements Game {
     this.attempt(ob, ok, ob.skill!, ob.tier!)
     if (ok) { this.solve(ob, `${ob.len} ÷ ${ob.d} = ${need}. ${need} planks span the gap!`); return }
     ob.fall = 1; ob.count = 0
+    const t = this.crit.find((k) => k.state === 'teeter' && k.ob === ob)
+    if (t) { this.drop(t); this.fail(`The wobbly bridge gave way! ${n} × ${ob.d} m = ${n * ob.d!} m, not ${ob.len} m.`); return }
     this.fail(n < need ? `${n} × ${ob.d} m = ${n * ob.d!} m. Too short for ${ob.len} m!` : `${n} × ${ob.d} m = ${n * ob.d!} m. Too long for ${ob.len} m!`)
   }
   setLift(ob: Ob) {
@@ -116,17 +133,43 @@ class Crossing implements Game {
       for (const k of ob.keys ?? []) k.shake = Math.max(0, k.shake - dt)
     }
     // release
-    if (this.released < PER) { this.relT -= dt; if (this.relT <= 0) { this.relT = this.every; this.released++; this.crit.push({ x: START, y: GY, dir: 1, vy: 0, state: 'walk', t: 0, b: Math.random() * 6 }) } }
-    for (const k of this.crit) {
-      k.t += dt; k.b += dt * 10
+    // every puzzle solved: signs come down and everyone hurries home
+    if (!this.rush && this.obs.every((o) => o.done)) {
+      this.rush = true
+      for (const s of this.signs) s.placed = false
+      this.relT = Math.min(this.relT, 0.3)
+      if (this.released < PER || this.crit.some((k) => k.state === 'walk')) this.msg = { t: 'All clear! Hurry home, critters!', c: TEAL, life: 2 }
+    }
+    const every = this.rush ? 0.3 : this.every, speed = this.speed * (this.rush ? 3.2 : 1)
+    if (this.released < PER) { this.relT -= dt; if (this.relT <= 0) { this.relT = every; this.released++; this.crit.push({ x: START, y: GY, dir: 1, vy: 0, state: 'walk', t: 0, b: Math.random() * 6, tt: 0 }) } }
+    // front critters move first, so the ones behind can queue up
+    for (const k of [...this.crit].sort((a, b) => b.x * b.dir - a.x * a.dir)) {
+      k.t += dt; k.b += dt * (this.rush ? 22 : 10); k.wait = false
       if (k.state === 'fall') { k.vy += 900 * dt; k.y += k.vy * dt; continue }
+      if (k.state === 'swim') {
+        k.tt += dt
+        if (k.tt >= SWIM) { k.state = 'fall'; k.vy = 40; this.lost++; this.lostAll++; SFX.crumble() }
+        continue
+      }
+      if (k.state === 'teeter') {
+        k.tt += dt
+        if (k.ob!.done) { k.state = 'walk'; continue }
+        if (k.tt >= this.grace) this.drop(k)
+        continue
+      }
       if (k.state !== 'walk') continue
-      const nx = k.x + k.dir * this.speed * dt
+      const nx = k.x + k.dir * speed * dt
+      // wait behind a critter that is wobbling at an edge, or waiting behind one
+      if (k.dir === 1 && this.crit.some((o) => o !== k && o.dir === 1 && (o.state === 'teeter' || o.wait) && o.x > k.x && o.x - nx < 30)) { k.wait = true; continue }
       let turn = false
       for (const ob of this.obs) {
         if (ob.done) continue
         const edge = ob.x - (ob.kind === 'gap' ? 46 : ob.kind === 'gate' ? 32 : 52)
-        if (ob.kind === 'gap' && k.dir === 1 && k.x < edge && nx >= edge) { k.state = 'fall'; k.vy = -60; this.lost++; this.lostAll++; SFX.crumble(); this.msg ??= { t: 'Oh no! Build the bridge, or drag a stop sign in front of the gap.', c: CORAL, life: 3 }; break }
+        if (ob.kind === 'gap' && k.dir === 1 && k.x < edge && nx >= edge) {
+          k.state = 'teeter'; k.x = edge - 2; k.tt = 0; k.ob = ob; SFX.alarm()
+          this.msg ??= { t: 'A critter is wobbling at the edge! Build the bridge, quick!', c: CORAL, life: 2.6 }
+          break
+        }
         if (ob.kind !== 'gap' && k.dir === 1 && k.x < edge && nx >= edge) turn = true
       }
       if (k.state !== 'walk') continue
@@ -136,11 +179,27 @@ class Crossing implements Game {
       k.x = nx
       if (k.x >= HOME) { k.state = 'home'; this.saved++; this.savedAll++; SFX.pop(); floatT('+1', HOME, GY - 50, SUN, 22) }
     }
-    this.crit = this.crit.filter((k) => k.state === 'walk' || (k.state === 'fall' && k.y < 520))
+    this.crit = this.crit.filter((k) => k.state === 'walk' || k.state === 'teeter' || k.state === 'swim' || (k.state === 'fall' && k.y < 520))
     if (this.released >= PER && this.saved + this.lost >= PER) {
       if (this.stage < STAGES) this.newStage()
       else this.finish()
     }
+  }
+  /** A critter goes over the edge: a long fall in the forest and canyon, a swim in the river that you can still rescue. */
+  drop(k: Critter) {
+    const ob = k.ob!
+    if (this.map === 'river') {
+      k.state = 'swim'; k.tt = 0; k.x = ob.x; k.y = GY + 30
+      SFX.whoosh(); burst(ob.x, GY + 20, ['#9fc6c9', WHITE], 18, 200)
+      this.msg = { t: 'Splash! Tap the critter to pull it out!', c: CORAL, life: 2.6 }
+      return
+    }
+    k.state = 'fall'; k.vy = -80; this.lost++; this.lostAll++; SFX.crumble(); shake(4)
+    floatT(this.map === 'canyon' ? 'Eeeek!' : 'Oh no!', k.x, k.y - 40, CORAL, 20)
+  }
+  rescue(k: Critter) {
+    k.state = 'walk'; k.x = START; k.y = GY; k.dir = 1; k.tt = 0; k.ob = undefined
+    SFX.good(); burst(k.x + 20, GY - 20, [TEAL, WHITE], 14, 160); floatT('Saved!', START + 20, GY - 50, TEAL, 20)
   }
   finish() {
     if (this.over) return
@@ -156,14 +215,15 @@ class Crossing implements Game {
 
   /* ---------- drawing ---------- */
   draw() {
-    bg('bg_crossing')
+    const M = MAPS[this.map]
+    bg(M.bg)
     // earth and path
-    X.fillStyle = '#26222c'; X.fillRect(0, GY + 12, W, 480 - GY)
-    X.fillStyle = '#5b4a3a'; X.fillRect(0, GY, W, 12); X.fillStyle = '#4f7a5a'; X.fillRect(0, GY - 3, W, 5)
+    X.fillStyle = M.under; X.fillRect(0, GY + 12, W, 480 - GY)
+    X.fillStyle = M.dirt; X.fillRect(0, GY, W, 12); X.fillStyle = M.grass; X.fillRect(0, GY - 3, W, 5)
     this.btns = []
     for (const ob of this.obs) this.drawOb(ob)
     spr('burrow', START - 6, GY - 30, 0, { n: 1, sx: -1 }); spr('burrow', HOME + 6, GY - 30, 0, { n: 1 })
-    for (const k of this.crit) spr('critter', k.x, k.y - 16 - (k.state === 'walk' ? Math.abs(Math.sin(k.b)) * 3 : 0), 0, { n: 1, sx: k.dir })
+    for (const k of this.crit) this.drawCritter(k)
     // stop-sign tray
     X.fillStyle = NAVY; X.fillRect(TRAY.x - 2, TRAY.y - 2, TRAY.w + 4, TRAY.h + 4); X.fillStyle = PANEL; X.fillRect(TRAY.x, TRAY.y, TRAY.w, TRAY.h)
     TP('Stop', TRAY.x + TRAY.w / 2, TRAY.y + 12, 13, CREAM2)
@@ -200,8 +260,7 @@ class Crossing implements Game {
       for (const [i, k] of (ob.keys ?? []).entries()) if (!(this.drag?.kind === 'key' && this.drag.ob === ob && this.drag.i === i) && !ob.done) this.drawKey(k.x + Math.sin(k.shake * 40) * 5 * k.shake, k.y, k.label, false)
       if (!ob.done) TP('Drag a key to the lock', x, 471, 11, CREAM2)
     } else if (ob.kind === 'gap') {
-      X.fillStyle = '#120f16'; X.fillRect(x - 46, GY - 3, 92, 64)
-      X.fillStyle = '#5b4a3a'; X.fillRect(x - 50, GY, 4, 40); X.fillRect(x + 46, GY, 4, 40)
+      this.drawHole(x)
       if (ob.done) {
         const n = ob.len! / ob.d!, pw = 92 / n
         for (let i = 0; i < n; i++) { X.fillStyle = NAVY; X.fillRect(x - 46 + i * pw, GY - 2, pw, 12); X.fillStyle = '#a8743f'; X.fillRect(x - 45 + i * pw, GY - 1, pw - 2, 9) }
@@ -238,6 +297,45 @@ class Crossing implements Game {
       if (!ob.done) { X.fillStyle = NAVY; X.fillRect(tx - 6, cy - 2, 12, 4); TP('Drag the lift', x + 18, 471, 11, CREAM2) }
     }
   }
+  drawHole(x: number) {
+    const M = MAPS[this.map]
+    if (this.map === 'river') {
+      X.fillStyle = M.under; X.fillRect(x - 46, GY - 3, 92, 60)
+      X.fillStyle = '#2f6f7a'; X.fillRect(x - 46, GY + 14, 92, 43)
+      X.fillStyle = '#4f97a0'
+      for (let i = 0; i < 3; i++) { const wx = x - 46 + ((clock.t * 26 + i * 33) % 92); X.fillRect(Math.round(wx) - 8, GY + 20 + i * 12, 14, 3) }
+      X.fillStyle = M.dirt; X.fillRect(x - 50, GY, 4, 50); X.fillRect(x + 46, GY, 4, 50)
+    } else if (this.map === 'canyon') {
+      // a deep chasm, all the way down
+      X.fillStyle = '#0d0a10'; X.fillRect(x - 46, GY - 3, 92, 480 - GY + 3)
+      X.fillStyle = M.dirt
+      for (let y = GY; y < 480; y += 18) { const j = ((y / 18) % 2) * 5; X.fillRect(x - 50, y, 8 + j, 18); X.fillRect(x + 42 - j, y, 8 + j, 18) }
+    } else {
+      X.fillStyle = '#120f16'; X.fillRect(x - 46, GY - 3, 92, 64)
+      X.fillStyle = M.dirt; X.fillRect(x - 50, GY, 4, 40); X.fillRect(x + 46, GY, 4, 40)
+    }
+  }
+  drawCritter(k: Critter) {
+    if (k.state === 'teeter') {
+      const left = Math.max(0, 1 - k.tt / this.grace), wob = Math.sin(k.tt * (10 + 14 * (1 - left))) * (0.25 + 0.3 * (1 - left))
+      spr('critter', k.x, k.y - 16, 0, { n: 1, sx: k.dir, r: wob })
+      // how long it can hold on
+      X.strokeStyle = NAVY; X.lineWidth = 5; X.beginPath(); X.arc(k.x, k.y - 46, 9, 0, Math.PI * 2); X.stroke()
+      X.strokeStyle = left < 0.35 ? CORAL : SUN; X.lineWidth = 3; X.beginPath(); X.arc(k.x, k.y - 46, 9, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left); X.stroke()
+      TO('!', k.x, k.y - 46, 14, WHITE)
+      return
+    }
+    if (k.state === 'swim') {
+      const by = k.y + Math.sin(k.t * 6) * 3, left = 1 - k.tt / SWIM
+      X.save(); X.beginPath(); X.rect(0, 0, W, GY + 22); X.clip()
+      spr('critter', k.x + Math.sin(k.t * 2) * 10, by - 10, 0, { n: 1, sx: 1, r: Math.sin(k.t * 3) * 0.3 })
+      X.restore()
+      X.strokeStyle = WHITE; X.lineWidth = 2; X.beginPath(); X.arc(k.x, by - 12, 22 + 4 * Math.sin(clock.t * 10), 0, Math.PI * 2); X.stroke()
+      pill('Tap!', k.x, by - 50, 13, left < 0.35 ? CORAL : SUN, NAVY, 6)
+      return
+    }
+    spr('critter', k.x, k.y - 16 - (k.state === 'walk' && !k.wait ? Math.abs(Math.sin(k.b)) * 3 : 0), 0, { n: 1, sx: k.dir })
+  }
   drawKey(x: number, y: number, label: string, lifted: boolean) {
     const sz = fit(label, 16, 84), w = 120
     X.fillStyle = NAVY; X.fillRect(x - w / 2 - 2, y - 15, w + 4, 30)
@@ -265,6 +363,7 @@ class Crossing implements Game {
   tap(x: number, y: number) {
     if (this.over) return
     this.px = x; this.py = y
+    for (const k of this.crit) if (k.state === 'swim' && Math.hypot(x - k.x, y - (k.y - 12)) < 40) { this.rescue(k); return }
     for (const b of this.btns) if (inRect(x, y, b.r)) { if (b.id === 'build') this.build(b.ob); return }
     // stop signs: from the tray or picked up off the path
     for (const [i, s] of this.signs.entries()) {
@@ -317,7 +416,7 @@ class Crossing implements Game {
 export const CROSSING: GameInfo = {
   id: 'crossing', name: 'Critter Crossing', hero: 'critter', bg: 'bg_crossing',
   how: ['Get the critters home! Drag keys into locks,', 'planks into crates and lifts to the right height.'],
-  blurb: 'Solve the gate, the gap and the lift before the critters reach them. Drag stop signs to hold them back.',
-  harder: 'Critters walk faster and come sooner, and later you get one stop sign.',
+  blurb: 'Lead critters home through a forest, a canyon and a river. Solve the gate, the gap and the lift before they reach them.',
+  harder: 'Critters walk faster, come sooner and wobble at the edge for less time; later you get one stop sign.',
   make: () => new Crossing(),
 }

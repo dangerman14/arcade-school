@@ -134,7 +134,8 @@ export function box(x: number, y: number, w: number, h: number, fill: string, ed
   X.fillStyle = edge; X.fillRect(x - b, y - b, w + 2 * b, h + 2 * b); X.fillStyle = fill; X.fillRect(x, y, w, h)
 }
 /** Chunky label. If maxW is given, long text wraps onto up to 2 lines. Returns {w,h}. */
-export function pill(s: string | number, x: number, y: number, sz: number, bgc = WHITE, fg = NAVY, pad = 14, maxW = 0) {
+/** A text pill centred on (x, y), or hanging from y when `top` is set. Returns its size. */
+export function pill(s: string | number, x: number, y: number, sz: number, bgc = WHITE, fg = NAVY, pad = 14, maxW = 0, top = false) {
   s = String(s)
   let lines = s.split('\n')
   if (maxW && Math.max(...lines.map((l) => tw(l, sz))) + pad * 2 > maxW) {
@@ -144,7 +145,7 @@ export function pill(s: string | number, x: number, y: number, sz: number, bgc =
     while (lines.length > most && sz > 11) { sz--; lines = wrap(s, maxW - pad * 2, sz) }
   }
   const w = Math.round(Math.max(...lines.map((l) => tw(l, sz))) + pad * 2), lh = sz + 4, h = lines.length * lh + 10
-  const x0 = Math.round(x - w / 2), y0 = Math.round(y - h / 2)
+  const x0 = Math.round(x - w / 2), y0 = Math.round(top ? y : y - h / 2)
   X.fillStyle = 'rgba(0,0,0,.35)'; X.fillRect(x0 + 3, y0 + 4, w, h)
   box(x0, y0, w, h, bgc)
   X.fillStyle = 'rgba(255,255,255,.18)'; X.fillRect(x0, y0, w, 3)
@@ -155,15 +156,15 @@ export function pill(s: string | number, x: number, y: number, sz: number, bgc =
  * A question pill: one line when it fits at a readable size, otherwise wrapped onto two lines, so a long
  * English sentence stays big enough to read.
  */
-export function askPill(s: string, x: number, y: number, sz: number, maxW: number, bgc = WHITE, fg = NAVY, pad = 16) {
+export function askPill(s: string, x: number, y: number, sz: number, maxW: number, bgc = WHITE, fg = NAVY, pad = 16, top = false) {
   // a sentence and its question: each on its own line
   if (s.includes('\n')) {
     const lines = s.split('\n'), fits = Math.min(...lines.map((l) => fit(l, Math.round(sz * 0.8), maxW - pad * 2)))
-    return pill(s, x, y, Math.max(15, fits), bgc, fg, pad, maxW)
+    return pill(s, x, y, Math.max(15, fits), bgc, fg, pad, maxW, top)
   }
   const one = fit(s, sz, maxW - pad * 2)
-  if (one >= Math.min(18, sz)) return pill(s, x, y, one, bgc, fg, pad)
-  return pill(s, x, y, Math.max(15, Math.round(sz * 0.75)), bgc, fg, pad, maxW)
+  if (one >= Math.min(18, sz)) return pill(s, x, y, one, bgc, fg, pad, 0, top)
+  return pill(s, x, y, Math.max(15, Math.round(sz * 0.75)), bgc, fg, pad, maxW, top)
 }
 const HP = ['0110110', '1111111', '1111111', '0111110', '0011100', '0001000']
 export function heart(x: number, y: number, s: number, full: boolean) {

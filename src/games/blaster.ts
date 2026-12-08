@@ -34,6 +34,8 @@ class Blaster implements Game {
   brief: { t: number } | null = null
   msg: { t: string; c: string; life: number; wrap?: boolean } | null = null
   wait = 0.8; q: BQ | null = null; cool = 0; done = false; firstTry = true
+  /** boss fight: where the answers start (just under the question), and whether new ones still need putting there */
+  top = 220; place = false
   stars = Array.from({ length: 60 }, () => ({ x: Math.random() * W, y: Math.random() * H, s: Math.random() * 1.8 + 0.4 }))
   bb: [number, string][] = []
 
@@ -54,6 +56,7 @@ class Blaster implements Game {
       }
       this.q = this.boss.steps[this.boss.step]
       if (this.q.plan && this.c.support >= 4) this.msg = { t: 'Tip: ' + this.q.h, c: BLUE, life: 5, wrap: true }
+      this.place = true
       this.spawn(250, (this.c.relaxed ? 12 : 17) * (this.q.plan ? 0.85 : 1) * (1 + 0.05 * lv(this.c)))
     }
     this.asked++
@@ -108,7 +111,8 @@ class Blaster implements Game {
     this.sx += (LANES[this.lane] - this.sx) * Math.min(1, dt * 14); this.cool -= dt
     for (const s of this.stars) { s.y += s.s * 40 * dt; if (s.y > H) { s.y = 0; s.x = Math.random() * W } }
     const B = this.boss
-    if (B && !B.dead) B.y += (80 - B.y) * Math.min(1, dt * 3)
+    // in an English fight the boss rises to the top edge, to leave room for the sentence and the answers
+    if (B && !B.dead) B.y += ((B.P.english && !this.brief ? 34 : 80) - B.y) * Math.min(1, dt * 3)
     if (B) B.flash = Math.max(0, B.flash - dt)
     if (this.brief) { this.brief.t += dt; return }
     if (this.wait > 0) { this.wait -= dt; if (this.wait <= 0) this.next() }
@@ -145,13 +149,32 @@ class Blaster implements Game {
     if (B) {
       spr('boss', 110, Math.round(B.y + Math.sin(clock.t * 2) * 4), 0, { n: 2, flash: B.flash * 2, a: B.dead ? Math.max(0, 1 - (clock.t - B.dead)) : 1 })
       if (!B.dead) {
-        const n = B.steps.length, bw = Math.min(50, 200 / n)
-        for (let i = 0; i < n; i++) { X.fillStyle = NAVY; X.fillRect(10 + i * (bw + 2), 152, bw, 14); X.fillStyle = i < n - B.step ? CORAL : '#3b4560'; X.fillRect(12 + i * (bw + 2), 154, bw - 4, 10) }
-        X.fillStyle = NAVY; X.fillRect(218, 12, 410, 162); X.fillStyle = 'rgba(30,42,66,.95)'; X.fillRect(221, 15, 404, 156)
-        let sz = 18, ls = wrap(B.P.text, 380, sz)
-        while (ls.length > 5 && sz > 13) { sz--; ls = wrap(B.P.text, 380, sz) }
-        ls.forEach((l, i) => TP(l, 234, 34 + i * (sz + 6), sz, WHITE, 'left'))
-        if (this.q && !this.brief) TP(`Hit ${B.step + 1} of ${B.steps.length}`, 234, 34 + ls.length * (sz + 6) + 6, 15, SUN, 'left')
+        const n = B.steps.length, bw = Math.min(50, 200 / n), by = Math.round(B.y) + 72
+        for (let i = 0; i < n; i++) { X.fillStyle = NAVY; X.fillRect(10 + i * (bw + 2), by, bw, 14); X.fillStyle = i < n - B.step ? CORAL : '#3b4560'; X.fillRect(12 + i * (bw + 2), by + 2, bw - 4, 10) }
+        const fight = !!this.q && !this.brief
+        if (fight) TP(`Hit ${B.step + 1} of ${B.steps.length}`, 12, by + 28, 15, SUN, 'left')
+        let bottom = 12
+        if (B.P.english && fight) {
+          // English: the story was only the briefing, so the sentence takes its place, top right
+          const r = askPill(this.q!.q, 423, 14, 22, 410, this.q!.plan ? SUN : WHITE, NAVY, 16, true)
+          bottom = 14 + r.h
+        } else {
+          // a word problem: the story stays up in a panel just big enough for it, with the question as its last lines
+          let sz = fight ? 16 : 18, ls = wrap(B.P.text, 380, sz)
+          while (ls.length > 5 && sz > 13) { sz--; ls = wrap(B.P.text, 380, sz) }
+          const label = fight ? (this.q!.plan ? this.q!.q : `${this.q!.l}: ${ask(this.q!.q)}`) : ''
+          let qs = 20, ql = label ? wrap(label, 380, qs) : []
+          while (ql.length > 2 && qs > 14) { qs--; ql = wrap(label, 380, qs) }
+          const ph = 24 + ls.length * (sz + 6) + (ql.length ? 8 + ql.length * (qs + 6) : 0)
+          X.fillStyle = NAVY; X.fillRect(218, 12, 410, ph); X.fillStyle = 'rgba(30,42,66,.95)'; X.fillRect(221, 15, 404, ph - 6)
+          ls.forEach((l, i) => TP(l, 234, 34 + i * (sz + 6), sz, WHITE, 'left'))
+          const qy = 34 + ls.length * (sz + 6) + 8
+          ql.forEach((l, i) => TP(l, 234, qy + i * (qs + 6), qs, this.q!.plan ? SUN : WHITE, 'left'))
+          bottom = 12 + ph
+        }
+        // answers start just under the question, and clear of the boss's health bar
+        this.top = Math.max(bottom + 42, by + 70)
+        if (this.place) { for (const al of this.al) al.y = this.top; this.place = false }
       }
     }
     for (const al of this.al) {
@@ -164,10 +187,7 @@ class Blaster implements Game {
       if (al.wrong) TO('✗', x, y, 48, CORAL)
       X.globalAlpha = 1
     }
-    if (this.q && !this.brief && (!B || !B.dead)) {
-      const y = B ? 200 : 38, label = this.q.plan ? this.q.q : B ? `${this.q.l}: ${ask(this.q.q)}` : ask(this.q.q)
-      askPill(label, 320, y, B ? 22 : 34, 600, this.q.plan ? SUN : WHITE, NAVY, 20)
-    }
+    if (this.q && !this.brief && !B) askPill(ask(this.q.q), 320, 38, 34, 600, WHITE, NAVY, 20)
     const laser = this.c.skins.laser
     for (const b of this.bolts) { X.globalAlpha = 0.45; X.fillStyle = laser; X.fillRect(b.x - 6, b.y - 20, 12, 40); X.globalAlpha = 1; X.fillStyle = '#fff2c4'; X.fillRect(b.x - 2, b.y - 18, 4, 36) }
     const fl = Math.round(Math.random() * 3) * 4, sx = Math.round(this.sx)

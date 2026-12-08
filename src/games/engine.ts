@@ -74,6 +74,7 @@ function hsl2rgb(h: number, s: number, l: number): [number, number, number] {
 
 export interface SprOpts { n?: number; sx?: number; sy?: number; r?: number; a?: number; flash?: number }
 /** Draw sprite k centred at x,y with height h (or native height × o.n). Returns drawn width. */
+let FL: HTMLCanvasElement | null = null
 export function spr(k: string, x: number, y: number, h: number, o: SprOpts = {}) {
   const i = IMG[k]
   if (o.n && ok(k)) h = ih(i) * o.n
@@ -83,9 +84,18 @@ export function spr(k: string, x: number, y: number, h: number, o: SprOpts = {})
   X.translate(Math.round(x), Math.round(y))
   if (o.r) X.rotate(o.r)
   X.scale(o.sx ?? 1, o.sy ?? 1)
-  if (ok(k)) X.drawImage(i, Math.round(-w / 2), Math.round(-h / 2), Math.round(w), Math.round(h))
+  const dw = Math.max(1, Math.round(w)), dh = Math.max(1, Math.round(h))
+  if (ok(k) && o.flash) {
+    // whiten only the sprite's own pixels: tint it on a scratch canvas, not over the scene behind it
+    FL ??= document.createElement('canvas')
+    FL.width = dw; FL.height = dh
+    const f = FL.getContext('2d')!
+    f.imageSmoothingEnabled = false
+    f.drawImage(i, 0, 0, dw, dh)
+    f.globalCompositeOperation = 'source-atop'; f.globalAlpha = Math.min(1, o.flash); f.fillStyle = WHITE; f.fillRect(0, 0, dw, dh)
+    X.drawImage(FL, Math.round(-w / 2), Math.round(-h / 2))
+  } else if (ok(k)) X.drawImage(i, Math.round(-w / 2), Math.round(-h / 2), dw, dh)
   else { X.fillStyle = BLUE; X.fillRect(-w / 2, -h / 2, w, h) }
-  if (o.flash) { X.globalCompositeOperation = 'source-atop'; X.globalAlpha = Math.min(1, o.flash); X.fillStyle = WHITE; X.fillRect(-w / 2, -h / 2, w, h) }
   X.restore()
   return w
 }

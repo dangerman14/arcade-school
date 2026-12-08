@@ -4,6 +4,7 @@ import {
   type Game, type GameCtx, type GameInfo, type GameResult,
 } from '../games/engine'
 import type { LevelInfo } from '../lib/progress'
+import { Avatar } from '../ui/Px'
 
 interface Props {
   info: GameInfo
@@ -22,6 +23,8 @@ interface Props {
   muted: boolean
   setMuted: (m: boolean) => void
   serpent: string[]
+  /** Who is playing, shown in the bar so a child can see they are in their own profile. */
+  who: { name: string; avatar: string }
 }
 
 type St = 'menu' | 'play' | 'over'
@@ -29,7 +32,7 @@ type St = 'menu' | 'play' | 'over'
 type Res = GameResult & { t: number; lv: LevelInfo }
 type Btn = { id: 'again' | 'other' | 'all' | 'down' | 'up'; x: number; y: number; w: number; h: number }
 
-export function GameHost({ info, makeCtx, onResult, level, top, pick, other, onSwitch, onExit, muted, setMuted, serpent }: Props) {
+export function GameHost({ info, makeCtx, onResult, level, top, pick, other, onSwitch, onExit, muted, setMuted, serpent, who }: Props) {
   const cv = useRef<HTMLCanvasElement>(null)
   const box = useRef<HTMLDivElement>(null)
   const S = useRef<{ st: St; g: Game | null; res: Res | null; raf: number; t0: number; btns: Btn[]; pending: Btn['id'] | null }>({ st: 'menu', g: null, res: null, raf: 0, t0: 0, btns: [], pending: null })
@@ -218,6 +221,7 @@ export function GameHost({ info, makeCtx, onResult, level, top, pick, other, onS
         <button className="chip" onClick={onExit}>← Back</button>
         <b className="gtitle">{info.name}</b>
         <span className="grow" />
+        <span className="gwho" title={`Playing as ${who.name}`}><Avatar id={who.avatar} size={36} /><b>{who.name}</b></span>
         <button className="chip" onClick={() => setMuted(!muted)} aria-pressed={!muted}>{muted ? '🔇 Off' : '🔊 On'}</button>
         <button className="chip" onClick={toggleFull}>{full ? 'Exit full' : 'Full screen'}</button>
       </div>

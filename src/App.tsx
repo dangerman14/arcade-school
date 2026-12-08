@@ -127,6 +127,7 @@ export default function App() {
         muted={muted}
         setMuted={setMuted}
         serpent={equippedItem(prog.child.equipped, 'serpent').colours!}
+        who={{ name: prog.child.name, avatar: prog.child.avatar }}
       />
     )
   } else if (screen.s === 'learn') body = <Learn p={prog} mode={screen.mode} skillId={screen.skill} go={go} />

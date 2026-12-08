@@ -14,18 +14,21 @@ const DIRS: Record<string, V> = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, lef
 class Serpent implements Game {
   c!: GameCtx
   body: V[] = []; prev: V[] = []; dir: V = DIRS.right; queue: V[] = []
-  grow = 0; stepT = 0.17; acc = 0; hearts = 3; score = 0; combo = 0; right = 0; tries = 0; invuln = 0; ready = 1.2
+  grow = 0; stepT = 0.22; minStep = 0.16; acc = 0; hearts = 3; score = 0; combo = 0; right = 0; tries = 0; invuln = 0; ready = 1.2
   items: Item[] = []
   phases: (() => Phase)[] = []
   ph!: Phase
   msg: { t: string; c: string; life: number } | null = null
   banner: { t: string; life: number } | null = null
   down: V | null = null
+  swiped = false
   over = false
 
   init(c: GameCtx) {
     this.c = c
-    this.stepT = (c.relaxed ? 0.21 : 0.17) * Math.max(0.6, 1 - 0.04 * lv(c))
+    // steady enough to steer with a finger on a tablet; levels speed it up
+    this.stepT = (c.relaxed ? 0.27 : 0.22) * Math.max(0.65, 1 - 0.035 * lv(c))
+    this.minStep = this.stepT * 0.8
     const mid = Math.floor((TOP + ROWS) / 2)
     this.body = [3, 2, 1, 0].map((i) => ({ x: 4 + i, y: mid }))
     this.prev = this.body.map((p) => ({ ...p }))
@@ -40,6 +43,7 @@ class Serpent implements Game {
     this.ph = f()
     this.items = []
     this.banner = { t: this.ph.kind === 'rule' ? this.ph.round.rule : 'Eat the answer!', life: 2 }
+    this.ready = Math.max(this.ready, 1.4) // hold still while the new rule is read
     SFX.whoosh()
     this.fill()
   }
@@ -127,7 +131,7 @@ class Serpent implements Game {
         this.right++; this.combo++; ph.got++; this.grow += 1
         const pts = 50 + 25 * (this.combo - 1); this.score += pts
         SFX.coin(); burst(cx, cy, [SUN, TEAL, WHITE], 16, 200); floatT('+' + pts, cx, cy - 20, SUN, 22)
-        this.stepT = Math.max(0.11, this.stepT - 0.003)
+        this.stepT = Math.max(this.minStep, this.stepT - 0.002)
         if (ph.got >= ph.need) { ring(cx, cy, SUN, 90); SFX.good(); return this.nextPhase() }
       } else {
         floatT('✗', cx, cy - 20, CORAL, 30)
@@ -199,12 +203,21 @@ class Serpent implements Game {
     if (this.banner) { X.globalAlpha = Math.min(1, this.banner.life * 2); TO(this.banner.t, 320, 230, fit(this.banner.t, 40, 600), SUN); X.globalAlpha = 1 }
     if (this.ready > 0 && !this.banner) TP('Swipe or tap to steer', 320, 300, 20, WHITE)
   }
-  tap(x: number, y: number) { this.down = { x, y } }
+  tap(x: number, y: number) { this.down = { x, y }; this.swiped = false }
+  /** Swipes turn as soon as the finger has moved a little, without waiting for it to lift; keep dragging to turn again. */
+  move(x: number, y: number, isDown: boolean) {
+    const d = this.down
+    if (!d || !isDown) return
+    const dx = x - d.x, dy = y - d.y
+    if (Math.hypot(dx, dy) < 16) return
+    this.turn(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? DIRS.right : DIRS.left) : dy > 0 ? DIRS.down : DIRS.up)
+    this.down = { x, y }; this.swiped = true
+  }
   up(x: number, y: number) {
     const d = this.down; this.down = null
-    if (!d) return
+    if (!d || this.swiped) return
     const dx = x - d.x, dy = y - d.y
-    if (Math.hypot(dx, dy) > 24) { this.turn(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? DIRS.right : DIRS.left) : dy > 0 ? DIRS.down : DIRS.up); return }
+    if (Math.hypot(dx, dy) > 16) { this.turn(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? DIRS.right : DIRS.left) : dy > 0 ? DIRS.down : DIRS.up); return }
     // tap: steer toward the tap, across the current direction
     const h = this.body[0], hx = h.x * C + C / 2, hy = h.y * C + C / 2
     const cur = this.queue[this.queue.length - 1] ?? this.dir

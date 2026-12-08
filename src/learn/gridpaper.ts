@@ -6,7 +6,7 @@ const PS = ['one', 'ten', 'hundred', 'thousand', 'ten thousand']
 export type Kind = 'add' | 'sub' | 'mul'
 export type Mode = 'guided' | 'live' | 'end'
 
-interface Cell {
+export interface Cell {
   kind: 'in' | 'carry' | 'scratch'
   id: number
   strokes: [number, number][][]
@@ -24,8 +24,8 @@ interface Cell {
   ctx?: CanvasRenderingContext2D
   timer?: ReturnType<typeof setTimeout>
 }
-type Fixed = { kind: 'given' | 'op'; text: string | number }
-type Row = { type: 'carry' | 'num'; cells: (Cell | Fixed | null)[] } | { type: 'line' }
+export type Fixed = { kind: 'given' | 'op'; text: string | number }
+export type Row = { type: 'carry' | 'num'; cells: (Cell | Fixed | null)[] } | { type: 'line' }
 
 interface Layer { w: Float32Array; b: Float32Array; ni: number; no: number }
 let MODEL: Layer[] | null = null
@@ -45,39 +45,74 @@ const digs = (n: number) => [...String(n)].map(Number).reverse()
 
 export interface GridEvents { onMsg(msg: string, read: string, done: boolean): void; onDone?(fixes: number): void }
 
-export class GridPaper {
+function toInput(strokes: [number, number][][]) {
+  const pts = strokes.flat()
+  if (pts.length < 2) return null
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9
+  for (const p of pts) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]) }
+  const w = x1 - x0, h = y1 - y0
+  if (Math.max(w, h) < 4) return null
+  const s = 18 / Math.max(w, h), cv = document.createElement('canvas')
+  cv.width = cv.height = 28
+  const x = cv.getContext('2d', { willReadFrequently: true })!
+  const dr = (dx: number, dy: number) => {
+    x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = '#000'; x.fillRect(0, 0, 28, 28)
+    x.setTransform(s, 0, 0, s, 14 - (w * s) / 2 - x0 * s + dx, 14 - (h * s) / 2 - y0 * s + dy)
+    x.lineWidth = 2.5 / s; x.lineCap = x.lineJoin = 'round'; x.strokeStyle = '#fff'
+    for (const st of strokes) { x.beginPath(); st.forEach((p, i) => (i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1]))); if (st.length === 1) x.lineTo(st[0][0] + 0.1, st[0][1]); x.stroke() }
+    return x.getImageData(0, 0, 28, 28).data
+  }
+  let d = dr(0, 0), sm = 0, sx = 0, sy = 0
+  for (let i = 0; i < 784; i++) { const v = d[i * 4] / 255; sm += v; sx += v * (i % 28); sy += v * Math.floor(i / 28) }
+  if (sm > 0) d = dr(14 - sx / sm, 14 - sy / sm)
+  const o = new Float32Array(784)
+  for (let i = 0; i < 784; i++) o[i] = d[i * 4] / 255
+  return o
+}
+function predict(v: Float32Array) {
+  let h: Float32Array = v
+  MODEL!.forEach((L, li) => {
+    const o = Float32Array.from(L.b)
+    for (let i = 0; i < L.ni; i++) { const a = h[i]; if (!a) continue; const off = i * L.no; for (let j = 0; j < L.no; j++) o[j] += a * L.w[off + j] }
+    if (li < MODEL!.length - 1) for (let j = 0; j < L.no; j++) if (o[j] < 0) o[j] = 0
+    h = o
+  })
+  const m = Math.max(...h), e = [...h].map((z) => Math.exp(z - m)), t = e.reduce((p, q) => p + q, 0)
+  let bi = 0
+  e.forEach((q, i) => { if (q > e[bi]) bi = i })
+  return { d: bi, p: e[bi] / t }
+}
+/** Read one handwritten digit from strokes (any coordinate scale). Null if there is too little ink or no model yet. */
+export function readDigit(strokes: [number, number][][]): { d: number; p: number } | null {
+  if (!MODEL) return null
+  const v = toInput(strokes)
+  return v ? predict(v) : null
+}
+export const digitsReady = () => !!MODEL
+
+/**
+ * The written method itself, with no drawing: the boxes of the sum, the order to fill them, the
+ * guidance for each, and checking. GridPaper draws it as HTML; games draw it on their canvas.
+ */
+export class Sheet {
   W = 4; rows: Row[] = []; cells: Cell[] = []; order: Cell[] = []; active: Cell | null = null
-  pending: Cell | null = null; draw: { c: Cell; r: DOMRect; id: number } | null = null
   msg = ''; read = ''; done = false; fixes = 0; crossed = false; title = ''
-  ro: ResizeObserver
+  /** A box written in but not yet read. */
+  pending: Cell | null = null
+  constructor(public mode: Mode = 'guided') {}
+  /* hooks for whoever draws the sheet */
+  render() {}
+  paint(_c: Cell) {}
+  ui() {}
+  solved(_fixes: number) {}
 
-  constructor(public root: HTMLElement, public ev: GridEvents, public mode: Mode = 'guided') {
-    root.addEventListener('pointerdown', this.onDown)
-    root.addEventListener('pointermove', this.onMove)
-    root.addEventListener('pointerup', this.onUp)
-    root.addEventListener('pointercancel', this.onUp)
-    root.addEventListener('keydown', this.onKey)
-    this.ro = new ResizeObserver(() => this.resize())
-    this.ro.observe(root)
-    void loadDigits().then(() => this.ui())
-  }
-  destroy() {
-    this.ro.disconnect()
-    this.root.removeEventListener('pointerdown', this.onDown)
-    this.root.removeEventListener('pointermove', this.onMove)
-    this.root.removeEventListener('pointerup', this.onUp)
-    this.root.removeEventListener('pointercancel', this.onUp)
-    this.root.removeEventListener('keydown', this.onKey)
-    this.cells.forEach((c) => clearTimeout(c.timer))
-  }
-
-  private cell(kind: Cell['kind'], o: Partial<Cell>): Cell {
+  protected cell(kind: Cell['kind'], o: Partial<Cell>): Cell {
     const c: Cell = { kind, id: this.cells.length, strokes: [], val: null, conf: 0, st: '', cin: 0, exp: '', label: '', ask: '', explain: '', ...o }
     this.cells.push(c)
     return c
   }
-  private row(type: 'carry' | 'num'): { type: 'carry' | 'num'; cells: (Cell | Fixed | null)[] } { return { type, cells: Array(this.W).fill(null) } }
-  private pc = (i: number) => this.W - 1 - i
+  protected row(type: 'carry' | 'num'): { type: 'carry' | 'num'; cells: (Cell | Fixed | null)[] } { return { type, cells: Array(this.W).fill(null) } }
+  protected pc = (i: number) => this.W - 1 - i
 
   set(kind: Kind, a: number, b: number) {
     this.cells = []; this.order = []
@@ -91,7 +126,7 @@ export class GridPaper {
   }
   setMode(m: Mode) { this.mode = m }
 
-  private mkAdd(a: number, b: number) {
+  protected mkAdd(a: number, b: number) {
     const n = Math.max(String(a).length, String(b).length, String(a + b).length)
     this.W = n + 1
     const ad = digs(a), bd = digs(b), cols: { x: number; y: number; cin: number; s: number }[] = []
@@ -121,7 +156,7 @@ export class GridPaper {
   }
 
   /** Subtraction by regrouping: the small box above a column holds the new top digit after it lends 1. */
-  private mkSub(a: number, b: number) {
+  protected mkSub(a: number, b: number) {
     const n = String(a).length
     this.W = n + 1
     const ad = digs(a), bd = digs(b)
@@ -160,7 +195,7 @@ export class GridPaper {
     this.title = `${a} − ${b} = ${a - b}`
   }
 
-  private partial(r: { cells: (Cell | Fixed | null)[] }, m: number, ad: number[], shift: number) {
+  protected partial(r: { cells: (Cell | Fixed | null)[] }, m: number, ad: number[], shift: number) {
     let c = 0
     const out: Cell[] = []
     ad.forEach((d, i) => {
@@ -176,7 +211,7 @@ export class GridPaper {
     })
     return out
   }
-  private mkMul(a: number, b: number) {
+  protected mkMul(a: number, b: number) {
     const ad = digs(a), bdg = digs(b)
     this.W = Math.max(5, String(a * b).length + 1)
     const sr = this.row('carry'), ar = this.row('num'), br = this.row('num'), p1 = this.row('num')
@@ -210,6 +245,84 @@ export class GridPaper {
     this.order = [...o1, z, ...o2, ...o3]
     this.rows = [sr, ar, br, { type: 'line' }, p1, p2, { type: 'line' }, sm]
     this.title = `${a} × ${b} = ${a * b}`
+  }
+
+  /* ---------- checking ---------- */
+  okv(c: Cell) { return c.kind === 'carry' && c.exp === '' ? c.val === null || c.val === '0' : c.val === c.exp }
+  diag(c: Cell) {
+    if (c.cin && c.val !== null && (+c.exp - c.cin + 10) % 10 === +c.val) return `It looks like the carried ${c.cin} was missed. ` + c.explain
+    return c.explain
+  }
+  protected crossOut() {
+    if (this.crossed) return
+    this.crossed = true
+    for (const o of this.cells) if (o.kind === 'scratch' && (o.val !== null || o.strokes.length)) { o.x = true; this.paint(o) }
+  }
+  /** Check a box once it holds a value, and move the guidance on. */
+  judge(c: Cell) {
+    if (c.grp === 2 && c.val !== null) this.crossOut()
+    if (c.kind === 'scratch') { c.st = ''; this.paint(c); this.ui(); return }
+    if (this.mode === 'end') { c.st = ''; this.done = false; this.paint(c); this.ui(); return }
+    const good = this.okv(c)
+    c.st = good ? 'ok' : 'bad'
+    if (!good) this.fixes++
+    if (this.mode === 'guided') {
+      if (good) {
+        const nx = this.order.find((o) => !this.okv(o))
+        this.active = nx ?? null; this.msg = nx ? nx.ask : ''
+        if (nx && nx.grp === 2) this.crossOut()
+      } else this.msg = `That box reads as ${c.val}. ${this.diag(c)}`
+    } else this.msg = good ? 'Looks right. Keep going.' : `That box reads as ${c.val}. Hint: ${c.ask}`
+    this.finish()
+    this.cells.forEach((x) => this.paint(x))
+    this.ui()
+  }
+  protected finish() {
+    const all = this.order.every((o) => this.okv(o)) && this.cells.filter((c) => c.kind === 'carry').every((o) => this.okv(o))
+    if (all && !this.done) {
+      this.done = true; this.active = null
+      this.msg = `Solved: ${this.title}. ` + (this.fixes ? `${this.fixes} box${this.fixes > 1 ? 'es' : ''} needed fixing along the way.` : 'Every box right first time!')
+      this.solved(this.fixes)
+    }
+  }
+  checkAll() {
+    for (const c of this.cells) if (c.kind !== 'scratch' && (c.val !== null || this.order.includes(c))) c.st = this.okv(c) ? 'ok' : c.val === null ? '' : 'bad'
+    const bad = this.order.find((o) => !this.okv(o)) ?? this.cells.find((c) => c.kind === 'carry' && !this.okv(c))
+    if (!bad) this.finish()
+    else {
+      this.fixes++
+      this.done = false
+      this.msg = bad.val === null ? `Some boxes are still empty. Next: ${bad.ask}` : `The first box to look at is the ${bad.label} (marked red). ${this.diag(bad)}`
+    }
+    this.cells.forEach((c) => this.paint(c))
+    this.ui()
+  }
+}
+
+export class GridPaper extends Sheet {
+  draw: { c: Cell; r: DOMRect; id: number } | null = null
+  ro: ResizeObserver
+
+  constructor(public root: HTMLElement, public ev: GridEvents, mode: Mode = 'guided') {
+    super(mode)
+    root.addEventListener('pointerdown', this.onDown)
+    root.addEventListener('pointermove', this.onMove)
+    root.addEventListener('pointerup', this.onUp)
+    root.addEventListener('pointercancel', this.onUp)
+    root.addEventListener('keydown', this.onKey)
+    this.ro = new ResizeObserver(() => this.resize())
+    this.ro.observe(root)
+    void loadDigits().then(() => this.ui())
+  }
+  solved(fixes: number) { this.ev.onDone?.(fixes) }
+  destroy() {
+    this.ro.disconnect()
+    this.root.removeEventListener('pointerdown', this.onDown)
+    this.root.removeEventListener('pointermove', this.onMove)
+    this.root.removeEventListener('pointerup', this.onUp)
+    this.root.removeEventListener('pointercancel', this.onUp)
+    this.root.removeEventListener('keydown', this.onKey)
+    this.cells.forEach((c) => clearTimeout(c.timer))
   }
 
   /* ---------- drawing ---------- */
@@ -259,105 +372,16 @@ export class GridPaper {
     this.ev.onMsg(this.msg, this.read || status, this.done)
   }
 
-  /* ---------- recognition ---------- */
-  private toInput(strokes: [number, number][][]) {
-    const pts = strokes.flat()
-    if (pts.length < 2) return null
-    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9
-    for (const p of pts) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]) }
-    const w = x1 - x0, h = y1 - y0
-    if (Math.max(w, h) < 4) return null
-    const s = 18 / Math.max(w, h), cv = document.createElement('canvas')
-    cv.width = cv.height = 28
-    const x = cv.getContext('2d', { willReadFrequently: true })!
-    const dr = (dx: number, dy: number) => {
-      x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = '#000'; x.fillRect(0, 0, 28, 28)
-      x.setTransform(s, 0, 0, s, 14 - (w * s) / 2 - x0 * s + dx, 14 - (h * s) / 2 - y0 * s + dy)
-      x.lineWidth = 2.5 / s; x.lineCap = x.lineJoin = 'round'; x.strokeStyle = '#fff'
-      for (const st of strokes) { x.beginPath(); st.forEach((p, i) => (i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1]))); if (st.length === 1) x.lineTo(st[0][0] + 0.1, st[0][1]); x.stroke() }
-      return x.getImageData(0, 0, 28, 28).data
-    }
-    let d = dr(0, 0), sm = 0, sx = 0, sy = 0
-    for (let i = 0; i < 784; i++) { const v = d[i * 4] / 255; sm += v; sx += v * (i % 28); sy += v * Math.floor(i / 28) }
-    if (sm > 0) d = dr(14 - sx / sm, 14 - sy / sm)
-    const o = new Float32Array(784)
-    for (let i = 0; i < 784; i++) o[i] = d[i * 4] / 255
-    return o
-  }
-  private predict(v: Float32Array) {
-    let h: Float32Array = v
-    MODEL!.forEach((L, li) => {
-      const o = Float32Array.from(L.b)
-      for (let i = 0; i < L.ni; i++) { const a = h[i]; if (!a) continue; const off = i * L.no; for (let j = 0; j < L.no; j++) o[j] += a * L.w[off + j] }
-      if (li < MODEL!.length - 1) for (let j = 0; j < L.no; j++) if (o[j] < 0) o[j] = 0
-      h = o
-    })
-    const m = Math.max(...h), e = [...h].map((z) => Math.exp(z - m)), t = e.reduce((p, q) => p + q, 0)
-    let bi = 0
-    e.forEach((q, i) => { if (q > e[bi]) bi = i })
-    return { d: bi, p: e[bi] / t }
-  }
   private recog(c: Cell) {
     clearTimeout(c.timer)
     if (this.pending === c) this.pending = null
     if (!c.strokes.length || c.val !== null) return
     if (!MODEL) { this.read = 'The reader is still loading. Tap the box and type the digit.'; this.ui(); return }
-    const v = this.toInput(c.strokes)
-    if (!v) { c.strokes = []; this.paint(c); return }
-    const r = this.predict(v)
+    const r = readDigit(c.strokes)
+    if (!r) { c.strokes = []; this.paint(c); return }
     c.val = String(r.d); c.conf = r.p
     this.read = `Read as ${r.d}.` + (r.p < 0.6 ? ' Not sure: if that is wrong, write over it.' : '')
     this.judge(c)
-  }
-
-  /* ---------- checking ---------- */
-  private okv(c: Cell) { return c.kind === 'carry' && c.exp === '' ? c.val === null || c.val === '0' : c.val === c.exp }
-  private diag(c: Cell) {
-    if (c.cin && c.val !== null && (+c.exp - c.cin + 10) % 10 === +c.val) return `It looks like the carried ${c.cin} was missed. ` + c.explain
-    return c.explain
-  }
-  private crossOut() {
-    if (this.crossed) return
-    this.crossed = true
-    for (const o of this.cells) if (o.kind === 'scratch' && (o.val !== null || o.strokes.length)) { o.x = true; this.paint(o) }
-  }
-  private judge(c: Cell) {
-    if (c.grp === 2 && c.val !== null) this.crossOut()
-    if (c.kind === 'scratch') { c.st = ''; this.paint(c); this.ui(); return }
-    if (this.mode === 'end') { c.st = ''; this.done = false; this.paint(c); this.ui(); return }
-    const good = this.okv(c)
-    c.st = good ? 'ok' : 'bad'
-    if (!good) this.fixes++
-    if (this.mode === 'guided') {
-      if (good) {
-        const nx = this.order.find((o) => !this.okv(o))
-        this.active = nx ?? null; this.msg = nx ? nx.ask : ''
-        if (nx && nx.grp === 2) this.crossOut()
-      } else this.msg = `That box reads as ${c.val}. ${this.diag(c)}`
-    } else this.msg = good ? 'Looks right. Keep going.' : `That box reads as ${c.val}. Hint: ${c.ask}`
-    this.finish()
-    this.cells.forEach((x) => this.paint(x))
-    this.ui()
-  }
-  private finish() {
-    const all = this.order.every((o) => this.okv(o)) && this.cells.filter((c) => c.kind === 'carry').every((o) => this.okv(o))
-    if (all && !this.done) {
-      this.done = true; this.active = null
-      this.msg = `Solved: ${this.title}. ` + (this.fixes ? `${this.fixes} box${this.fixes > 1 ? 'es' : ''} needed fixing along the way.` : 'Every box right first time!')
-      this.ev.onDone?.(this.fixes)
-    }
-  }
-  checkAll() {
-    for (const c of this.cells) if (c.kind !== 'scratch' && (c.val !== null || this.order.includes(c))) c.st = this.okv(c) ? 'ok' : c.val === null ? '' : 'bad'
-    const bad = this.order.find((o) => !this.okv(o)) ?? this.cells.find((c) => c.kind === 'carry' && !this.okv(c))
-    if (!bad) this.finish()
-    else {
-      this.fixes++
-      this.done = false
-      this.msg = bad.val === null ? `Some boxes are still empty. Next: ${bad.ask}` : `The first box to look at is the ${bad.label} (marked red). ${this.diag(bad)}`
-    }
-    this.cells.forEach((c) => this.paint(c))
-    this.ui()
   }
 
   /* ---------- input ---------- */

@@ -22,7 +22,7 @@ export const ART_BASE = { url: './art/' }
 export const ALL_ART = ['bg_space', 'ship', 'ship2', 'ship3', 'alien1', 'alien2', 'alien3', 'boss', 'bg_meadow', 'castle', 'slime1', 'slime2', 'slime_mini', 'bg_field', 'archer', 'balloon',
   'bg_serpent', 'bg_vault', 'bg_hopper', 'hero_robot', 'hero_fox', 'hero_knight', 'guard', 'vault_door', 'platform', 'coin',
   'bg_keep', 'catapult', 'bg_crossing', 'bg_canyon', 'bg_river', 'critter', 'burrow', 'bg_garrison', 'beetle', 'watchtower',
-  'bg_arena', 'u_knight', 'u_shield', 'u_archer', 'u_mage', 'u_cleric', 'u_wolf', 'e_goblin', 'e_brute', 'e_skel', 'e_imp', 'e_troll']
+  'bg_arena', 'u_knight', 'u_shield', 'u_archer', 'u_mage', 'u_cleric', 'u_wolf', 'e_goblin', 'e_brute', 'e_skel', 'e_imp', 'e_troll', 'crane']
 
 export function loadArt(keys: string[] = ALL_ART) {
   return Promise.all(keys.map((k) => (LOADING[k] ??= new Promise<void>((res) => {
@@ -154,6 +154,13 @@ export function star(x: number, y: number, r: number, full: boolean) {
   X.beginPath()
   for (let i = 0; i < 10; i++) { const a = (Math.PI / 5) * i - Math.PI / 2, q = i % 2 ? r * 0.47 : r; X.lineTo(x + q * Math.cos(a), y + q * Math.sin(a)) }
   X.closePath(); X.fillStyle = full ? SUN : '#2a3550'; X.fill(); X.lineWidth = 4; X.lineJoin = 'miter'; X.strokeStyle = full ? '#7a3e12' : '#55617f'; X.stroke()
+}
+const STAR = ['0001000', '0011100', '1111111', '0111110', '0011100', '0110110', '0100010']
+/** A small crisp pixel star. */
+export function pstar(x: number, y: number, c = SUN) {
+  const p = 2, x0 = Math.round(x - 7), y0 = Math.round(y - 7)
+  X.fillStyle = NAVY; STAR.forEach((r, j) => [...r].forEach((b, i) => { if (b === '1') X.fillRect(x0 + i * p - 1, y0 + j * p - 1, p + 2, p + 2) }))
+  X.fillStyle = c; STAR.forEach((r, j) => [...r].forEach((b, i) => { if (b === '1') X.fillRect(x0 + i * p, y0 + j * p, p, p) }))
 }
 /** Big chunky button; returns hit rect */
 export function button(label: string, x: number, y: number, w: number, h: number, c = SUN, fg = NAVY, sz = 22, pressed = false) {

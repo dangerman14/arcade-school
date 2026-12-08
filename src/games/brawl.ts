@@ -1,5 +1,5 @@
 import {
-  X, lv, W, H, NAVY, SUN, CORAL, TEAL, WHITE, CREAM2, PANEL, INK, shake, spr, ask, solved, bg, TO, TP, pill, heart, fit, burst, ring, floatT, SFX, button, inRect, artH, artW, wrap,
+  X, lv, W, H, NAVY, SUN, CORAL, TEAL, WHITE, CREAM2, PANEL, INK, shake, spr, ask, solved, bg, TO, TP, pill, heart, fit, burst, ring, floatT, SFX, button, inRect, artH, artW, wrap, pstar,
   type Game, type GameCtx, type GameInfo, type TQ,
 } from './engine'
 import { DEF, CAP, ROUNDS, dealCards, applyCard, enemyArmy, plan, apply, outcome, autoOrder, type Unit, type Card, type Act, type Tier } from './brawlcore'
@@ -12,14 +12,6 @@ const ANS = [0, 1, 2].map((i) => ({ x: 24 + i * 202, y: 420, w: 186, h: 48 }))
 const CARDS = [0, 1, 2].map((i) => ({ x: 14 + i * 210, y: 344, w: 192, h: 128 }))
 const GO = { x: 470, y: 424, w: 156, h: 44 }
 const CANCEL = { x: 14, y: 424, w: 120, h: 44 }
-
-const STAR = ['0001000', '0011100', '1111111', '0111110', '0011100', '0110110', '0100010']
-/** A small crisp pixel star. */
-function pstar(x: number, y: number, c = SUN) {
-  const p = 2, x0 = Math.round(x - 7), y0 = Math.round(y - 7)
-  X.fillStyle = NAVY; STAR.forEach((r, j) => [...r].forEach((b, i) => { if (b === '1') X.fillRect(x0 + i * p - 1, y0 + j * p - 1, p + 2, p + 2) }))
-  X.fillStyle = c; STAR.forEach((r, j) => [...r].forEach((b, i) => { if (b === '1') X.fillRect(x0 + i * p, y0 + j * p, p, p) }))
-}
 
 interface Vis { x: number; flash: number }
 type Phase = 'q' | 'cards' | 'swap' | 'arrange' | 'battle' | 'result' | 'over'

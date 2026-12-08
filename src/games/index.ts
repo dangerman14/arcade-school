@@ -8,9 +8,10 @@ import { CATAPULT } from './catapult'
 import { CROSSING } from './crossing'
 import { GARRISON } from './garrison'
 import { BRAWL } from './brawl'
+import { BRIDGE } from './bridge'
 import type { GameInfo } from './engine'
 
-export const GAMES: GameInfo[] = [BLASTER, BRAWL, CATAPULT, CROSSING, GARRISON, HOPPER, SERPENT, VAULT, SPLITTER, ARCHER]
+export const GAMES: GameInfo[] = [BLASTER, BRAWL, BRIDGE, CATAPULT, CROSSING, GARRISON, HOPPER, SERPENT, VAULT, SPLITTER, ARCHER]
 export const GAME: Record<string, GameInfo> = Object.fromEntries(GAMES.map((g) => [g.id, g]))
 export type { GameInfo, GameCtx, GameResult } from './engine'
 export { levelName } from './engine'

@@ -96,10 +96,12 @@ export function GameHost({ info, makeCtx, onResult, onExit, muted, setMuted, ser
       e.preventDefault()
       const [x, y] = pos(e)
       if (s.st !== 'play') { if (s.st === 'over' && s.res && clock.t - s.res.t < 0.8) return; start(); return }
+      // Keep receiving moves and the release even if a drag leaves the canvas.
+      if (c.setPointerCapture) try { c.setPointerCapture(e.pointerId) } catch { /* pointer already gone */ }
       s.g?.tap(x, y)
     }
     const up = (e: PointerEvent) => { if (s.st === 'play' && s.g?.up) { const [x, y] = pos(e); s.g.up(x, y) } }
-    const move = (e: PointerEvent) => { if (s.st === 'play' && s.g?.move && e.pointerType === 'mouse') { const [x, y] = pos(e); s.g.move(x, y, e.buttons > 0) } }
+    const move = (e: PointerEvent) => { if (s.st === 'play' && s.g?.move && (e.pointerType === 'mouse' || e.buttons > 0)) { const [x, y] = pos(e); s.g.move(x, y, e.buttons > 0) } }
     const key = (e: KeyboardEvent) => {
       if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' ', 'Enter', 'Backspace'].includes(e.key)) e.preventDefault()
       if (s.st !== 'play') { if (e.key === ' ' || e.key === 'Enter') start(); return }
@@ -107,6 +109,7 @@ export function GameHost({ info, makeCtx, onResult, onExit, muted, setMuted, ser
     }
     c.addEventListener('pointerdown', down)
     c.addEventListener('pointerup', up)
+    c.addEventListener('pointercancel', up)
     c.addEventListener('pointermove', move)
     c.addEventListener('keydown', key)
     const io = new IntersectionObserver((es) => { vis = es[0].isIntersecting; if (vis) run(); else stop() })
@@ -120,7 +123,7 @@ export function GameHost({ info, makeCtx, onResult, onExit, muted, setMuted, ser
     return () => {
       alive = false; stop(); io.disconnect(); ro.disconnect(); hush()
       document.removeEventListener('visibilitychange', vc)
-      c.removeEventListener('pointerdown', down); c.removeEventListener('pointerup', up); c.removeEventListener('pointermove', move); c.removeEventListener('keydown', key)
+      c.removeEventListener('pointerdown', down); c.removeEventListener('pointerup', up); c.removeEventListener('pointercancel', up); c.removeEventListener('pointermove', move); c.removeEventListener('keydown', key)
       s.g = null; s.st = 'menu'; clearFx()
     }
   }, [])

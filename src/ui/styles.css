@@ -333,7 +333,8 @@ label.check input { width: 22px; min-height: 22px; }
 .sp-voice { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 14px; }
 .sp-voice .seg { margin: 0; }
 .sp-level { align-items: center; gap: 14px; flex-wrap: wrap; }
-.arcade-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.arcade-head { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-bottom: 12px; }
+.arcade-head .sh { margin-bottom: 0; }
 .arcade-head .subject { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .arcade-head .seg { margin: 0; }
 .game.mathsonly { opacity: 0.6; }

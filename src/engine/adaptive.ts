@@ -1,0 +1,158 @@
+import { SKILLS, SKILL } from '../curriculum'
+import type { Question, Skill, Tier, NumberLineQ, ClassifyRound, YearLevel } from '../curriculum'
+
+/** Per-child, per-skill learning state (stored as jsonb in skill_states). */
+export interface SkillState {
+  /** mastery estimate 0..1 */
+  m: number
+  tier: Tier
+  seen: number
+  correct: number
+  /** correct answers in a row */
+  streak: number
+  /** wrong answers in a row */
+  miss: number
+  mastered: boolean
+  /** spaced-review stage once mastered */
+  stage: number
+  /** next review due (ms epoch) */
+  due: number | null
+  last: number
+}
+export type States = Record<string, SkillState>
+
+const DAY = 86_400_000
+const REVIEW_DAYS = [1, 3, 7, 21, 60]
+
+export const newState = (tier: Tier = 1): SkillState => ({ m: 0, tier, seen: 0, correct: 0, streak: 0, miss: 0, mastered: false, stage: 0, due: null, last: 0 })
+
+export type LearnEvent = 'tierUp' | 'tierDown' | 'mastered' | 'reviewed' | 'slipped'
+
+/** Update a skill state after one answer. Returns the new state and anything worth celebrating. */
+export function record(prev: SkillState | undefined, correct: boolean, now = Date.now()): { state: SkillState; events: LearnEvent[] } {
+  const s: SkillState = { ...(prev ?? newState()) }
+  const events: LearnEvent[] = []
+  s.seen++
+  s.last = now
+  if (correct) {
+    s.correct++
+    s.streak++
+    s.miss = 0
+    s.m = Math.min(1, s.m + (1 - s.m) * 0.15 * (s.tier / 2 + 0.25))
+    if (s.tier < 3 && s.streak >= 4 && s.m > 0.3 + 0.15 * s.tier) { s.tier = (s.tier + 1) as Tier; s.streak = 0; events.push('tierUp') }
+    if (!s.mastered && s.tier === 3 && s.m >= 0.85) { s.mastered = true; s.stage = 0; s.due = now + REVIEW_DAYS[0] * DAY; events.push('mastered') }
+    else if (s.mastered && s.due !== null && s.due <= now) { s.stage = Math.min(s.stage + 1, REVIEW_DAYS.length - 1); s.due = now + REVIEW_DAYS[s.stage] * DAY; events.push('reviewed') }
+  } else {
+    s.miss++
+    s.streak = 0
+    s.m = Math.max(0, s.m - s.m * 0.2)
+    if (s.tier > 1 && s.miss >= 2) { s.tier = (s.tier - 1) as Tier; s.miss = 0; events.push('tierDown') }
+    if (s.mastered && s.m < 0.6) { s.mastered = false; s.due = null; events.push('slipped') }
+    else if (s.mastered) { s.stage = 0; s.due = now + DAY }
+  }
+  return { state: s, events }
+}
+
+/** What a game can use. */
+export type Need = 'choice' | 'line' | 'classify' | 'divide' | 'numeric'
+const fits = (sk: Skill, need: Need) =>
+  need === 'line' ? !!sk.line : need === 'classify' ? !!sk.classify : need === 'divide' ? !!sk.divisors : true
+
+const prereqsOk = (sk: Skill, st: States, wy: number) =>
+  (sk.prereq ?? []).every((p) => {
+    const ps = st[p], py = SKILL[p]?.year ?? 0
+    if (ps?.mastered) return true
+    if (py < wy) return !(ps && ps.seen >= 5 && ps.m < 0.3) // assumed known unless clearly struggling
+    return !!ps && ps.tier >= 2
+  })
+
+export interface Pick { skill: Skill; tier: Tier; why: 'focus' | 'review' | 'warmup' | 'fix' }
+
+/** The 3 skills the child is currently building at their working year. */
+export function focusSkills(st: States, wy: number, need: Need = 'choice'): Skill[] {
+  const yearSkills = SKILLS.filter((s) => s.year === wy && !st[s.id]?.mastered && fits(s, need) && prereqsOk(s, st, wy))
+  yearSkills.sort((a, b) => Number(!!st[b.id]?.seen) - Number(!!st[a.id]?.seen))
+  return yearSkills.slice(0, 3)
+}
+
+/** Choose the next skill to practise: 60% focus, 25% due review / fixing gaps, 15% warm-up. */
+export function pickSkill(st: States, wy: number, need: Need = 'choice', now = Date.now(), rnd = Math.random): Pick {
+  const pool = SKILLS.filter((s) => fits(s, need))
+  const focus = focusSkills(st, wy, need)
+  const due = pool.filter((s) => st[s.id]?.mastered && st[s.id].due !== null && st[s.id].due! <= now)
+  const gaps = pool.filter((s) => s.year < wy && !st[s.id]?.mastered && st[s.id] && st[s.id].seen >= 4 && st[s.id].m < 0.5)
+  const easy = pool.filter((s) => s.year <= wy && (st[s.id]?.mastered || s.year < wy))
+  const any = <T,>(a: T[]) => a[Math.floor(rnd() * a.length)]
+  const r = rnd()
+  if (r >= 0.6 && r < 0.85 && (due.length || gaps.length)) {
+    const s = any([...due, ...gaps])
+    return { skill: s, tier: st[s.id]?.tier ?? 2, why: st[s.id]?.mastered ? 'review' : 'fix' }
+  }
+  if (r >= 0.85 && easy.length) { const s = any(easy); return { skill: s, tier: st[s.id]?.mastered ? 3 : 2, why: 'warmup' } }
+  if (focus.length) {
+    // weight toward the weakest of the focus skills
+    const w = focus.map((s) => 1.2 - (st[s.id]?.m ?? 0))
+    let x = rnd() * w.reduce((a, b) => a + b, 0), i = 0
+    while (i < focus.length - 1 && (x -= w[i]) > 0) i++
+    const s = focus[i]
+    return { skill: s, tier: st[s.id]?.tier ?? 1, why: 'focus' }
+  }
+  // Year finished (or nothing fits this game): nearest skills that fit, highest year first
+  const near = pool.filter((s) => s.year <= wy).sort((a, b) => b.year - a.year)
+  const s = near.find((x) => !st[x.id]?.mastered) ?? any(near.length ? near : pool)
+  return { skill: s, tier: st[s.id]?.tier ?? 2, why: 'warmup' }
+}
+
+export function questionFor(st: States, wy: number, need: 'choice' | 'numeric' = 'choice', rnd = Math.random): Question {
+  for (let i = 0; i < 25; i++) {
+    const p = pickSkill(st, wy, 'choice', Date.now(), rnd)
+    const q = p.skill.q(p.tier)
+    if (need !== 'numeric' || q.numeric) return q
+  }
+  // numeric fallback: plain times tables at the right size
+  const a = 2 + Math.floor(rnd() * 10), b = 2 + Math.floor(rnd() * 10)
+  return { skill: 'y3-times', prompt: `${a} × ${b}`, answer: String(a * b), choices: [String(a * b)], hint: '', numeric: true }
+}
+export function lineFor(st: States, wy: number): NumberLineQ {
+  const p = pickSkill(st, wy, 'line'); return p.skill.line!(p.tier)
+}
+export function classifyFor(st: States, wy: number): ClassifyRound {
+  const p = pickSkill(st, wy, 'classify'); return p.skill.classify!(p.tier)
+}
+export function divisorsFor(st: States, wy: number): { skill: string; divisors: number[]; tier: Tier } {
+  const p = pickSkill(st, wy, 'divide'); return { skill: p.skill.id, divisors: p.skill.divisors!, tier: p.tier }
+}
+
+/** Progress through a year: share of its skills mastered. */
+export function yearProgress(st: States, y: number) {
+  const ys = SKILLS.filter((s) => s.year === y)
+  const mastered = ys.filter((s) => st[s.id]?.mastered).length
+  const partial = ys.reduce((a, s) => a + (st[s.id]?.m ?? 0), 0)
+  return { total: ys.length, mastered, pct: ys.length ? partial / ys.length : 0 }
+}
+
+/** Move up a year once 70% of the current one is mastered. */
+export function nextWorkingYear(st: States, wy: number): YearLevel {
+  const p = yearProgress(st, wy)
+  return (wy < 8 && p.mastered / p.total >= 0.7 ? wy + 1 : wy) as YearLevel
+}
+
+/** Initial working year when a child is added: one year below school year, so they start winning. */
+export const startingYear = (schoolYear: number) => Math.max(1, schoolYear - 1) as YearLevel
+
+/* ---------- Word-problem scaffolding ---------- */
+
+/** support 4 = full walkthrough, 3 = plan options shown, 2 = plan hidden until asked, 1 = answer only */
+export interface WordState { support: 1 | 2 | 3 | 4; run: number; miss: number; solved: number }
+export const newWordState = (): WordState => ({ support: 4, run: 0, miss: 0, solved: 0 })
+export function recordWord(prev: WordState | undefined, cleanSolve: boolean): WordState {
+  const s = { ...(prev ?? newWordState()) }
+  if (cleanSolve) {
+    s.solved++; s.run++; s.miss = 0
+    if (s.run >= 3 && s.support > 1) { s.support = (s.support - 1) as WordState['support']; s.run = 0 }
+  } else {
+    s.miss++; s.run = 0
+    if (s.miss >= 2 && s.support < 4) { s.support = (s.support + 1) as WordState['support']; s.miss = 0 }
+  }
+  return s
+}

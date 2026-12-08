@@ -1,0 +1,256 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { Progress } from '../lib/progress'
+import type { Screen } from '../App'
+import { SKILL, SKILLS, wordProblem, type Question, type Skill, type Tier, type WordProblem } from '../curriculum'
+import { focusSkills } from '../engine/adaptive'
+import { GridPaper, gridNumbers, type Kind, type Mode } from '../learn/gridpaper'
+import { speak, ask } from '../games/engine'
+import { TopBar } from './Hub'
+
+export type LearnMode = 'lesson' | 'words' | 'grid'
+
+export function Learn({ p, mode, skillId, go }: { p: Progress; mode: LearnMode; skillId?: string; go: (s: Screen) => void }) {
+  const [m, setM] = useState<LearnMode>(mode)
+  const hasGrid = SKILLS.some((s) => s.written && s.year <= Math.max(p.wy, 2))
+  return (
+    <div className="page learn">
+      <TopBar p={p} go={go} back />
+      <div className="seg tabs">
+        <button className={m === 'lesson' ? 'on' : ''} onClick={() => setM('lesson')}>Skill lesson</button>
+        <button className={m === 'words' ? 'on' : ''} onClick={() => setM('words')}>Word problems</button>
+        {hasGrid && <button className={m === 'grid' ? 'on' : ''} onClick={() => setM('grid')}>Grid paper</button>}
+      </div>
+      {m === 'lesson' && <Lesson p={p} skillId={skillId} onGrid={() => setM('grid')} />}
+      {m === 'words' && <Coach p={p} />}
+      {m === 'grid' && <Grid p={p} />}
+    </div>
+  )
+}
+
+/* ---------------- Lesson ---------------- */
+const LESSON_LEN = 6
+
+function Lesson({ p, skillId, onGrid }: { p: Progress; skillId?: string; onGrid: () => void }) {
+  const [sid, setSid] = useState(() => (skillId && SKILL[skillId] ? skillId : focusSkills(p.states, p.wy)[0]?.id ?? SKILLS.find((s) => s.year === p.wy)!.id))
+  const skill = SKILL[sid]
+  const [phase, setPhase] = useState<'teach' | 'practice' | 'done'>(() => (p.states[sid]?.seen ? 'practice' : 'teach'))
+  const [n, setN] = useState(0)
+  const [right, setRight] = useState(0)
+  const tier = (): Tier => p.states[sid]?.tier ?? 1
+  const [q, setQ] = useState<Question>(() => skill.q(tier()))
+  const [picked, setPicked] = useState<string[]>([])
+  const [solved, setSolved] = useState(false)
+  const others = focusSkills(p.states, p.wy).filter((s) => s.id !== sid)
+
+  const restart = (id: string) => { setSid(id); setPhase(p.states[id]?.seen ? 'practice' : 'teach'); setN(0); setRight(0); setQ(SKILL[id].q(p.states[id]?.tier ?? 1)); setPicked([]); setSolved(false) }
+  const choose = (c: string) => {
+    if (solved || picked.includes(c)) return
+    const first = picked.length === 0
+    if (c === q.answer) {
+      setSolved(true)
+      if (first) setRight((r) => r + 1)
+      p.answer(sid, first, tier(), 'learn')
+    } else {
+      if (first) p.answer(sid, false, tier(), 'learn')
+      setPicked((x) => [...x, c])
+    }
+  }
+  const next = () => {
+    if (n + 1 >= LESSON_LEN) { setPhase('done'); p.lessonDone(); return }
+    setN(n + 1); setQ(skill.q(tier())); setPicked([]); setSolved(false)
+  }
+
+  return (
+    <div className="card lesson">
+      <div className="lhead">
+        <div><span className="chiplabel">Year {skill.year} · {skill.strand}</span><h2>{skill.title}</h2><p className="muted">{skill.blurb}</p></div>
+        {others.length > 0 && <select aria-label="Choose skill" value={sid} onChange={(e) => restart(e.target.value)}>
+          <option value={sid}>{skill.title}</option>
+          {others.map((s) => <option key={s.id} value={s.id}>{s.title}</option>)}
+        </select>}
+      </div>
+      {phase === 'teach' && (
+        <div className="teach">
+          {skill.teach.map((t, i) => <p key={i} className="tline"><span aria-hidden="true">▸</span>{t}</p>)}
+          <div className="row"><button className="btn big" onClick={() => setPhase('practice')}>Let's practise</button>
+            {skill.written && <button className="btn ghost" onClick={onGrid}>Try it on grid paper</button>}</div>
+        </div>
+      )}
+      {phase === 'practice' && (
+        <div className="practice">
+          <div className="dots">{Array.from({ length: LESSON_LEN }, (_, i) => <i key={i} className={i < n ? 'f' : i === n ? 'c' : ''} />)}</div>
+          <p className="bigq">{ask(q.prompt)}</p>
+          <div className="choices">
+            {q.choices.map((c) => (
+              <button key={c} className={`choice ${solved && c === q.answer ? 'ok' : ''} ${picked.includes(c) ? 'bad' : ''}`} onClick={() => choose(c)} disabled={picked.includes(c)}>{c}</button>
+            ))}
+          </div>
+          {picked.length > 0 && !solved && <p className="hint">Hint: {q.hint}</p>}
+          {solved && <div className="row"><p className="okmsg">{picked.length ? `Yes, it's ${q.answer}. ${q.hint}` : 'Correct!'}</p><button className="btn" onClick={next} autoFocus>{n + 1 >= LESSON_LEN ? 'Finish' : 'Next'}</button></div>}
+          <button className="link small" onClick={() => setPhase('teach')}>Show the lesson again</button>
+        </div>
+      )}
+      {phase === 'done' && (
+        <div className="teach">
+          <h3>Lesson complete!</h3>
+          <p>{right} of {LESSON_LEN} right first time. {right >= 5 ? 'Brilliant. This skill will come up in your games now.' : 'Good effort. A bit more practice in the arcade will help this stick.'}</p>
+          <div className="row"><button className="btn" onClick={() => restart(sid)}>Practise again</button>{others[0] && <button className="btn ghost" onClick={() => restart(others[0].id)}>Next skill: {others[0].title}</button>}</div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/* ---------------- Word-problem coach ---------------- */
+const LEVELS = [
+  { n: 'Guided', d: 'Every step is shown, with tips and the important numbers highlighted.' },
+  { n: 'Steps', d: 'Pick the sum for each step, then work it out. Hints if you ask.' },
+  { n: 'Planner', d: 'Plan the sums, then type only the final answer.' },
+  { n: 'Solo', d: 'Just the final answer. "Break it down" is there if you get stuck.' },
+]
+const toNum = (s: string) => { const t = s.replace(/[−–]/g, '-').replace(/[^0-9.\-]/g, ''); return t ? parseFloat(t) : NaN }
+const same = (a: string, b: string) => { const x = toNum(a), y = toNum(b); return !Number.isNaN(x) && Math.abs(x - y) < 1e-6 }
+
+function highlight(text: string) {
+  const parts = text.split(/(\$?\d[\d,.]*%?(?:\/\d+)?)/g)
+  return parts.map((s, i) => (i % 2 ? <mark key={i}>{s}</mark> : <span key={i}>{s}</span>))
+}
+
+function Coach({ p }: { p: Progress }) {
+  const support = p.word().support
+  const level = 5 - support
+  const [P, setP] = useState<WordProblem>(() => wordProblem(p.band))
+  const [bd, setBd] = useState(false)
+  const [i, setI] = useState(0) // index into flattened steps
+  const [bad, setBad] = useState<string[]>([])
+  const [hint, setHint] = useState(false)
+  const [used, setUsed] = useState(false)
+  const [val, setVal] = useState('')
+  const [err, setErr] = useState('')
+  const [done, setDone] = useState(false)
+  const inp = useRef<HTMLInputElement>(null)
+
+  const view = bd ? 2 : level // 1 guided, 2 steps, 3 planner, 4 solo
+  const flow = useMemo(() => {
+    type F = { k: 'plan' | 'calc' | 'final'; s: number }
+    const out: F[] = []
+    P.steps.forEach((_, s) => { if (view <= 3) out.push({ k: 'plan', s }); if (view <= 2) out.push({ k: 'calc', s }) })
+    if (view >= 3) out.push({ k: 'final', s: P.steps.length - 1 })
+    return out
+  }, [P, view])
+  const finalAns = P.steps[P.steps.length - 1].answer
+
+  const reset = () => { setP(wordProblem(p.band)); setBd(false); setI(0); setBad([]); setHint(false); setUsed(false); setVal(''); setErr(''); setDone(false) }
+  const advance = () => {
+    setBad([]); setHint(false); setVal(''); setErr('')
+    if (i + 1 >= flow.length) { setDone(true); p.wordSolved(!used); return }
+    setI(i + 1)
+  }
+  useEffect(() => { inp.current?.focus() }, [i, bd])
+
+  const cur = flow[i]
+  const step = cur ? P.steps[cur.s] : null
+  const showHint = view === 1 || hint
+
+  return (
+    <div className="card coach">
+      <div className="lvls">{LEVELS.map((l, k) => <span key={k} className={`lv ${level === k + 1 ? 'on' : ''}`}>{k + 1}. {l.n}</span>)}</div>
+      <p className="muted small">{LEVELS[level - 1].d} Solve three in a row with no hints to move up a level.</p>
+      <div className="prob">
+        <p>{view === 1 ? highlight(P.text) : P.text}</p>
+        <button className="chip" onClick={() => speak(P.text)}>🔊 Read it to me</button>
+      </div>
+      {flow.slice(0, i + (done ? 1 : 0)).map((f, k) => {
+        const s = P.steps[f.s]
+        return <div key={k} className="step done"><em>{f.k === 'plan' ? 'Plan' : f.k === 'calc' ? 'Solve' : 'Answer'}</em> {f.k === 'plan' ? s.plan : f.k === 'calc' ? `${s.expr} = ${s.answer}` : finalAns}</div>
+      })}
+      {!done && cur && step && (
+        <div className="step">
+          {cur.k === 'plan' && (
+            <>
+              <h4><em>Plan</em>{P.steps.length > 1 ? (cur.s === 0 ? 'What do you need to work out first?' : 'Which sum finishes the problem?') : 'Which sum solves it?'}</h4>
+              <div className="choices small">
+                {[step.plan, ...step.planWrong].sort().map((o) => (
+                  <button key={o} className={`choice ${bad.includes(o) ? 'bad' : ''}`} disabled={bad.includes(o)} onClick={() => { if (o === step.plan) advance(); else { setBad([...bad, o]); setUsed(true); setErr('Not that one. Read the question again.') } }}>{o}</button>
+                ))}
+              </div>
+            </>
+          )}
+          {(cur.k === 'calc' || cur.k === 'final') && (
+            <form className="num" onSubmit={(e) => {
+              e.preventDefault()
+              const target = cur.k === 'calc' ? step.answer : finalAns
+              if (same(val, target)) advance()
+              else { setUsed(true); setErr(val.trim() ? `${val.trim()} isn't right yet.${cur.k === 'final' && !bd ? ' Try "Break it down".' : ''}` : 'Type an answer first.') }
+            }}>
+              <h4><em>{cur.k === 'calc' ? 'Solve' : 'Answer'}</em>{cur.k === 'calc' ? `${step.expr} = ?` : 'What is the answer?'}</h4>
+              <div className="row"><input ref={inp} inputMode="decimal" autoComplete="off" value={val} onChange={(e) => setVal(e.target.value)} aria-label="Your answer" /><button className="btn">Check</button></div>
+            </form>
+          )}
+          {err && <p className="err">{err}</p>}
+          {showHint && <p className="hint">{cur.k === 'plan' ? step.planHint : cur.k === 'calc' ? `Work out ${step.expr} carefully. Use grid paper or scrap paper if it helps.` : P.steps.map((s) => s.planHint).join(' ')}</p>}
+          <div className="row">
+            {!showHint && view <= 2 && <button className="btn ghost small" onClick={() => { setHint(true); setUsed(true) }}>Hint</button>}
+            {view >= 3 && !bd && <button className="btn ghost small" onClick={() => { setBd(true); setUsed(true); setI(0); setErr('') }}>Break it down</button>}
+          </div>
+        </div>
+      )}
+      {done && (
+        <div className="win">
+          <b>Solved! The answer is {P.final}.</b>
+          <p>{!used ? (level < 4 ? 'No hints used. Nice work!' : 'Solo with no help. You are a problem solver!') : 'You used some help, which is fine. Try the next one with fewer hints.'}</p>
+          <button className="btn" onClick={reset}>Next problem</button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/* ---------------- Grid paper ---------------- */
+const KINDS: { k: Kind; label: string; skill: string }[] = [
+  { k: 'add', label: 'Column addition', skill: 'y2-add' },
+  { k: 'sub', label: 'Column subtraction', skill: 'y2-sub' },
+  { k: 'mul', label: 'Multiplication', skill: 'y5-mult' },
+]
+
+function Grid({ p }: { p: Progress }) {
+  const root = useRef<HTMLDivElement>(null)
+  const gp = useRef<GridPaper | null>(null)
+  const [kind, setKind] = useState<Kind>(p.wy >= 4 ? 'mul' : 'add')
+  const [mode, setMode] = useState<Mode>('guided')
+  const [msg, setMsg] = useState({ msg: '', read: '', done: false })
+  const skillFor = (k: Kind): Skill => SKILL[k === 'mul' ? (p.wy >= 5 ? 'y5-mult' : 'y4-mult') : KINDS.find((x) => x.k === k)!.skill]
+  const fresh = (k = kind) => {
+    const sk = skillFor(k)
+    const t = p.states[sk.id]?.tier ?? (k === 'mul' && p.wy >= 6 ? 3 : 1)
+    const [a, b] = gridNumbers(k, k === 'mul' && sk.id === 'y5-mult' ? Math.max(2, t) : t)
+    gp.current?.set(k, a, b)
+  }
+  useEffect(() => {
+    const g = new GridPaper(root.current!, {
+      onMsg: (m, r, d) => setMsg({ msg: m, read: r, done: d }),
+      onDone: (fixes) => { const sk = skillFor(g.title.includes('×') ? 'mul' : g.title.includes('−') ? 'sub' : 'add'); p.answer(sk.id, fixes === 0, (p.states[sk.id]?.tier ?? 1) as Tier, 'grid') },
+    }, mode)
+    gp.current = g
+    fresh()
+    return () => g.destroy()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  return (
+    <div className="card gridcard">
+      <div className="gtools">
+        <div className="seg">{KINDS.map((x) => <button key={x.k} className={kind === x.k ? 'on' : ''} onClick={() => { setKind(x.k); fresh(x.k) }}>{x.label}</button>)}</div>
+        <div className="seg">{([['guided', 'Guided'], ['live', 'Check as I go'], ['end', 'Check at the end']] as const).map(([v, l]) => <button key={v} className={mode === v ? 'on' : ''} onClick={() => { setMode(v); gp.current?.setMode(v); fresh() }}>{l}</button>)}</div>
+      </div>
+      <p className="muted small">Write one digit in each box with your finger or a stylus, like in your maths book. On a laptop, tap a box and type.</p>
+      <div className="paper"><div className="gp" ref={root} /></div>
+      <p className={`gmsg ${msg.done ? 'win' : ''}`} aria-live="polite">{msg.msg}</p>
+      <p className="gread">{msg.read}</p>
+      <div className="row">
+        {mode === 'end' && !msg.done && <button className="btn" onClick={() => gp.current?.checkAll()}>Check my working</button>}
+        <button className={msg.done ? 'btn' : 'btn ghost'} onClick={() => fresh()}>New sum</button>
+      </div>
+    </div>
+  )
+}

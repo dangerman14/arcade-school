@@ -1,0 +1,245 @@
+import { SKILL, SKILLS, bandFor, wordProblem, type Tier, type YearLevel } from '../curriculum'
+import {
+  record, newWordState, recordWord, questionFor, lineFor, classifyFor, divisorsFor, nextWorkingYear, yearProgress,
+  type States, type SkillState, type WordState, type LearnEvent,
+} from '../engine/adaptive'
+import { xpFor, coinsFor, levelOf, dailyQuests, TROPHIES, QUEST_BONUS, equippedItem, type Quest, type QuestKind, type GoalMetric } from '../engine/rewards'
+import type { GameCtx, GameResult } from '../games/engine'
+import { skin } from '../games/engine'
+import { today, type Child, type Family, type Goal, type Store, type Attempt, type AnyState } from './store'
+
+export interface Toast { id: number; kind: 'level' | 'mastered' | 'tier' | 'trophy' | 'quest' | 'goal' | 'year' | 'coins'; text: string; sub?: string }
+
+const isWord = (k: string) => k.startsWith('words-')
+const yesterday = () => { const d = new Date(Date.now() - 86_400_000); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+
+/** Everything that happens while one child is playing. Mutates the family in place and saves in the background. */
+export class Progress {
+  dirtyStates: Record<string, AnyState> = {}
+  attempts: Attempt[] = []
+  childDirty = false
+  toasts: Toast[] = []
+  listeners = new Set<() => void>()
+  combo = 0
+  private tid = 0
+  private saving: Promise<void> = Promise.resolve()
+  private timer: ReturnType<typeof setTimeout> | null = null
+  gamesToday = new Set<string>()
+
+  constructor(public store: Store, public fam: Family, public childId: string) {
+    this.startDay()
+  }
+  get child(): Child { return this.fam.children.find((c) => c.id === this.childId)! }
+  get states(): States { const all = (this.fam.states[this.childId] ??= {}); return Object.fromEntries(Object.entries(all).filter(([k]) => !isWord(k))) as States }
+  get wy() { return this.child.working_year as YearLevel }
+  get quests(): Quest[] { return this.fam.quests[this.childId]?.quests ?? [] }
+  get goals(): Goal[] { return this.fam.goals.filter((g) => !g.achieved_at && (g.child_id === null || g.child_id === this.childId)) }
+  get band() { return bandFor(this.wy) }
+  word(): WordState { return (this.fam.states[this.childId]?.[`words-b${this.band}`] as WordState) ?? newWordState() }
+
+  on(f: () => void) { this.listeners.add(f); return () => this.listeners.delete(f) }
+  emit() { this.listeners.forEach((f) => f()) }
+  toast(kind: Toast['kind'], text: string, sub?: string) { this.toasts.push({ id: ++this.tid, kind, text, sub }) }
+  takeToasts() { const t = this.toasts; this.toasts = []; return t }
+
+  /** New day: streak, daily quests, "days" goals. */
+  startDay() {
+    const c = this.child, d = today()
+    if (this.fam.quests[this.childId]?.day !== d) {
+      this.fam.quests[this.childId] = { day: d, quests: dailyQuests(this.childId + d) }
+      void this.store.saveQuests(this.childId, d, this.quests).catch(() => {})
+    }
+    if (c.last_active !== d) {
+      c.streak = c.last_active === yesterday() ? c.streak + 1 : 1
+      c.best_streak = Math.max(c.best_streak, c.streak)
+      c.last_active = d
+      c.stats = { ...c.stats, days: (c.stats.days ?? 0) + 1 }
+      this.childDirty = true
+      this.goalAdd('days', 1)
+      this.checkTrophies()
+      this.save()
+    }
+  }
+
+  /* -------- answers -------- */
+  answer(skill: string, correct: boolean, tier: Tier, game: string) {
+    const c = this.child
+    const all = (this.fam.states[this.childId] ??= {})
+    const prev = all[skill] as SkillState | undefined
+    const { state, events } = record(prev ? { ...prev, tier: prev.tier ?? tier } : { ...newBlank(tier) }, correct)
+    all[skill] = state
+    this.dirtyStates[skill] = state
+    this.attempts.push({ child_id: this.childId, skill_id: skill, game, correct, tier })
+    const st = { ...c.stats }
+    st.questions = (st.questions ?? 0) + 1
+    if (correct) {
+      this.combo++
+      st.correct = (st.correct ?? 0) + 1
+      st.bestCombo = Math.max(st.bestCombo ?? 0, this.combo)
+      const lvl = levelOf(c.xp).level
+      c.xp += xpFor(tier); c.coins += coinsFor(tier); st.coinsEarned = (st.coinsEarned ?? 0) + coinsFor(tier)
+      const nl = levelOf(c.xp).level
+      if (nl > lvl) this.toast('level', `Level ${nl}!`, 'New items may be unlocked in the shop')
+      this.questAdd('answer', 1)
+      this.questMax('combo', this.combo)
+      this.goalAdd('questions', 1)
+    } else this.combo = 0
+    c.stats = st
+    this.childDirty = true
+    this.events(skill, events)
+    if (this.attempts.length >= 12) this.save()
+    this.emit()
+  }
+  private events(skill: string, ev: LearnEvent[]) {
+    const s = SKILL[skill]
+    if (!s) return
+    if (ev.includes('tierUp')) this.toast('tier', 'Level up: ' + s.title, 'Questions get a bit harder now')
+    if (ev.includes('mastered')) {
+      this.child.stats = { ...this.child.stats, mastered: (this.child.stats.mastered ?? 0) + 1 }
+      this.toast('mastered', 'Skill mastered!', s.title)
+      this.goalAdd('mastered', 1)
+      const ny = nextWorkingYear(this.states, this.wy)
+      if (ny !== this.wy) { this.child.working_year = ny; this.toast('year', `Welcome to Year ${ny} skills!`, 'You have mastered most of the last level') }
+      this.checkTrophies()
+    }
+  }
+  wordSolved(clean: boolean) {
+    const k = `words-b${this.band}`, all = (this.fam.states[this.childId] ??= {})
+    const ws = recordWord(all[k] as WordState | undefined, clean)
+    all[k] = ws; this.dirtyStates[k] = ws
+    const c = this.child
+    c.stats = { ...c.stats, words: (c.stats.words ?? 0) + 1 }
+    c.xp += 30; c.coins += 10
+    this.questAdd('words', 1); this.goalAdd('words', 1)
+    this.childDirty = true
+    this.checkTrophies()
+    this.emit()
+  }
+  lessonDone() { this.child.stats = { ...this.child.stats, lessons: (this.child.stats.lessons ?? 0) + 1 }; this.questAdd('learn', 1); this.childDirty = true; this.save(); this.emit() }
+
+  gameEnd(game: string, r: GameResult) {
+    const c = this.child, st = { ...c.stats }
+    st.stars = (st.stars ?? 0) + r.stars
+    st.gamesPlayed = { ...(st.gamesPlayed ?? {}), [game]: (st.gamesPlayed?.[game] ?? 0) + 1 }
+    if (r.boss) { st.bosses = (st.bosses ?? 0) + 1; this.questAdd('boss', 1); this.goalAdd('boss', 1) }
+    c.stats = st
+    const bonus = r.stars * 10
+    if (bonus) { c.coins += bonus; this.toast('coins', `+${bonus} coins`, `${r.stars} star${r.stars > 1 ? 's' : ''}`) }
+    this.questAdd('stars', r.stars); this.goalAdd('stars', r.stars)
+    this.gamesToday.add(game)
+    const q = this.quests.find((x) => x.kind === 'games')
+    if (q) { const n = Math.max(q.progress, this.gamesToday.size); this.questSet(q, n) }
+    this.childDirty = true
+    this.checkTrophies()
+    this.save()
+    this.emit()
+  }
+
+  /* -------- quests, goals, trophies -------- */
+  private questSet(q: Quest, v: number) {
+    const was = q.progress >= q.target
+    q.progress = Math.min(q.target, v)
+    if (!was && q.progress >= q.target) this.toast('quest', 'Quest complete!', q.label)
+    void this.store.saveQuests(this.childId, today(), this.quests).catch(() => {})
+  }
+  questAdd(kind: QuestKind, n: number) { for (const q of this.quests) if (q.kind === kind && q.progress < q.target) this.questSet(q, q.progress + n) }
+  questMax(kind: QuestKind, v: number) { for (const q of this.quests) if (q.kind === kind && v > q.progress) this.questSet(q, v) }
+  claim(q: Quest) {
+    if (q.claimed || q.progress < q.target) return
+    q.claimed = true
+    this.child.coins += q.reward
+    if (this.quests.every((x) => x.claimed)) { this.child.coins += QUEST_BONUS; this.toast('coins', `+${QUEST_BONUS} bonus coins`, 'All daily quests done!') }
+    this.childDirty = true
+    void this.store.saveQuests(this.childId, today(), this.quests).catch(() => {})
+    this.save(); this.emit()
+  }
+  goalAdd(metric: GoalMetric, n: number) {
+    for (const g of this.goals) {
+      if (g.metric !== metric) continue
+      if (g.ends_on && g.ends_on < today()) continue
+      g.progress = Math.min(g.target, g.progress + n)
+      if (g.progress >= g.target && !g.achieved_at) { g.achieved_at = new Date().toISOString(); this.toast('goal', 'Goal reached!', `${g.title}: ${g.reward}`) }
+      void this.store.saveGoal(g).catch(() => {})
+    }
+  }
+  checkTrophies() {
+    const have = (this.fam.trophies[this.childId] ??= [])
+    const all = this.states
+    const yearsDone = [1, 2, 3, 4, 5, 6, 7, 8].filter((y) => { const p = yearProgress(all, y); return p.total > 0 && p.mastered === p.total })
+    for (const t of TROPHIES) {
+      if (have.includes(t.id)) continue
+      if (t.test(this.child.stats, { streak: this.child.streak, yearsDone })) {
+        have.push(t.id); this.toast('trophy', 'Trophy: ' + t.name, t.desc)
+        void this.store.addTrophy(this.childId, t.id).catch(() => {})
+      }
+    }
+  }
+
+  /* -------- shop -------- */
+  owns(itemId: string) { return (this.fam.inventory[this.childId] ?? []).includes(itemId) }
+  async buy(itemId: string, price: number) {
+    if (this.child.coins < price || this.owns(itemId)) return false
+    this.child.coins -= price
+    ;(this.fam.inventory[this.childId] ??= []).push(itemId)
+    this.childDirty = true
+    await this.store.addItem(this.childId, itemId)
+    this.save(); this.emit()
+    return true
+  }
+  equip(slot: string, itemId: string) {
+    this.child.equipped = { ...this.child.equipped, [slot]: itemId }
+    if (slot === 'avatar') this.child.avatar = itemId
+    this.childDirty = true; this.save(); this.emit()
+  }
+
+  /* -------- saving -------- */
+  save() {
+    if (this.timer) clearTimeout(this.timer)
+    this.timer = setTimeout(() => this.flush(), 400)
+  }
+  flush(): Promise<void> {
+    if (this.timer) { clearTimeout(this.timer); this.timer = null }
+    const states = this.dirtyStates, attempts = this.attempts, childDirty = this.childDirty
+    this.dirtyStates = {}; this.attempts = []; this.childDirty = false
+    const c = this.child
+    this.saving = this.saving.then(async () => {
+      try {
+        if (childDirty) await this.store.updateChild(c.id, { coins: c.coins, xp: c.xp, streak: c.streak, best_streak: c.best_streak, last_active: c.last_active, working_year: c.working_year, equipped: c.equipped, avatar: c.avatar, stats: c.stats })
+        if (Object.keys(states).length) await this.store.saveStates(c.id, states)
+        if (attempts.length) await this.store.logAttempts(attempts)
+      } catch (e) {
+        // keep for the next try
+        Object.assign(this.dirtyStates, states); this.attempts.unshift(...attempts); this.childDirty ||= childDirty
+        console.warn('save failed', e)
+      }
+    })
+    return this.saving
+  }
+
+  /* -------- game context -------- */
+  gameCtx(game: string, end: (r: GameResult) => void): GameCtx {
+    const c = this.child, eq = c.equipped
+    const ship = equippedItem(eq, 'ship'), hero = equippedItem(eq, 'hero'), archer = equippedItem(eq, 'archer')
+    return {
+      q: () => questionFor(this.states, this.wy),
+      qNumeric: () => questionFor(this.states, this.wy, 'numeric'),
+      line: () => lineFor(this.states, this.wy),
+      classify: () => classifyFor(this.states, this.wy),
+      divisors: () => divisorsFor(this.states, this.wy),
+      word: () => wordProblem(this.band),
+      support: this.word().support,
+      report: (skill, correct, tier) => this.answer(skill, correct, tier, game),
+      reportWord: (clean) => this.wordSolved(clean),
+      skins: {
+        ship: skin(ship.sprite!, ship.hue, ship.sat), laser: equippedItem(eq, 'laser').colour!, archer: skin(archer.sprite!, archer.hue, archer.sat),
+        serpent: equippedItem(eq, 'serpent').colours!, hero: skin(hero.sprite!, hero.hue, hero.sat),
+      },
+      relaxed: !!c.settings.relaxed,
+      end,
+    }
+  }
+}
+
+const newBlank = (tier: Tier): SkillState => ({ m: 0, tier, seen: 0, correct: 0, streak: 0, miss: 0, mastered: false, stage: 0, due: null, last: 0 })
+
+export const skillCount = SKILLS.length

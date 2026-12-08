@@ -1,0 +1,76 @@
+# Maths Quest
+
+A maths practice app for kids in Years 1 to 8, built around the Australian Curriculum (v9). It has arcade games, coached word problems and on-screen grid paper for written methods. It is designed for tablets first, and also works on laptops and phones. It can be installed as an app (PWA).
+
+## What's in it
+
+- **Curriculum, Years 1–8:** 68 skills. Each skill has three difficulty tiers and a short lesson.
+- **Adaptive engine:** It tracks mastery for each skill.
+  - The tier goes up after a run of correct answers and down after misses.
+  - Mastered skills come back for spaced review after 1, 3, 7, 21 and 60 days.
+  - Each child works at a "working year" that starts one year below their school year. It moves up once 70% of that year is mastered.
+- **Word problems:** Questions are broken into steps: plan which sum to do, then work it out. Support fades over four levels, from Guided to Solo, as the child solves problems cleanly.
+- **Grid paper:** Column addition, subtraction (with regrouping) and long multiplication. Kids write digits with a finger or stylus and the app recognises them. On a laptop they can type instead.
+- **Arcade games:**
+
+  | Game | Maths |
+  | --- | --- |
+  | Star Blaster | Answers, with a word-problem boss |
+  | Sky Hopper | Platforms, with a summit word problem |
+  | Number Serpent | Classifying numbers: multiples, primes, fractions |
+  | Vault Breaker | Typed answers, no multiple choice |
+  | Splitter Defence | Division and factors |
+  | Number Line Archer | Estimating on a number line |
+
+- **Rewards:** XP, levels and ranks, coins, daily quests and trophies. A locker of skins: avatars, ships, lasers, heroes, serpents, archers and themes.
+- **Parent area:** Protected by a PIN. It has a progress report, child profiles, and family or per-child goals with a real-world reward.
+
+## Run it locally
+
+```bash
+npm install
+```
+
+```bash
+npm run dev
+```
+
+Without Supabase settings the app runs in **demo mode** and saves to the browser's localStorage. "Try it without an account" on the sign-in screen does the same.
+
+### Connect Supabase (accounts and sync across devices)
+
+1. Copy `.env.example` to `.env.local` and fill in the project URL and the publishable key. In the Supabase dashboard these are under Project Settings → API.
+2. Apply the SQL in `supabase/migrations/` in filename order. Either paste it into the SQL editor or run `supabase db push`. It creates the tables and the row-level security policies, so each parent only ever sees their own family.
+3. In Authentication → URL Configuration, set the Site URL to wherever you deploy.
+
+## Scripts
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Dev server |
+| `npm test` | Unit tests. Every generator is checked across all tiers for valid, unique choices. |
+| `npm run build` | Type-check and production build to `dist/` |
+
+## Deploy
+
+`dist/` is a static site, so any static host works, such as Vercel, Netlify or Cloudflare Pages:
+
+- Build command: `npm run build`
+- Output folder: `dist`
+- Environment variables: `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`
+
+## Code map
+
+| Folder | What's in it |
+| --- | --- |
+| `src/curriculum/` | Question generators per year, plus word-problem templates |
+| `src/engine/` | Adaptive engine and rewards (pure functions, tested) |
+| `src/lib/` | Store (localStorage or Supabase) and `Progress`, which links answers to rewards |
+| `src/games/` | Canvas arcade engine and the games. Each game implements `Game` from `engine.ts`. |
+| `src/learn/` | Grid paper and digit recognition |
+| `src/screens/` | React screens |
+
+## Credits
+
+- Fonts: [Jersey 10](https://fonts.google.com/specimen/Jersey+10) and [Nunito](https://fonts.google.com/specimen/Nunito), both under the SIL Open Font License.
+- Pixel art: generated for this project and processed into a fixed muted palette.

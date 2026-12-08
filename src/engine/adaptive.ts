@@ -103,21 +103,21 @@ export function pickSkill(st: States, wy: number, need: Need = 'choice', now = D
   return { skill: s, tier: st[s.id]?.tier ?? 2, why: 'warmup' }
 }
 
-export function questionFor(st: States, wy: number, need: 'choice' | 'numeric' = 'choice', rnd = Math.random): Question {
+export function questionFor(st: States, wy: number, need: 'choice' | 'numeric' = 'choice', rnd = Math.random): Question & { tier: Tier } {
   for (let i = 0; i < 25; i++) {
     const p = pickSkill(st, wy, 'choice', Date.now(), rnd)
     const q = p.skill.q(p.tier)
-    if (need !== 'numeric' || q.numeric) return q
+    if (need !== 'numeric' || q.numeric) return { ...q, tier: p.tier }
   }
   // numeric fallback: plain times tables at the right size
   const a = 2 + Math.floor(rnd() * 10), b = 2 + Math.floor(rnd() * 10)
-  return { skill: 'y3-times', prompt: `${a} × ${b}`, answer: String(a * b), choices: [String(a * b)], hint: '', numeric: true }
+  return { skill: 'y3-times', prompt: `${a} × ${b}`, answer: String(a * b), choices: [String(a * b)], hint: '', numeric: true, tier: 2 }
 }
-export function lineFor(st: States, wy: number): NumberLineQ {
-  const p = pickSkill(st, wy, 'line'); return p.skill.line!(p.tier)
+export function lineFor(st: States, wy: number): NumberLineQ & { tier: Tier } {
+  const p = pickSkill(st, wy, 'line'); return { ...p.skill.line!(p.tier), tier: p.tier }
 }
-export function classifyFor(st: States, wy: number): ClassifyRound {
-  const p = pickSkill(st, wy, 'classify'); return p.skill.classify!(p.tier)
+export function classifyFor(st: States, wy: number): ClassifyRound & { tier: Tier } {
+  const p = pickSkill(st, wy, 'classify'); return { ...p.skill.classify!(p.tier), tier: p.tier }
 }
 export function divisorsFor(st: States, wy: number): { skill: string; divisors: number[]; tier: Tier } {
   const p = pickSkill(st, wy, 'divide'); return { skill: p.skill.id, divisors: p.skill.divisors!, tier: p.tier }

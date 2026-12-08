@@ -1,0 +1,209 @@
+import { useEffect, useState } from 'react'
+import { sha256, today, type Family, type Store, type Child, type Goal, type Attempt } from '../lib/store'
+import { SKILL, SKILLS } from '../curriculum'
+import { yearProgress, type SkillState, type WordState } from '../engine/adaptive'
+import { GOAL_METRICS, levelOf, type GoalMetric } from '../engine/rewards'
+import { ChildForm } from './ChildForm'
+import { Avatar } from '../ui/Px'
+
+interface Props { fam: Family; store: Store; onBack: () => void; onChanged: () => Promise<void>; onSignOut: () => void; initialTab?: string }
+
+export function Parent({ fam, store, onBack, onChanged, onSignOut, initialTab }: Props) {
+  const [ok, setOk] = useState(!fam.parent.pin_hash)
+  const [pin, setPin] = useState('')
+  const [bad, setBad] = useState(false)
+  const [tab, setTab] = useState(initialTab ?? 'progress')
+
+  if (!ok) {
+    return (
+      <div className="page narrow">
+        <button className="chip" onClick={onBack}>← Back</button>
+        <form className="card center-text" onSubmit={async (e) => { e.preventDefault(); if ((await sha256(pin)) === fam.parent.pin_hash) setOk(true); else { setBad(true); setPin('') } }}>
+          <h2>Parent area</h2>
+          <p className="muted">Enter your 4-digit PIN.</p>
+          <input className="pin" inputMode="numeric" maxLength={4} value={pin} onChange={(e) => { setPin(e.target.value.replace(/\D/g, '')); setBad(false) }} autoFocus aria-label="PIN" />
+          {bad && <p className="err">That PIN isn't right.</p>}
+          <button className="btn" disabled={pin.length !== 4}>Open</button>
+        </form>
+      </div>
+    )
+  }
+
+  return (
+    <div className="page parent">
+      <header className="row between">
+        <button className="chip" onClick={onBack}>← Back to the kids</button>
+        <h1 className="title">Parent area</h1>
+        <span />
+      </header>
+      <div className="seg tabs">
+        {[['progress', 'Progress'], ['children', 'Children'], ['goals', 'Goals'], ['account', 'Account']].map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}
+      </div>
+      {tab === 'progress' && <Reports fam={fam} store={store} />}
+      {tab === 'children' && <Children fam={fam} store={store} onChanged={onChanged} />}
+      {tab === 'goals' && <Goals fam={fam} store={store} onChanged={onChanged} />}
+      {tab === 'account' && <Account fam={fam} store={store} onChanged={onChanged} onSignOut={onSignOut} />}
+    </div>
+  )
+}
+
+/* ---------------- Progress reports ---------------- */
+function Reports({ fam, store }: { fam: Family; store: Store }) {
+  const [cid, setCid] = useState(fam.children[0]?.id)
+  const [att, setAtt] = useState<(Attempt & { created_at: string })[] | null>(null)
+  const c = fam.children.find((x) => x.id === cid)
+  useEffect(() => { setAtt(null); if (cid) void store.recentAttempts(cid, 14).then(setAtt).catch(() => setAtt([])) }, [cid, store])
+  if (!c) return <p className="card muted">Add a child in the Children tab to see progress here.</p>
+  const st = (fam.states[c.id] ?? {}) as Record<string, SkillState | WordState>
+  const skills = Object.fromEntries(Object.entries(st).filter(([k]) => !k.startsWith('words-'))) as Record<string, SkillState>
+  const struggling = SKILLS.filter((s) => skills[s.id] && skills[s.id].seen >= 4 && skills[s.id].m < 0.4)
+  const learning = SKILLS.filter((s) => skills[s.id] && !skills[s.id].mastered && skills[s.id].seen > 0 && !struggling.includes(s))
+  const mastered = SKILLS.filter((s) => skills[s.id]?.mastered)
+  const days: { day: string; n: number; ok: number; mins: Set<string> }[] = []
+  for (let i = 6; i >= 0; i--) { const d = new Date(Date.now() - i * 86_400_000); days.push({ day: d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' }), n: 0, ok: 0, mins: new Set() }) }
+  const keyOf = (iso: string) => Math.floor((Date.now() - Date.parse(iso)) / 86_400_000)
+  for (const a of att ?? []) { const k = 6 - keyOf(a.created_at); if (k >= 0 && k < 7) { days[k].n++; if (a.correct) days[k].ok++; days[k].mins.add(a.created_at.slice(0, 16)) } }
+  const words = Object.entries(st).filter(([k]) => k.startsWith('words-')).map(([k, v]) => ({ band: k.slice(7), ...(v as WordState) }))
+  const lvl = levelOf(c.xp)
+
+  return (
+    <div className="reports">
+      <div className="seg">{fam.children.map((x) => <button key={x.id} className={x.id === cid ? 'on' : ''} onClick={() => setCid(x.id)}>{x.name}</button>)}</div>
+      <div className="card prow">
+        <Avatar id={c.avatar} size={64} />
+        <div className="statrow">
+          <div><b>Year {c.working_year}</b><span>working level (school Year {c.year_level})</span></div>
+          <div><b>{yearProgress(skills, c.working_year).mastered}/{yearProgress(skills, c.working_year).total}</b><span>Year {c.working_year} skills mastered</span></div>
+          <div><b>{c.stats.questions ? Math.round(((c.stats.correct ?? 0) / c.stats.questions) * 100) : 0}%</b><span>answers right, all time</span></div>
+          <div><b>{c.streak}</b><span>day streak (best {c.best_streak})</span></div>
+          <div><b>Lv {lvl.level}</b><span>{c.coins} coins</span></div>
+        </div>
+      </div>
+      <div className="cols">
+        <div className="card">
+          <h3>Last 7 days</h3>
+          {att === null ? <p className="muted">Loading…</p> : (
+            <table className="tbl">
+              <thead><tr><th>Day</th><th>Answers</th><th>Right</th><th>Active minutes</th></tr></thead>
+              <tbody>{days.map((d) => <tr key={d.day}><td>{d.day}</td><td>{d.n}</td><td>{d.n ? `${Math.round((d.ok / d.n) * 100)}%` : '–'}</td><td>{d.mins.size || '–'}</td></tr>)}</tbody>
+            </table>
+          )}
+          <p className="muted small">Active minutes counts the minutes in which at least one question was answered.</p>
+        </div>
+        <div className="card">
+          <h3>Word problems</h3>
+          {words.length === 0 ? <p className="muted">None yet. They come up in Learn, at the end of Star Blaster and at the Sky Hopper summit.</p>
+            : words.map((w) => <p key={w.band}><b>Reading band {w.band}:</b> {w.solved} solved, coach at level {5 - w.support} of 4 ({['Guided', 'Steps', 'Planner', 'Solo'][4 - w.support]}).</p>)}
+          <h3>Needs a hand</h3>
+          {struggling.length === 0 ? <p className="muted">Nothing stuck right now.</p> : <ul>{struggling.map((s) => <li key={s.id}><b>{s.title}</b> (Year {s.year}): {Math.round((skills[s.id].correct / skills[s.id].seen) * 100)}% right over {skills[s.id].seen} questions. {s.teach[0]}</li>)}</ul>}
+        </div>
+      </div>
+      <div className="cols">
+        <div className="card"><h3>Learning now</h3>{learning.length ? <ul>{learning.map((s) => <li key={s.id}>{s.title} <span className="muted small">Y{s.year} · stage {skills[s.id].tier} of 3 · {Math.round(skills[s.id].m * 100)}%</span></li>)}</ul> : <p className="muted">Nothing started yet.</p>}</div>
+        <div className="card"><h3>Mastered</h3>{mastered.length ? <ul>{mastered.map((s) => <li key={s.id}>{s.title} <span className="muted small">Y{s.year}</span></li>)}</ul> : <p className="muted">None yet. A skill is mastered after reaching the hardest stage with high accuracy. It then comes back for spaced review.</p>}</div>
+      </div>
+    </div>
+  )
+}
+
+/* ---------------- Children ---------------- */
+function Children({ fam, store, onChanged }: { fam: Family; store: Store; onChanged: () => Promise<void> }) {
+  const [edit, setEdit] = useState<Child | 'new' | null>(null)
+  const [confirm, setConfirm] = useState<string | null>(null)
+  if (edit) {
+    return (
+      <div className="card">
+        <h2>{edit === 'new' ? 'Add a child' : `Edit ${edit.name}`}</h2>
+        <ChildForm initial={edit === 'new' ? undefined : edit} onCancel={() => setEdit(null)} onSave={async (c) => {
+          if (edit === 'new') await store.addChild(c); else await store.updateChild(edit.id, c)
+          await onChanged(); setEdit(null)
+        }} />
+      </div>
+    )
+  }
+  return (
+    <div className="card">
+      {fam.children.map((c) => (
+        <div key={c.id} className="kidrow">
+          <Avatar id={c.avatar} size={48} />
+          <div className="grow"><b>{c.name}</b><span className="muted small"> School Year {c.year_level} · working at Year {c.working_year}{c.settings.relaxed ? ' · relaxed mode' : ''}</span></div>
+          <button className="btn small ghost" onClick={() => setEdit(c)}>Edit</button>
+          {confirm === c.id
+            ? <><button className="btn small danger" onClick={async () => { await store.deleteChild(c.id); await onChanged(); setConfirm(null) }}>Delete all progress</button><button className="link" onClick={() => setConfirm(null)}>Keep</button></>
+            : <button className="link" onClick={() => setConfirm(c.id)}>Remove</button>}
+        </div>
+      ))}
+      <button className="btn" onClick={() => setEdit('new')}>Add a child</button>
+    </div>
+  )
+}
+
+/* ---------------- Goals ---------------- */
+function Goals({ fam, store, onChanged }: { fam: Family; store: Store; onChanged: () => Promise<void> }) {
+  const [title, setTitle] = useState('')
+  const [metric, setMetric] = useState<GoalMetric>('questions')
+  const [target, setTarget] = useState(500)
+  const [reward, setReward] = useState('')
+  const [who, setWho] = useState<string>('family')
+  const [ends, setEnds] = useState('')
+  const [busy, setBusy] = useState(false)
+  const name = (g: Goal) => (g.child_id ? fam.children.find((c) => c.id === g.child_id)?.name ?? '?' : 'Whole family')
+  return (
+    <div className="cols">
+      <div className="card">
+        <h3>Current goals</h3>
+        {fam.goals.length === 0 && <p className="muted">No goals yet. Goals show on the kids' home screen with a progress bar.</p>}
+        {fam.goals.map((g) => {
+          const m = GOAL_METRICS.find((x) => x.id === g.metric)!
+          return (
+            <div key={g.id} className="goal">
+              <b>{g.title}</b> <span className="muted small">{name(g)}{g.ends_on ? ` · ends ${g.ends_on}` : ''}</span>
+              <span className="bar big"><i style={{ width: `${(g.progress / g.target) * 100}%` }} /></span>
+              <span className="small">{g.progress}/{g.target} {m.unit} · reward: {g.reward || '–'} {g.achieved_at ? '· ACHIEVED' : ''}</span>
+              <button className="link small" onClick={async () => { await store.deleteGoal(g.id); await onChanged() }}>Delete</button>
+            </div>
+          )
+        })}
+      </div>
+      <form className="card form" onSubmit={async (e) => {
+        e.preventDefault(); setBusy(true)
+        await store.saveGoal({ title: title.trim() || `${target} ${GOAL_METRICS.find((m) => m.id === metric)!.unit}`, metric, target, reward: reward.trim(), child_id: who === 'family' ? null : who, starts_on: today(), ends_on: ends || null, achieved_at: null, progress: 0 })
+        await onChanged(); setTitle(''); setReward(''); setBusy(false)
+      }}>
+        <h3>New goal</h3>
+        <label>For<select value={who} onChange={(e) => setWho(e.target.value)}><option value="family">The whole family (everyone adds to it)</option>{fam.children.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+        <label>Measure<select value={metric} onChange={(e) => { const m = e.target.value as GoalMetric; setMetric(m); setTarget(GOAL_METRICS.find((x) => x.id === m)!.suggest) }}>{GOAL_METRICS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}</select></label>
+        <label>Target<input type="number" min={1} value={target} onChange={(e) => setTarget(Math.max(1, +e.target.value))} /></label>
+        <label>Name<input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Family rocket to the moon" /></label>
+        <label>Reward<input value={reward} onChange={(e) => setReward(e.target.value)} placeholder="Pizza and movie night" /></label>
+        <label>Ends (optional)<input type="date" value={ends} onChange={(e) => setEnds(e.target.value)} /></label>
+        <button className="btn" disabled={busy}>Add goal</button>
+        <p className="muted small">Progress counts from now. Ideas: 500 correct answers as a family for a day out, or 14 practice days for a new book.</p>
+      </form>
+    </div>
+  )
+}
+
+/* ---------------- Account ---------------- */
+function Account({ fam, store, onChanged, onSignOut }: { fam: Family; store: Store; onChanged: () => Promise<void>; onSignOut: () => void }) {
+  const [pin, setPin] = useState('')
+  const [msg, setMsg] = useState('')
+  const [user, setUser] = useState('')
+  useEffect(() => { void store.user().then((u) => setUser(u?.email ?? '')) }, [store])
+  return (
+    <div className="cols">
+      <div className="card">
+        <h3>Account</h3>
+        {store.mode === 'cloud' ? <p>Signed in as <b>{user}</b>. Progress syncs across every device you sign in on.</p> : <p>This is a device-only family. Progress is saved in this browser. Create a family account to sync between the tablet, laptop and phone.</p>}
+        <button className="btn ghost" onClick={onSignOut}>{store.mode === 'cloud' ? 'Sign out of this device' : 'Switch to a family account'}</button>
+      </div>
+      <form className="card form" onSubmit={async (e) => { e.preventDefault(); if (!/^\d{4}$/.test(pin)) return; await store.saveParent({ pin_hash: await sha256(pin) }); await onChanged(); setPin(''); setMsg('PIN saved.') }}>
+        <h3>{fam.parent.pin_hash ? 'Change' : 'Set'} parent PIN</h3>
+        <input className="pin" inputMode="numeric" maxLength={4} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} aria-label="New PIN" />
+        <button className="btn" disabled={pin.length !== 4}>Save PIN</button>
+        {msg && <p className="okmsg">{msg}</p>}
+        <p className="muted small">Skill names: {Object.keys(SKILL).length} skills across Years 1 to 8.</p>
+      </form>
+    </div>
+  )
+}

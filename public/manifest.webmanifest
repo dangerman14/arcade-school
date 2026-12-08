@@ -1,0 +1,16 @@
+{
+  "name": "Maths Quest",
+  "short_name": "Maths Quest",
+  "description": "Arcade maths for Years 1 to 8 that adapts as kids improve.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#141b2d",
+  "theme_color": "#141b2d",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

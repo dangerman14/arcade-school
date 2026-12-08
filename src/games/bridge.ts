@@ -1,5 +1,5 @@
 import {
-  X, lv, W, H, NAVY, SUN, CORAL, TEAL, WHITE, CREAM2, INK, spr, bg, TO, TP, pill, fit, burst, ring, SFX, button, inRect, pstar, pick, shake,
+  X, lv, W, H, NAVY, SUN, CORAL, TEAL, WHITE, CREAM2, INK, spr, bg, TO, TP, pill, fit, burst, ring, SFX, button, inRect, pstar, shake,
   type Game, type GameCtx, type GameInfo,
 } from './engine'
 import { Sheet, readDigit, loadDigits, digitsReady, gridNumbers, type Cell, type Kind, type Mode } from '../learn/gridpaper'
@@ -16,6 +16,8 @@ const EXCUSE = { x: 200, y: 146, w: 240, h: 34 }
 
 interface Box { c: Cell; x: number; y: number; w: number; h: number; col: number; small: boolean }
 interface Fixed { x: number; y: number; text: string; op: boolean; h: number }
+/** One bridge: which written method, and its tier in gridNumbers. */
+interface Step { k: Kind; t: number }
 interface Crate { x0: number; x1: number; t: number; label: string }
 
 /**
@@ -26,7 +28,7 @@ interface Crate { x0: number; x1: number; t: number; label: string }
 class Bridge implements Game {
   c!: GameCtx
   sheet!: Sheet
-  kind: Kind = 'add'; tier: 1 | 2 | 3 = 1; plan: Kind[] = []
+  kind: Kind = 'add'; tier = 1; dp = 0; plan: Step[] = []
   round = 0; fixesAll = 0; perfect = 0; stars: number[] = []
   boxes: Box[] = []; fixed: Fixed[] = []; lines: number[] = []; cs = 50; x0 = 0; cols: number[] = []
   ph: 'write' | 'deck' | 'cross' | 'done' | 'over' = 'write'; pt = 0; t = 0
@@ -40,43 +42,55 @@ class Bridge implements Game {
   /** Low levels guide box by box; then each box is checked as you go; at the top, you check at the end. */
   get mode(): Mode { return this.c.relaxed || this.d <= 1 ? 'guided' : this.d <= 3 ? 'live' : 'end' }
 
-  makePlan(): Kind[] {
-    const y = this.c.year
-    if (y <= 2) return ['add', 'sub', 'add']
-    if (y === 3) return ['add', 'sub', pick(['add', 'sub'] as Kind[])]
-    if (y === 4) return ['add', 'sub', 'mul']
-    if (y === 5) return ['mul', pick(['add', 'sub'] as Kind[]), 'mul']
-    return ['mul', 'sub', 'mul']
+  /**
+   * Three bridges, chosen by working year; the level adds digits, then the harder written methods:
+   * borrowing across zeros, decimals, and 3-digit × 2-digit long multiplication.
+   */
+  makePlan(): Step[] {
+    const y = this.c.year, d = this.d
+    const either = (a: Step, b: Step) => (Math.random() < 0.5 ? a : b)
+    const add = (t: number): Step => ({ k: 'add', t }), sub = (t: number): Step => ({ k: 'sub', t }), mul = (t: number): Step => ({ k: 'mul', t })
+    const dec = () => either(add(4), sub(5))
+    if (y <= 2) { const t = d >= 4 ? 2 : 1; return [add(t), sub(t), add(t)] }
+    if (y === 3) { const t = d >= 2 ? 2 : 1; return [add(t), sub(t), either(add(t), sub(t))] }
+    if (y === 4) return [add(d >= 3 ? 3 : 2), sub(d >= 5 ? 4 : d >= 3 ? 3 : 2), mul(d >= 3 ? 2 : 1)]
+    if (y === 5) return [mul(d >= 5 ? 4 : d >= 3 ? 3 : 2), d >= 3 ? sub(4) : either(add(3), sub(3)), d >= 2 ? dec() : mul(d >= 3 ? 3 : 2)]
+    if (y === 6) return [mul(d >= 3 ? 4 : 3), sub(4), dec()]
+    return [mul(4), sub(4), dec()]
   }
-  tierFor(k: Kind): 1 | 2 | 3 {
-    const y = this.c.year, d = this.d, up = d >= 3 ? 1 : 0
-    const t = k === 'mul' ? (y <= 4 ? 1 + up : y === 5 ? 2 + up : 3) : y <= 2 ? 1 + (d >= 4 ? 1 : 0) : y === 3 ? 1 + (d >= 2 ? 1 : 0) : y === 4 ? 2 + up : 3
-    return Math.min(3, t) as 1 | 2 | 3
+  skillFor(k: Kind, t: number) {
+    if (k === 'mul') return t === 1 ? 'y4-mult' : 'y5-mult'
+    if ((k === 'add' && t >= 4) || (k === 'sub' && t >= 5)) return 'y5-dec'
+    return `${t === 1 ? 'y2' : 'y3'}-${k}`
   }
-  skillFor(k: Kind, t: number) { return k === 'mul' ? (t === 1 ? 'y4-mult' : 'y5-mult') : `${t === 1 ? 'y2' : 'y3'}-${k}` }
 
   /* ---------- flow ---------- */
   next() {
     this.round++
     if (this.round > ROUNDS) { this.finish(); return }
-    this.kind = this.plan[this.round - 1]; this.tier = this.tierFor(this.kind)
-    const [a, b] = gridNumbers(this.kind, this.tier)
+    const step = this.plan[this.round - 1]
+    this.kind = step.k; this.tier = step.t
+    const [a, b, dp] = gridNumbers(this.kind, this.tier)
+    this.dp = dp
     this.sheet = new Sheet(this.mode)
     this.sheet.solved = (f) => this.solved(f)
-    this.sheet.set(this.kind, a, b)
+    this.sheet.set(this.kind, a, b, dp)
     this.layout()
     this.okAt.clear(); this.crates = []; this.bad = false; this.pen = null; this.pending = null
     this.focus = this.boxOf(this.sheet.active)
     this.critters = [0, 1, 2].map((i) => ({ x: this.gapR() + 34 + i * 34, delay: i * 0.35, home: false }))
     this.ph = 'write'; this.pt = 0
     const how = this.kind === 'mul' ? 'Multiply' : this.kind === 'add' ? 'Add' : 'Take away'
-    this.note = this.round === 1 ? { t: `${how} on the grid paper: write one digit in each box with your finger. Start with the ones!`, c: NAVY, life: 5 } : { t: `Bridge ${this.round}: ${this.sheet.title.split(' = ')[0]}`, c: NAVY, life: 2.5 }
+    const sum = this.sheet.title.split(' = ')[0]
+    this.note = this.dp ? { t: `Bridge ${this.round}: ${sum}. The decimal points are lined up for you. Start with the hundredths!`, c: NAVY, life: 4 }
+      : this.round === 1 ? { t: `${how} on the grid paper: write one digit in each box with your finger. Start with the ones!`, c: NAVY, life: 5 }
+      : { t: `Bridge ${this.round}: ${sum}`, c: NAVY, life: 2.5 }
   }
   solved(fixes: number) {
     this.fixesAll += fixes; if (!fixes) this.perfect++
     const s = fixes === 0 ? 3 : fixes <= 2 ? 2 : 1
     this.stars.push(s)
-    this.c.report(this.skillFor(this.kind, this.tier), fixes === 0, this.tier)
+    this.c.report(this.skillFor(this.kind, this.tier), fixes === 0, Math.min(3, this.tier) as 1 | 2 | 3)
     this.ph = 'deck'; this.pt = 0; this.pen = null; this.pending = null
     SFX.win()
   }
@@ -129,6 +143,13 @@ class Bridge implements Game {
       return
     }
     this.judge(() => this.sheet.take(c, r))
+    if (c.val !== null) this.advance(c)
+  }
+  /** Without step-by-step guidance, move the keyboard focus on to the next empty box (but stay on a box marked wrong). */
+  advance(c: Cell) {
+    if (this.sheet.mode === 'guided' || c.st === 'bad') return
+    const i = this.sheet.order.indexOf(c), nx = this.sheet.order.slice(i + 1).find((o) => o.val === null)
+    this.focus = this.boxOf(nx) ?? this.focus
   }
   /** Run a check on the sheet, then turn what changed into stones, crates and tumbles. */
   judge(run: () => void) {
@@ -300,7 +321,7 @@ class Bridge implements Game {
     const a = this.sheet.ask
     if (a) {
       const i = a.opts.findIndex((_, k) => inRect(x, y, askBtn(k)))
-      if (i >= 0) { SFX.click(); this.judge(() => this.sheet.choose(a.opts[i])); return }
+      if (i >= 0) { SFX.click(); this.judge(() => this.sheet.choose(a.opts[i])); this.advance(a.c); return }
       if (inRect(x, y, AGAIN) || inRect(x, y, ASK)) { if (inRect(x, y, AGAIN)) { SFX.click(); this.sheet.choose(null); this.focus = this.boxOf(a.c) } return }
     } else {
       const ex = this.sheet.excusable()
@@ -335,7 +356,7 @@ class Bridge implements Game {
       if (this.sheet.ask?.c === c) this.sheet.ask = null
       c.x = false; c.hand = false; c.val = k; c.conf = 1; c.strokes = []; this.sheet.read = `Typed ${k}.`
       this.judge(() => this.sheet.judge(c))
-      if (this.sheet.mode !== 'guided') { const i = this.sheet.order.indexOf(c), nx = this.sheet.order.slice(i + 1).find((o) => o.val === null); this.focus = this.boxOf(nx) ?? this.focus }
+      this.advance(c)
     } else if ((k === 'Backspace' || k === 'Delete') && b) { b.c.val = null; b.c.strokes = []; b.c.st = ''; b.c.x = false; this.okAt.delete(b.c.id) }
     else if (k === 'Enter') this.check()
   }
@@ -345,6 +366,6 @@ export const BRIDGE: GameInfo = {
   id: 'bridge', name: 'Bridge Builders', hero: 'crane', bg: 'bg_canyon', minYear: 2,
   how: ['Do the sum on grid paper, one digit per box.', 'Each right box adds a stone to the bridge!'],
   blurb: 'Column addition, subtraction and multiplication on grid paper. Every right box builds the bridge.',
-  harder: 'Bigger numbers, then boxes checked as you go instead of step-by-step help, then checking it all yourself at the end.',
+  harder: 'Bigger numbers, borrowing across zeros, decimals and 3-digit × 2-digit long multiplication; and less help: step-by-step, then boxes checked as you go, then checking it all yourself at the end.',
   make: () => new Bridge(),
 }

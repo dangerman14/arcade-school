@@ -207,29 +207,34 @@ function Coach({ p }: { p: Progress }) {
 }
 
 /* ---------------- Grid paper ---------------- */
-const KINDS: { k: Kind; label: string; skill: string }[] = [
+type GK = Kind | 'dec'
+const KINDS: { k: GK; label: string; skill: string; minYear?: number }[] = [
   { k: 'add', label: 'Column addition', skill: 'y2-add' },
   { k: 'sub', label: 'Column subtraction', skill: 'y2-sub' },
   { k: 'mul', label: 'Multiplication', skill: 'y5-mult' },
+  { k: 'dec', label: 'Decimals', skill: 'y5-dec', minYear: 5 },
 ]
 
 function Grid({ p }: { p: Progress }) {
   const root = useRef<HTMLDivElement>(null)
   const gp = useRef<GridPaper | null>(null)
-  const [kind, setKind] = useState<Kind>(p.wy >= 4 ? 'mul' : 'add')
+  const [kind, setKind] = useState<GK>(p.wy >= 4 ? 'mul' : 'add')
   const [mode, setMode] = useState<Mode>('guided')
   const [msg, setMsg] = useState({ msg: '', read: '', done: false, ask: null as number[] | null, excuse: null as string | null })
-  const skillFor = (k: Kind): Skill => SKILL[k === 'mul' ? (p.wy >= 5 ? 'y5-mult' : 'y4-mult') : KINDS.find((x) => x.k === k)!.skill]
+  const skillFor = (k: GK): Skill => SKILL[k === 'mul' ? (p.wy >= 5 ? 'y5-mult' : 'y4-mult') : KINDS.find((x) => x.k === k)!.skill]
   const fresh = (k = kind) => {
     const sk = skillFor(k)
+    if (k === 'dec') { const add = Math.random() < 0.5; gp.current?.set(add ? 'add' : 'sub', ...gridNumbers(add ? 'add' : 'sub', add ? 4 : 5)); return }
     const t = p.states[sk.id]?.tier ?? (k === 'mul' && p.wy >= 6 ? 3 : 1)
-    const [a, b] = gridNumbers(k, k === 'mul' && sk.id === 'y5-mult' ? Math.max(2, t) : t)
-    gp.current?.set(k, a, b)
+    let gt = k === 'mul' && sk.id === 'y5-mult' ? Math.max(2, t) : t
+    // once the top tier is mastered, older children also get the harder written methods
+    if (t >= 3 && Math.random() < 0.5 && ((k === 'sub' && p.wy >= 5) || (k === 'mul' && p.wy >= 6))) gt = 4
+    gp.current?.set(k, ...gridNumbers(k, gt))
   }
   useEffect(() => {
     const g = new GridPaper(root.current!, {
       onMsg: (m, r, d) => setMsg({ msg: m, read: r, done: d, ask: g.ask?.opts ?? null, excuse: g.excusable()?.val ?? null }),
-      onDone: (fixes) => { const sk = skillFor(g.title.includes('×') ? 'mul' : g.title.includes('−') ? 'sub' : 'add'); p.answer(sk.id, fixes === 0, (p.states[sk.id]?.tier ?? 1) as Tier, 'grid') },
+      onDone: (fixes) => { const sk = skillFor(g.dp ? 'dec' : g.title.includes('×') ? 'mul' : g.title.includes('−') ? 'sub' : 'add'); p.answer(sk.id, fixes === 0, (p.states[sk.id]?.tier ?? 1) as Tier, 'grid') },
     }, mode)
     gp.current = g
     fresh()
@@ -240,7 +245,7 @@ function Grid({ p }: { p: Progress }) {
   return (
     <div className="card gridcard">
       <div className="gtools">
-        <div className="seg">{KINDS.map((x) => <button key={x.k} className={kind === x.k ? 'on' : ''} onClick={() => { setKind(x.k); fresh(x.k) }}>{x.label}</button>)}</div>
+        <div className="seg">{KINDS.filter((x) => !x.minYear || p.wy >= x.minYear).map((x) => <button key={x.k} className={kind === x.k ? 'on' : ''} onClick={() => { setKind(x.k); fresh(x.k) }}>{x.label}</button>)}</div>
         <div className="seg">{([['guided', 'Guided'], ['live', 'Check as I go'], ['end', 'Check at the end']] as const).map(([v, l]) => <button key={v} className={mode === v ? 'on' : ''} onClick={() => { setMode(v); gp.current?.setMode(v); fresh() }}>{l}</button>)}</div>
       </div>
       <p className="muted small">Write one digit in each box with your finger or a stylus, like in your maths book. On a laptop, tap a box and type.</p>

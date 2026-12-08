@@ -3,6 +3,7 @@
 
 const PL = ['ones', 'tens', 'hundreds', 'thousands', 'ten thousands']
 const PS = ['one', 'ten', 'hundred', 'thousand', 'ten thousand']
+const DPL = ['tenths', 'hundredths'], DPS = ['tenth', 'hundredth']
 export type Kind = 'add' | 'sub' | 'mul'
 export type Mode = 'guided' | 'live' | 'end'
 
@@ -122,11 +123,19 @@ export class Sheet {
   protected row(type: 'carry' | 'num'): { type: 'carry' | 'num'; cells: (Cell | Fixed | null)[] } { return { type, cells: Array(this.W).fill(null) } }
   protected pc = (i: number) => this.W - 1 - i
 
-  set(kind: Kind, a: number, b: number) {
-    this.cells = []; this.order = []
+  /** Decimal places: a, b and every box are in units of 10^-dp, and a point column is added. */
+  dp = 0
+  /** Place name of column i (0 = rightmost), counting decimal places. */
+  protected pl = (i: number) => (i < this.dp ? DPL[this.dp - 1 - i] : PL[i - this.dp])
+  protected ps = (i: number) => (i < this.dp ? DPS[this.dp - 1 - i] : PS[i - this.dp])
+  protected fmt = (x: number) => (this.dp ? String(+(x / 10 ** this.dp).toFixed(this.dp)) : String(x))
+
+  set(kind: Kind, a: number, b: number, dp = 0) {
+    this.cells = []; this.order = []; this.dp = kind === 'mul' ? 0 : dp
     if (kind === 'add') this.mkAdd(a, b)
     else if (kind === 'sub') this.mkSub(a, b)
     else this.mkMul(a, b)
+    if (this.dp) this.point()
     this.done = false; this.crossed = false; this.fixes = 0; this.read = ''; this.pending = null; this.ask = null; this.excused = 0
     this.active = this.mode === 'guided' ? this.order[0] : null
     this.msg = this.mode === 'guided' ? this.order[0].ask : this.mode === 'live' ? 'Work through the sum. Each box is checked as soon as you write in it.' : 'Work through the whole sum, then press "Check my working".'
@@ -134,8 +143,15 @@ export class Sheet {
   }
   setMode(m: Mode) { this.mode = m }
 
+  /** Put the decimal point in its own column, lined up in every number. */
+  protected point() {
+    const at = this.pc(this.dp - 1)
+    for (const r of this.rows) if (r.type !== 'line') r.cells.splice(at, 0, r.type === 'num' ? { kind: 'given', text: '.' } : null)
+    this.W++
+  }
+
   protected mkAdd(a: number, b: number) {
-    const n = Math.max(String(a).length, String(b).length, String(a + b).length)
+    const n = Math.max(String(a).length, String(b).length, String(a + b).length, this.dp + 1)
     this.W = n + 1
     const ad = digs(a), bd = digs(b), cols: { x: number; y: number; cin: number; s: number }[] = []
     let c = 0
@@ -147,60 +163,81 @@ export class Sheet {
     for (let i = 1; i < n; i++) {
       const k = cols[i].cin, p = cols[i - 1]
       cr.cells[this.pc(i)] = this.cell('carry', {
-        exp: k ? '1' : '', label: `carry into the ${PL[i]}`,
-        ask: `The ${PL[i - 1]} added up to ${p.s}. Is there anything to carry to the ${PL[i]}?`,
-        explain: k ? `${p.s} ${PL[i - 1]} is 1 ${PS[i]} and ${p.s % 10} ${PL[i - 1]}, so write a small 1 here.` : `Nothing to carry here: the ${PL[i - 1]} added up to less than 10.`,
+        exp: k ? '1' : '', label: `carry into the ${this.pl(i)}`,
+        ask: `The ${this.pl(i - 1)} added up to ${p.s}. Is there anything to carry to the ${this.pl(i)}?`,
+        explain: k ? `${p.s} ${this.pl(i - 1)} is 1 ${this.ps(i)} and ${p.s % 10} ${this.pl(i - 1)}, so write a small 1 here.` : `Nothing to carry here: the ${this.pl(i - 1)} added up to less than 10.`,
       })
     }
-    const last = String(a + b).length
+    const last = Math.max(String(a + b).length, this.dp + 1)
     cols.forEach((o, i) => {
       if (i >= last) return
       const t = `${o.x} + ${o.y}${o.cin ? ' + 1 carried' : ''}`
-      an.cells[this.pc(i)] = this.cell('in', { exp: String(o.s % 10), cin: o.cin, label: `answer ${PL[i]}`, ask: `Add the ${PL[i]}: ${t} = ?`, explain: `${t} = ${o.s}. Write ${o.s % 10} here${o.s >= 10 ? ` and carry the 1 to the top of the ${PL[i + 1]} column` : ''}.` })
+      an.cells[this.pc(i)] = this.cell('in', { exp: String(o.s % 10), cin: o.cin, label: `answer ${this.pl(i)}`, ask: `Add the ${this.pl(i)}: ${t} = ?`, explain: `${t} = ${o.s}. Write ${o.s % 10} here${o.s >= 10 ? ` and carry the 1 to the top of the ${this.pl(i + 1)} column` : ''}.` })
     })
     for (let i = 0; i < last; i++) { if (i && cols[i].cin) this.order.push(cr.cells[this.pc(i)] as Cell); this.order.push(an.cells[this.pc(i)] as Cell) }
     this.rows = [cr, ar, br, { type: 'line' }, an]
-    this.title = `${a} + ${b} = ${a + b}`
+    this.title = `${this.fmt(a)} + ${this.fmt(b)} = ${this.fmt(a + b)}`
   }
 
   /** Subtraction by regrouping: the small box above a column holds the new top digit after it lends 1. */
   protected mkSub(a: number, b: number) {
-    const n = String(a).length
+    const n = Math.max(String(a).length, this.dp + 1)
     this.W = n + 1
     const ad = digs(a), bd = digs(b)
+    while (ad.length < n) ad.push(0)
+    while (bd.length < this.dp + 1) bd.push(0)
     const cr = this.row('carry'), ar = this.row('num'), br = this.row('num'), an = this.row('num')
     ad.forEach((d, i) => (ar.cells[this.pc(i)] = { kind: 'given', text: d }))
     bd.forEach((d, i) => (br.cells[this.pc(i)] = { kind: 'given', text: d }))
     br.cells[0] = { kind: 'op', text: '−' }
     const top = [...ad]
-    const res = digs(a - b), rl = String(a - b).length
+    const res = digs(a - b), rl = Math.max(String(a - b).length, this.dp + 1)
+    while (res.length < rl) res.push(0)
     const lenders = new Map<number, Cell>()
     for (let i = 0; i < n; i++) {
       const y = bd[i] || 0
       let note = ''
       if (top[i] < y) {
-        const was = top[i + 1]
-        top[i + 1] -= 1
+        // borrow from the nearest column to the left with something to lend; zeros on the way become 9
+        let j = i + 1
+        while (top[j] === 0) j++
+        const was = top[j], skipped = [...Array(j - i - 1)].map((_, k) => this.pl(i + 1 + k))
+        top[j] -= 1
         const L = this.cell('carry', {
-          exp: String(top[i + 1]), label: `new ${PL[i + 1]} digit after regrouping`,
-          ask: `${top[i]} take away ${y} won't work, so regroup: take 1 ${PS[i + 1]} from the ${PL[i + 1]}. The ${was} becomes what?`,
-          explain: `${was} − 1 = ${top[i + 1]}. Cross out the ${was} and write ${top[i + 1]} small above it. The ${PL[i]} column now has ${top[i] + 10}.`,
+          exp: String(top[j]), label: `new ${this.pl(j)} digit after regrouping`,
+          ask: skipped.length
+            ? `${top[i]} take away ${y} won't work, and there are no ${skipped.join(' or ')} to borrow from. Go to the ${this.pl(j)}: the ${was} becomes what?`
+            : `${top[i]} take away ${y} won't work, so regroup: take 1 ${this.ps(j)} from the ${this.pl(j)}. The ${was} becomes what?`,
+          explain: skipped.length
+            ? `${was} − 1 = ${top[j]}. Cross out the ${was} and write ${top[j]} small above it. That 1 ${this.ps(j)} becomes 10 ${this.pl(j - 1)}.`
+            : `${was} − 1 = ${top[j]}. Cross out the ${was} and write ${top[j]} small above it. The ${this.pl(i)} column now has ${top[i] + 10}.`,
         })
-        lenders.set(i + 1, L)
-        cr.cells[this.pc(i + 1)] = L
+        lenders.set(j, L)
+        cr.cells[this.pc(j)] = L
         this.order.push(L)
+        for (let k = j - 1; k > i; k--) {
+          top[k] = 9
+          const Z = this.cell('carry', {
+            exp: '9', label: `new ${this.pl(k)} digit after regrouping`,
+            ask: `The 0 ${this.pl(k)} now has 10 ${this.pl(k)}. It lends 1 ${this.ps(k)} to the ${this.pl(k - 1)}. How many ${this.pl(k)} are left?`,
+            explain: `10 − 1 = 9. Cross out the 0 and write 9 small above it.${k === i + 1 ? ` The ${this.pl(i)} column now has ${top[i] + 10}.` : ''}`,
+          })
+          lenders.set(k, Z)
+          cr.cells[this.pc(k)] = Z
+          this.order.push(Z)
+        }
         top[i] += 10
         note = ` (after regrouping, the top is ${top[i]})`
       }
       if (i < rl) {
-        const ans = this.cell('in', { exp: String(res[i]), label: `answer ${PL[i]}`, ask: `Take away the ${PL[i]}: ${top[i]} − ${y} = ?${note ? '' : ''}`, explain: `${top[i]} − ${y} = ${top[i] - y}. Write ${top[i] - y} here.` })
+        const ans = this.cell('in', { exp: String(res[i]), label: `answer ${this.pl(i)}`, ask: `Take away the ${this.pl(i)}: ${top[i]} − ${y} = ?${note ? '' : ''}`, explain: `${top[i]} − ${y} = ${top[i] - y}. Write ${top[i] - y} here.` })
         an.cells[this.pc(i)] = ans
         this.order.push(ans)
       }
     }
     // unused carry boxes are not needed for subtraction
     this.rows = [cr, ar, br, { type: 'line' }, an]
-    this.title = `${a} − ${b} = ${a - b}`
+    this.title = `${this.fmt(a)} − ${this.fmt(b)} = ${this.fmt(a - b)}`
   }
 
   protected partial(r: { cells: (Cell | Fixed | null)[] }, m: number, ad: number[], shift: number) {
@@ -471,26 +508,46 @@ export class GridPaper extends Sheet {
   }
 }
 
-/** Numbers for a written-method practice sum, sized by skill tier. */
-export function gridNumbers(kind: Kind, tier: number): [number, number] {
+/**
+ * Numbers for a written-method practice sum, sized by tier, as [a, b, decimal places].
+ * add: 1-3 = 2-4 digits, 4 = decimals. sub: 1-3 = 2-4 digits, 4 = borrowing across zeros, 5 = decimals.
+ * mul: 1 = 2-digit × 1, 2 = 3-digit × 1, 3 = 2-digit × 2-digit, 4 = 3-digit × 2-digit.
+ */
+export function gridNumbers(kind: Kind, tier: number): [number, number, number] {
   const R = (a: number, b: number) => a + Math.floor(Math.random() * (b - a + 1))
+  // a decimal to 1 or 2 places, in hundredths
+  const dec = () => R(1, 60) * 100 + (Math.random() < 0.4 ? R(1, 9) * 10 : R(1, 99))
   if (kind === 'add') {
+    if (tier >= 4) {
+      for (;;) { const a = dec(), b = dec(); if ((a % 10) + (b % 10) >= 10 || (a % 100) + (b % 100) >= 100) return [a, b, 2] }
+    }
     const lo = tier === 1 ? 12 : tier === 2 ? 120 : 1200, hi = lo * 8
     let a, b
     do { a = R(lo, hi); b = R(lo, hi) } while ((a % 10) + (b % 10) < 10)
-    return [a, b]
+    return [a, b, 0]
   }
   if (kind === 'sub') {
+    if (tier >= 5) {
+      for (;;) { const a = dec(), b = dec(); if (a - b >= 100 && (a % 10 < b % 10 || a % 100 < b % 100)) return [a, b, 2] }
+    }
+    if (tier === 4) {
+      // a zero in the tens (and sometimes the hundreds) that the ones must borrow across: 4003 − 1287
+      for (;;) {
+        const o = R(0, 7), a = R(2, 9) * 1000 + (Math.random() < 0.5 ? 0 : R(1, 9) * 100) + o, b = R(101, a - 1)
+        if (b % 10 > o) return [a, b, 0]
+      }
+    }
     const digits = tier === 1 ? 2 : tier === 2 ? 3 : 4
     for (;;) {
       const a = R(10 ** (digits - 1) + 1, 10 ** digits - 1), b = R(10 ** (digits - 2) + 1, a - 1)
       const ad = digs(a)
       if (ad.slice(1).some((d) => d === 0)) continue // no lending through zeros
       if (ad[0] >= (b % 10)) continue // make sure there is at least one regroup
-      return [a, b]
+      return [a, b, 0]
     }
   }
-  if (tier === 1) return [R(12, 99), R(3, 9)]
-  if (tier === 2) return [R(102, 499), R(3, 9)]
-  return [R(23, 98), R(12, 49)]
+  if (tier === 1) return [R(12, 99), R(3, 9), 0]
+  if (tier === 2) return [R(102, 499), R(3, 9), 0]
+  if (tier === 3) return [R(23, 98), R(12, 49), 0]
+  return [R(123, 789), R(12, 49), 0]
 }

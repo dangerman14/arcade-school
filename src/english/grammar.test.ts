@@ -21,6 +21,8 @@ describe('grammar and punctuation', () => {
           // games show the prompt as is when it asks a question or has a gap
           expect(q.prompt.includes('?') || q.prompt.includes('___'), all).toBe(true)
           for (const c of q.choices) expect(c.length, all).toBeLessThanOrEqual(11)
+          // a sentence and the question about it go on separate lines
+          expect(q.prompt, all).not.toMatch(/[.!?"] (Which|What|How)\b/)
           if (q.fixed) expect(q.fixed, all).not.toContain('___')
           if (q.prompt.includes('___')) expect(q.fixed, all).toBeTruthy()
         }
@@ -46,6 +48,8 @@ describe('grammar and punctuation', () => {
         expect(new Set([s.plan, ...s.planWrong]).size, all).toBe(3)
         expect(new Set([s.answer, ...s.wrong]).size, all).toBe(3)
         expect(s.expr.includes('?'), all).toBe(true)
+        expect(s.expr.split('\n')).toHaveLength(2)
+        expect(s.planPrompt.split('\n')).toHaveLength(2)
       }
     }
   })

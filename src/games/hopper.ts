@@ -154,7 +154,7 @@ class Hopper implements Game {
         while (ls.length > 5 && sz > 12) { sz--; ls = wrap(this.word.text, 460, sz) }
         ls.forEach((l, i) => TP(l, 126, 28 + i * (sz + 6), sz, WHITE, 'left'))
         TP('🔊', 582, 128, 14, WHITE)
-        askPill(cur.prompt, 330, 172, 22, 480, cur.plan ? SUN : WHITE)
+        askPill(cur.prompt, 330, 178, 22, 480, cur.plan ? SUN : WHITE)
       } else {
         pill(cur.prompt, 330, 40, fit(cur.prompt, 32, 440), WHITE, NAVY, 20)
         if (this.limit) {

@@ -339,3 +339,6 @@ label.check input { width: 22px; min-height: 22px; }
 .game.mathsonly { opacity: 0.6; }
 .badge.en { background: var(--teal); color: #0b1020; }
 .lesson .fixed { font-size: 22px; font-weight: 700; color: var(--teal); margin: 8px 0; }
+/* an English question: the sentence, then what to do with it */
+.bigq.sent { font-size: clamp(30px, 5vw, 50px); padding: 14px 18px; background: var(--ink); border: 2px solid var(--line); display: inline-block; }
+.askq { font-size: 22px; font-weight: 800; color: var(--sun); margin: 4px 0 14px; }

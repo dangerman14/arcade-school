@@ -84,7 +84,9 @@ function Lesson({ p, skillId, onGrid, english }: { p: Progress; skillId?: string
       {phase === 'practice' && (
         <div className="practice">
           <div className="dots">{Array.from({ length: LESSON_LEN }, (_, i) => <i key={i} className={i < n ? 'f' : i === n ? 'c' : ''} />)}</div>
-          <p className="bigq">{ask(q.prompt)}</p>
+          {q.prompt.includes('\n')
+            ? <><p className="bigq sent">{q.prompt.split('\n')[0]}</p><p className="askq">{q.prompt.split('\n').slice(1).join(' ')}</p></>
+            : <p className="bigq">{ask(q.prompt)}</p>}
           <div className="choices">
             {q.choices.map((c) => (
               <button key={c} className={`choice ${solved && c === q.answer ? 'ok' : ''} ${picked.includes(c) ? 'bad' : ''}`} onClick={() => choose(c)} disabled={picked.includes(c)}>{c}</button>

@@ -120,7 +120,9 @@ export function TO(s: string | number, x: number, y: number, sz: number, c = WHI
 export function TP(s: string | number, x: number, y: number, sz: number, c = NAVY, al: CanvasTextAlign = 'center') {
   X.font = font(sz); X.textAlign = al; X.textBaseline = 'middle'; X.fillStyle = c; X.fillText(String(s), x, y + 1)
 }
-export function wrap(s: string, maxW: number, sz: number) {
+/** Words onto lines no wider than maxW; a "\n" always starts a new line. */
+export function wrap(s: string, maxW: number, sz: number): string[] {
+  if (s.includes('\n')) return s.split('\n').flatMap((p) => wrap(p, maxW, sz))
   const lines: string[] = []
   let cur = ''
   for (const w of s.split(' ')) { const t = cur ? cur + ' ' + w : w; if (tw(t, sz) > maxW && cur) { lines.push(cur); cur = w } else cur = t }
@@ -134,8 +136,13 @@ export function box(x: number, y: number, w: number, h: number, fill: string, ed
 /** Chunky label. If maxW is given, long text wraps onto up to 2 lines. Returns {w,h}. */
 export function pill(s: string | number, x: number, y: number, sz: number, bgc = WHITE, fg = NAVY, pad = 14, maxW = 0) {
   s = String(s)
-  let lines = [s]
-  if (maxW && tw(s, sz) + pad * 2 > maxW) { lines = wrap(s, maxW - pad * 2, sz); if (lines.length > 2) { sz = fit(s, sz, (maxW - pad * 2) * 2, 11); lines = wrap(s, maxW - pad * 2, sz) } }
+  let lines = s.split('\n')
+  if (maxW && Math.max(...lines.map((l) => tw(l, sz))) + pad * 2 > maxW) {
+    // wrap, shrinking until it takes at most two lines (or one more than the forced line breaks)
+    const most = Math.max(2, lines.length)
+    lines = wrap(s, maxW - pad * 2, sz)
+    while (lines.length > most && sz > 11) { sz--; lines = wrap(s, maxW - pad * 2, sz) }
+  }
   const w = Math.round(Math.max(...lines.map((l) => tw(l, sz))) + pad * 2), lh = sz + 4, h = lines.length * lh + 10
   const x0 = Math.round(x - w / 2), y0 = Math.round(y - h / 2)
   X.fillStyle = 'rgba(0,0,0,.35)'; X.fillRect(x0 + 3, y0 + 4, w, h)
@@ -149,6 +156,11 @@ export function pill(s: string | number, x: number, y: number, sz: number, bgc =
  * English sentence stays big enough to read.
  */
 export function askPill(s: string, x: number, y: number, sz: number, maxW: number, bgc = WHITE, fg = NAVY, pad = 16) {
+  // a sentence and its question: each on its own line
+  if (s.includes('\n')) {
+    const lines = s.split('\n'), fits = Math.min(...lines.map((l) => fit(l, Math.round(sz * 0.8), maxW - pad * 2)))
+    return pill(s, x, y, Math.max(15, fits), bgc, fg, pad, maxW)
+  }
   const one = fit(s, sz, maxW - pad * 2)
   if (one >= Math.min(18, sz)) return pill(s, x, y, one, bgc, fg, pad)
   return pill(s, x, y, Math.max(15, Math.round(sz * 0.75)), bgc, fg, pad, maxW)

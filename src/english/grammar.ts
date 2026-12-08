@@ -43,7 +43,7 @@ const e1caps = (t: Tier): Question => {
   const target = words.find((w, i) => i > 0 && (w === 'i' || NAMES.includes(w) || DAYS.includes(w) || MONTHS.includes(w) || PLACES.includes(w)))!
   const others = words.filter((w, i) => i > 0 && w !== target && w.length > 1 && w === w.toLowerCase())
   const fixed = s.split(' ').map((w) => (w.replace(/[.?!]/g, '') === target ? (target === 'i' ? 'I' : cap(w)) : w)).join(' ')
-  return mk('e1-caps', `${s} Which word needs a capital?`, target, two(others), 'Names of people, places, days and months start with a capital letter. So does "I".', fixed)
+  return mk('e1-caps', `${s}\nWhich word needs a capital?`, target, two(others), 'Names of people, places, days and months start with a capital letter. So does "I".', fixed)
 }
 const END_S: [string, string][] = [
   ['Can you help me', '?'], ['What is your name', '?'], ['Where is my hat', '?'], ['Do you like cake', '?'],
@@ -59,14 +59,14 @@ const e1end = (t: Tier): Question => {
 const e1nouns = (t: Tier): Question => {
   if (t < 3) return mk('e1-nouns', 'Which word is a noun?', pick(NOUNS), [pick(VERBS), pick(ADJS)], 'A noun names a person, place, animal or thing.')
   const n = pick(NOUNS), v = pick(VERBS), a = pick(ADJS)
-  return mk('e1-nouns', `The ${a} ${n} ${v}. Which word is the noun?`, n, [a, v], 'Ask: which word names a thing? You can put "the" in front of a noun.', `The ${a} ${n} ${v}.`)
+  return mk('e1-nouns', `The ${a} ${n} ${v}.\nWhich word is the noun?`, n, [a, v], 'Ask: which word names a thing? You can put "the" in front of a noun.', `The ${a} ${n} ${v}.`)
 }
 const e1verbs = (t: Tier): Question => {
   if (t === 1) return mk('e1-verbs', 'Which word is a verb (a doing word)?', pick(VERBS), [pick(NOUNS), pick(ADJS)], 'A verb tells what someone does: ran, jumped, ate.')
   const n = pick(NOUNS.filter((x) => !['school', 'house', 'tree', 'river', 'garden', 'book', 'chair', 'bed', 'pencil', 'cake', 'apple', 'shoe', 'hat', 'boat', 'bike'].includes(x))), v = pick(['jumped', 'ran', 'slept', 'sang', 'hopped', 'cried', 'laughed'])
   if (t === 2) return mk('e1-verbs', `The ${n} ___ all day.`, v, [pick(NOUNS), pick(ADJS)], 'The gap needs a doing word: what did it do?', `The ${n} ${v} all day.`)
   const a = pick(ADJS)
-  return mk('e1-verbs', `The ${a} ${n} ${v} away. Which word is the verb?`, v, [a, n], 'Find the doing word: what did the animal do?', `The ${a} ${n} ${v} away.`)
+  return mk('e1-verbs', `The ${a} ${n} ${v} away.\nWhich word is the verb?`, v, [a, n], 'Find the doing word: what did the animal do?', `The ${a} ${n} ${v} away.`)
 }
 const PLURAL: [string, string, string][] = [
   ['cat', 'cats', 'cates'], ['dog', 'dogs', 'doges'], ['book', 'books', 'bookes'], ['frog', 'frogs', 'froges'], ['hat', 'hats', 'hates'],
@@ -84,7 +84,7 @@ const e2adj = (t: Tier): Question => {
   const n = pick(['dog', 'cat', 'frog', 'horse', 'bird']), a = pick(ADJS), v = pick(['ran', 'slept', 'jumped', 'sang'])
   if (t === 2) return mk('e2-adj', `The ___ ${n} ${v}.`, a, [pick(VERBS.filter((x) => x !== v)), pick(ADVS)], 'The gap is before a noun, so it needs a describing word.', `The ${a} ${n} ${v}.`)
   const a2 = pick(['muddy', 'cold', 'green'].filter((x) => x !== a))
-  return mk('e2-adj', `A ${a} ${n} ${v} into the ${a2} pond. Which word describes the ${n}?`, a, [a2, v], `Which word tells you what the ${n} is like?`, `A ${a} ${n} ${v} into the ${a2} pond.`)
+  return mk('e2-adj', `A ${a} ${n} ${v} into the ${a2} pond.\nWhich word describes the ${n}?`, a, [a2, v], `Which word tells you what the ${n} is like?`, `A ${a} ${n} ${v} into the ${a2} pond.`)
 }
 const REG: [string, string][] = [['walk', 'walked'], ['jump', 'jumped'], ['play', 'played'], ['kick', 'kicked'], ['help', 'helped'], ['laugh', 'laughed'], ['call', 'called'], ['look', 'looked']]
 const DOUBLE: [string, string][] = [['hop', 'hopped'], ['stop', 'stopped'], ['skip', 'skipped'], ['clap', 'clapped'], ['drop', 'dropped']]
@@ -128,7 +128,7 @@ const e2kinds = (t: Tier): Question => {
   const pool = t === 1 ? KINDS.filter(([, k]) => k !== 'Exclamation' && k !== 'Command') : t === 2 ? KINDS.filter(([, k]) => k !== 'Exclamation') : KINDS
   const [s, k] = pick(pool)
   const kinds = t === 1 ? ['Question', 'Statement', 'Command'] : ['Question', 'Statement', 'Command', 'Exclamation']
-  return mk('e2-kinds', `"${s}" What kind of sentence?`, k, two(kinds, [k]), { Command: 'A command tells someone to do something.', Question: 'A question asks something and ends with ?', Statement: 'A statement tells a fact and ends with a full stop.', Exclamation: 'An exclamation shows strong feeling and ends with !' }[k]!)
+  return mk('e2-kinds', `${s}\nWhat kind of sentence is this?`, k, two(kinds, [k]), { Command: 'A command tells someone to do something.', Question: 'A question asks something and ends with ?', Statement: 'A statement tells a fact and ends with a full stop.', Exclamation: 'An exclamation shows strong feeling and ends with !' }[k]!)
 }
 const CONTR: [string, string, string, string][] = [
   ['do not', "don't", 'dont', "do'nt"], ['can not', "can't", 'cant', "ca'nt"], ['is not', "isn't", 'isnt', "is'nt"], ['I am', "I'm", 'Im', "Ia'm"],
@@ -166,7 +166,7 @@ const e3adv = (t: Tier): Question => {
   if (t === 1) return mk('e3-adv', 'Which word is an adverb (tells how)?', pick(ADVS), [pick(ADJS), pick(NOUNS)], 'An adverb tells how something is done. Many end in -ly.')
   const base = a.replace(/ily$/, 'y').replace(/ly$/, '')
   if (t === 2) return mk('e3-adv', `The fox ${v} ___.`, a, [base, pick(ADJS.filter((x) => x !== base))], 'To say how it was done, use an adverb: add -ly.', `The fox ${v} ${a}.`)
-  return mk('e3-adv', `Mia ${v} ${a} to the gate. Which word tells how?`, a, [v, 'gate'], 'The adverb tells how Mia did it.', `Mia ${v} ${a} to the gate.`)
+  return mk('e3-adv', `Mia ${v} ${a} to the gate.\nWhich word tells how?`, a, [v, 'gate'], 'The adverb tells how Mia did it.', `Mia ${v} ${a} to the gate.`)
 }
 const OWN: [string, string][] = [['dog', 'bone'], ['cat', 'bowl'], ['girl', 'bike'], ['teacher', 'desk'], ['baby', 'toy'], ['boy', 'kite'], ['bird', 'nest']]
 const e3poss = (t: Tier): Question => {
@@ -196,8 +196,8 @@ const e3comma = (t: Tier): Question => {
   const list = four ? [...items, pick(['jam', 'rope', 'owls', 'tape', 'cheese'])] : items
   const plain = `${start} ${list.slice(0, -1).join(' ')} and ${list.at(-1)}.`
   const fixed = `${start} ${list.slice(0, -1).join(', ')} and ${list.at(-1)}.`
-  if (four) return mk('e3-comma', `${plain} How many commas does it need?`, '2', ['1', '3'], 'Put a comma between each item in a list, but not before "and".', fixed)
-  return mk('e3-comma', `${plain} Which word needs a comma after it?`, list[0], [list[1], 'and'], 'Put a comma between items in a list, but not before "and".', fixed)
+  if (four) return mk('e3-comma', `${plain}\nHow many commas does it need?`, '2', ['1', '3'], 'Put a comma between each item in a list, but not before "and".', fixed)
+  return mk('e3-comma', `${plain}\nWhich word needs a comma after it?`, list[0], [list[1], 'and'], 'Put a comma between items in a list, but not before "and".', fixed)
 }
 
 /* ---------------- Year 4 ---------------- */
@@ -227,14 +227,14 @@ const e4prep = (t: Tier): Question => {
   ] as [string, string, string[]][])
   if (t === 2) return mk('e4-prep', s, a, w, 'The gap tells where: you need a preposition.', s.replace('___', a))
   const full = s.replace('___', a)
-  return mk('e4-prep', `${full} Which word tells where?`, a, two(full.replace('.', '').split(' ').filter((x) => x !== a && x.length > 2 && x.toLowerCase() !== 'the')), 'The preposition tells where.', full)
+  return mk('e4-prep', `${full}\nWhich word tells where?`, a, two(full.replace('.', '').split(' ').filter((x) => x !== a && x.length > 2 && x.toLowerCase() !== 'the')), 'The preposition tells where.', full)
 }
 const FRONT: [string, string][] = [['After lunch', 'we played outside'], ['At the beach', 'we built a sandcastle'], ['Early in the morning', 'the birds sang'], ['Without a sound', 'the cat crept in'], ['Last week', 'we went camping'], ['Under the bridge', 'a troll was waiting']]
 const e4front = (t: Tier): Question => {
   const [f, rest] = pick(FRONT)
   const last = f.split(' ').at(-1)!, after = rest.split(' ')[0], end = rest.split(' ').at(-1)!
   if (t === 1) return mk('e4-front', `${f}___ ${rest}.`, ',', ['.', '!'], 'A comma goes after a fronted adverbial (words at the start that say when, where or how).', `${f}, ${rest}.`)
-  return mk('e4-front', `${f} ${rest}. Which word needs a comma after it?`, last, [after, end], `"${f}" says when, where or how, and comes first, so it is followed by a comma.`, `${f}, ${rest}.`)
+  return mk('e4-front', `${f} ${rest}.\nWhich word needs a comma after it?`, last, [after, end], `"${f}" says when, where or how, and comes first, so it is followed by a comma.`, `${f}, ${rest}.`)
 }
 const e4tense = (t: Tier): Question => {
   const [base, past, ing]: [string, string, string] = pick([['go', 'went', 'going'], ['swim', 'swam', 'swimming'], ['eat', 'ate', 'eating'], ['ride', 'rode', 'riding'], ['play', 'played', 'playing']] as [string, string, string][])
@@ -310,8 +310,8 @@ export function grammarBoss(year: number): WordProblem {
   const steps: WordStep[] = faults.map((f) => {
     const m = f.make()
     return {
-      planPrompt: `"${m.bad}" What needs fixing?`, plan: f.label, planWrong: two(FAULTS.map((x) => x.label), [f.label]), planHint: `Look for this: ${m.hint}`,
-      calcPrompt: `${m.bad} ${m.ask}`, expr: `"${m.bad}" ${m.ask}`, answer: m.answer, wrong: m.wrong.filter((w) => w !== m.answer).slice(0, 2), numeric: 0,
+      planPrompt: `${m.bad}\nWhat needs fixing?`, plan: f.label, planWrong: two(FAULTS.map((x) => x.label), [f.label]), planHint: `Look for this: ${m.hint}`,
+      calcPrompt: `${m.bad}\n${m.ask}`, expr: `${m.bad}\n${m.ask}`, answer: m.answer, wrong: m.wrong.filter((w) => w !== m.answer).slice(0, 2), numeric: 0,
     }
   })
   return { skill: 'grammar-boss', text: 'The Sentence Smasher has scrambled some sentences! Work out what is wrong with each one, then fix it.', steps, final: 'Every sentence fixed!', english: true }

@@ -4,10 +4,10 @@ import {
 } from './engine'
 import type { NumberLineQ, Tier } from '../curriculum'
 
-const L0 = 190, L1 = 610, LY = 250, ROUNDS = 8
+const L0 = 255, L1 = 620, LY = 250, ROUNDS = 8
 // The archer sprite is drawn at (AX, AY) at 2x; the bow grip and limb tips are mapped from its pixels.
-const AX = 70, AY = 372, BOW: [number, number] = [126, 340], TIP1: [number, number] = [110, 296], TIP2: [number, number] = [106, 396]
-const G = 900, VMAX = 800, PMAX = 200, K = VMAX / PMAX, STEP = 1 / 60, FLY = 1.4
+const AX = 150, AY = 350, BOW: [number, number] = [206, 318], TIP1: [number, number] = [190, 274], TIP2: [number, number] = [186, 374]
+const G = 900, VMAX = 800, PMAX = 170, K = VMAX / PMAX, STEP = 1 / 60, FLY = 1.4
 
 type Shot = { pts: [number, number][]; land: number | null }
 
@@ -137,7 +137,7 @@ class Archer implements Game {
     X.strokeStyle = 'rgba(239,227,200,.95)'; X.lineWidth = 2; X.beginPath(); X.moveTo(...TIP1); X.lineTo(nx, ny); X.lineTo(...TIP2); X.stroke()
     this.arrow(nx + ux * 40, ny + uy * 40, Math.atan2(uy, ux))
     // power meter under the archer
-    X.fillStyle = NAVY; X.fillRect(20, 452, 104, 14); X.fillStyle = sp / VMAX > 0.97 ? CORAL : SUN; X.fillRect(22, 454, Math.round(100 * (sp / VMAX)), 10)
+    X.fillStyle = NAVY; X.fillRect(AX - 52, 436, 104, 14); X.fillStyle = sp / VMAX > 0.97 ? CORAL : SUN; X.fillRect(AX - 50, 438, Math.round(100 * (sp / VMAX)), 10)
   }
   draw() {
     const r = this.r
@@ -161,10 +161,10 @@ class Archer implements Game {
     if (this.ph === 'aim') {
       this.aiming()
       const tip = this.hint || (this.v ? 'Let go to shoot!' : this.i < 2 ? 'Drag back to draw the bow' : '')
-      if (tip) pill(tip, 400, 400, 19, this.hint ? CORAL : 'rgba(239,227,200,.92)', this.hint ? WHITE : NAVY)
+      if (tip) pill(tip, 440, 400, 19, this.hint ? CORAL : 'rgba(239,227,200,.92)', this.hint ? WHITE : NAVY)
     }
     this.flying(true)
-    if (this.ph === 'show') { pill(this.msg, 385, 392, 19, this.pts ? TEAL : CORAL, WHITE, 18, 480); TO('Tap for the next arrow', 385, 446, 17, WHITE) }
+    if (this.ph === 'show') { pill(this.msg, 430, 392, 19, this.pts ? TEAL : CORAL, WHITE, 18, 480); TO('Tap for the next arrow', 430, 446, 17, WHITE) }
   }
   tap(x: number, y: number) {
     if (this.ph === 'show') { this.next(); return }

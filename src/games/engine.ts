@@ -21,7 +21,8 @@ const LOADING: Record<string, Promise<void>> = {}
 export const ART_BASE = { url: './art/' }
 export const ALL_ART = ['bg_space', 'ship', 'ship2', 'ship3', 'alien1', 'alien2', 'alien3', 'boss', 'bg_meadow', 'castle', 'slime1', 'slime2', 'slime_mini', 'bg_field', 'archer', 'balloon',
   'bg_serpent', 'bg_vault', 'bg_hopper', 'hero_robot', 'hero_fox', 'hero_knight', 'guard', 'vault_door', 'platform', 'coin',
-  'bg_keep', 'catapult', 'bg_crossing', 'bg_canyon', 'bg_river', 'critter', 'burrow', 'bg_garrison', 'beetle', 'watchtower']
+  'bg_keep', 'catapult', 'bg_crossing', 'bg_canyon', 'bg_river', 'critter', 'burrow', 'bg_garrison', 'beetle', 'watchtower',
+  'bg_arena', 'u_knight', 'u_shield', 'u_archer', 'u_mage', 'u_cleric', 'u_wolf', 'e_goblin', 'e_brute', 'e_skel', 'e_imp', 'e_troll']
 
 export function loadArt(keys: string[] = ALL_ART) {
   return Promise.all(keys.map((k) => (LOADING[k] ??= new Promise<void>((res) => {

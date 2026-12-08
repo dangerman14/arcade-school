@@ -55,11 +55,13 @@ Without Supabase settings the app runs in **demo mode** and saves to the browser
 
 ## Deploy
 
-`dist/` is a static site, so any static host works, such as Vercel, Netlify or Cloudflare Pages:
+The site is published to GitHub Pages by `.github/workflows/pages.yml` on every push to `main`. It runs the tests, builds, and deploys `dist/`.
 
-- Build command: `npm run build`
-- Output folder: `dist`
-- Environment variables: `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`
+- Live site: https://dangerman14.github.io/arcade-school/
+- One-time setup: in the repo, Settings → Pages → Source: **GitHub Actions**.
+- Supabase: in Authentication → URL Configuration, set the Site URL to the live site and add it under Redirect URLs, so sign-up and password-reset emails link back to the app.
+
+`dist/` is a plain static site, so Vercel, Netlify or Cloudflare Pages work too. Build with `npm run build`, publish `dist`, and set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`.
 
 ## Code map
 

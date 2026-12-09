@@ -176,7 +176,7 @@ export function GameHost({ info, makeCtx, onResult, level, top, pick, other, onS
       }
       // Keep receiving moves and the release even if a drag leaves the canvas.
       if (c.setPointerCapture) try { c.setPointerCapture(e.pointerId) } catch { /* pointer already gone */ }
-      s.g?.tap(x, y)
+      s.g?.tap(x, y, e.pointerType)
     }
     const click = () => {
       const p = s.pending

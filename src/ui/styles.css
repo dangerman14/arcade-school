@@ -206,6 +206,11 @@ label.check input { width: 22px; min-height: 22px; }
 .gl { grid-column: 1 / -1; height: 4px; background: #141b2d; margin: 2px 0; }
 .gmsg { font-size: 19px; font-weight: 700; min-height: 2.6em; margin-top: 12px; }
 .gmsg.win { border: 0; color: #8fe0d6; background: none; padding: 0; }
+.gwrap { display: flex; gap: 14px; align-items: flex-end; justify-content: center; }
+.gwrap .paper { flex: 1; }
+.gpad { display: grid; grid-template-columns: repeat(3, 52px); gap: 6px; }
+.gpad .btn { font-family: var(--px); font-size: 24px; padding: 10px 0; min-width: 0; }
+.gpad .btn.zero { grid-column: span 2; }
 .gread { color: var(--muted); font-size: 14px; min-height: 1.4em; }
 .gask .btn.big { font-size: 32px; min-width: 84px; }
 

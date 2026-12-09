@@ -232,6 +232,8 @@ function Grid({ p }: { p: Progress }) {
   const gp = useRef<GridPaper | null>(null)
   const [kind, setKind] = useState<GK>(p.wy >= 4 ? 'mul' : 'add')
   const [mode, setMode] = useState<Mode>('guided')
+  // on a computer (or once a box is clicked with a mouse), a number pad: drawing digits with a mouse is too hard
+  const [pad, setPad] = useState(() => typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches)
   const [msg, setMsg] = useState({ msg: '', read: '', done: false, ask: null as number[] | null, excuse: null as string | null })
   const skillFor = (k: GK): Skill => SKILL[k === 'mul' ? (p.wy >= 5 ? 'y5-mult' : 'y4-mult') : KINDS.find((x) => x.k === k)!.skill]
   const fresh = (k = kind) => {
@@ -246,6 +248,7 @@ function Grid({ p }: { p: Progress }) {
   useEffect(() => {
     const g = new GridPaper(root.current!, {
       onMsg: (m, r, d) => setMsg({ msg: m, read: r, done: d, ask: g.ask?.opts ?? null, excuse: g.excusable()?.val ?? null }),
+      onMouse: () => setPad(true),
       onDone: (fixes) => { const sk = skillFor(g.dp ? 'dec' : g.title.includes('÷') ? 'div' : g.title.includes('×') ? 'mul' : g.title.includes('−') ? 'sub' : 'add'); p.answer(sk.id, fixes === 0, (p.states[sk.id]?.tier ?? 1) as Tier, 'grid') },
     }, mode)
     gp.current = g
@@ -260,8 +263,18 @@ function Grid({ p }: { p: Progress }) {
         <div className="seg">{KINDS.filter((x) => !x.minYear || p.wy >= x.minYear).map((x) => <button key={x.k} className={kind === x.k ? 'on' : ''} onClick={() => { setKind(x.k); fresh(x.k) }}>{x.label}</button>)}</div>
         <div className="seg">{([['guided', 'Guided'], ['live', 'Check as I go'], ['end', 'Check at the end']] as const).map(([v, l]) => <button key={v} className={mode === v ? 'on' : ''} onClick={() => { setMode(v); gp.current?.setMode(v); fresh() }}>{l}</button>)}</div>
       </div>
-      <p className="muted small">Write one digit in each box with your finger or a stylus, like in your maths book. On a laptop, tap a box and type.</p>
-      <div className="paper"><div className="gp" ref={root} /></div>
+      <p className="muted small">{pad ? 'Click a box, then click a number (or type it on the keyboard). On a touch screen, write the digits with your finger.' : 'Write one digit in each box with your finger or a stylus, like in your maths book. On a computer, click a box and type.'}</p>
+      <div className="gwrap">
+        <div className="paper"><div className="gp" ref={root} /></div>
+        {pad && (
+          <div className="gpad" aria-label="Number pad">
+            {['7', '8', '9', '4', '5', '6', '1', '2', '3', '0', '⌫'].map((k) => (
+              // pressing a key mustn't take the focus away from the picked box
+              <button key={k} className={`btn${k === '0' ? ' zero' : ''}${k === '⌫' ? ' ghost' : ''}`} aria-label={k === '⌫' ? 'Delete' : k} onMouseDown={(e) => e.preventDefault()} onClick={() => gp.current?.type(k === '⌫' ? 'Backspace' : k)}>{k}</button>
+            ))}
+          </div>
+        )}
+      </div>
       <p className={`gmsg ${msg.done ? 'win' : ''}`} aria-live="polite">{msg.msg}</p>
       <p className="gread">{msg.read}</p>
       {msg.ask && (

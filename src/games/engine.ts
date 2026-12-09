@@ -287,7 +287,8 @@ export interface Game {
   init(ctx: GameCtx): void
   update(dt: number): void
   draw(): void
-  tap(x: number, y: number): void
+  /** kind: the pointer's type ('mouse', 'touch' or 'pen'), when known */
+  tap(x: number, y: number, kind?: string): void
   up?(x: number, y: number): void
   move?(x: number, y: number, down: boolean): void
   key(k: string, shift: boolean): void

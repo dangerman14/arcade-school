@@ -62,7 +62,7 @@ export function loadDigits(url = './digits.json') {
 
 const digs = (n: number) => [...String(n)].map(Number).reverse()
 
-export interface GridEvents { onMsg(msg: string, read: string, done: boolean): void; onDone?(fixes: number): void }
+export interface GridEvents { onMsg(msg: string, read: string, done: boolean): void; onDone?(fixes: number): void; /** a box was clicked with a mouse */ onMouse?(): void }
 
 function toInput(strokes: [number, number][][]) {
   const pts = strokes.flat()
@@ -490,6 +490,8 @@ export class Sheet {
 export class GridPaper extends Sheet {
   draw: { c: Cell; r: DOMRect; id: number } | null = null
   ro: ResizeObserver
+  /** The box picked with a mouse click, for typing or the number pad */
+  picked: Cell | null = null
 
   /** Digits that get crossed out or a small 1, in the order rendered */
   private marked: Fixed[] = []
@@ -519,7 +521,7 @@ export class GridPaper extends Sheet {
   render() {
     const g = this.root
     g.style.setProperty('--w', String(this.W))
-    this.marked = []
+    this.marked = []; this.picked = null
     g.innerHTML = this.rows.map((r) => r.type === 'line' ? `<div class="gl" style="grid-column: ${(r.from ?? 0) + 1} / ${r.to !== undefined ? r.to + 1 : -1}"></div>` : r.cells.map((c) => {
       const st = r.stack ? ' stack' : ''
       if (!c) return `<div class="gc ${r.type}${st}"></div>`
@@ -560,7 +562,7 @@ export class GridPaper extends Sheet {
     ;(c.el.lastChild as HTMLElement).textContent = c.val ?? ''
     c.el.classList.toggle('xd', !!c.x)
     c.el.classList.toggle('ok', c.st === 'ok'); c.el.classList.toggle('bad', c.st === 'bad')
-    c.el.classList.toggle('act', this.active === c || this.ask?.c === c); c.el.classList.toggle('unsure', c.val !== null && c.conf < 0.6)
+    c.el.classList.toggle('act', this.active === c || this.ask?.c === c || this.picked === c); c.el.classList.toggle('unsure', c.val !== null && c.conf < 0.6)
     this.marks()
     this.stages()
   }
@@ -598,6 +600,8 @@ export class GridPaper extends Sheet {
     const c = this.cells[+el.dataset.id!]
     if (this.locked(c)) { this.msg = this.lockedMsg(c); this.ui(); return }
     if (this.pending && this.pending !== c) this.recog(this.pending)
+    // a mouse click picks the box to type into: digits drawn with a mouse are too hard to read
+    if (e.pointerType === 'mouse') { this.pick(c); this.ev.onMouse?.(); return }
     // writing over a box that asked "5 or 8?" means "I'll write it again"
     if (this.ask?.c === c) this.choose(null)
     clearTimeout(c.timer)
@@ -626,10 +630,31 @@ export class GridPaper extends Sheet {
   private onKey = (e: KeyboardEvent) => {
     const el = (e.target as HTMLElement).closest<HTMLElement>('.in')
     if (!el) return
-    const c = this.cells[+el.dataset.id!]
+    if (/^[0-9]$/.test(e.key) || e.key === 'Backspace' || e.key === 'Delete') { e.preventDefault(); this.put(this.cells[+el.dataset.id!], e.key) }
+  }
+  /** Pick a box to type into, and put the keyboard focus on it. */
+  pick(c: Cell | null) {
+    this.picked = c
+    c?.el?.focus({ preventScroll: true })
+    this.cells.forEach((x) => this.paint(x))
+  }
+  /** The number pad: type into the picked box (or the one the guidance is on, or the next empty one). */
+  type(k: string) {
+    const c = this.picked ?? this.active ?? this.order.find((o) => o.val === null)
+    if (c) this.put(c, k)
+  }
+  /** A typed digit (or a deletion) in a box; the focus then moves on to the box to fill next. */
+  put(c: Cell, k: string) {
     if (this.locked(c)) { this.msg = this.lockedMsg(c); this.ui(); return }
-    if (/^[0-9]$/.test(e.key)) { if (this.ask?.c === c) this.ask = null; c.x = false; c.hand = false; c.val = e.key; c.conf = 1; c.strokes = []; this.read = `Typed ${e.key}.`; this.judge(c); e.preventDefault() }
-    else if (e.key === 'Backspace' || e.key === 'Delete') { c.x = false; c.val = null; c.strokes = []; c.st = ''; this.paint(c); e.preventDefault() }
+    if (/^[0-9]$/.test(k)) {
+      if (this.ask?.c === c) this.ask = null
+      c.x = false; c.hand = false; c.val = k; c.conf = 1; c.strokes = []; this.read = `Typed ${k}.`
+      this.judge(c)
+      if (c.st === 'bad') { this.pick(c); return }
+      // a scratch box (not in the order) keeps the focus
+      const i = this.order.indexOf(c)
+      this.pick(this.mode === 'guided' ? this.active : i < 0 ? c : this.order.slice(i + 1).find((o) => o.val === null) ?? null)
+    } else { c.x = false; c.val = null; c.strokes = []; c.st = ''; this.paint(c) }
   }
 }
 

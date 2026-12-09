@@ -12,7 +12,7 @@ Spelling and music are planned as further subjects.
   - Mastered skills come back for spaced review after 1, 3, 7, 21 and 60 days.
   - Each child works at a "working year" that starts one year below their school year. It moves up once 70% of that year is mastered.
 - **Word problems:** Questions are broken into steps: plan which sum to do, then work it out. Support fades over four levels, from Guided to Solo, as the child solves problems cleanly.
-- **Grid paper:** Column addition, subtraction (with regrouping) and long multiplication. Kids write digits with a finger or stylus and the app recognises them. On a laptop they can type instead.
+- **Grid paper:** Column addition, subtraction (with regrouping) and long multiplication. Kids write digits with a finger or stylus and the app recognises them. On a computer (or after a mouse click) a number pad appears beside the paper, in Learn and in Bridge Builders: click a box, then click a number or type it.
 - **Spelling, Years 1–6:** 547 words in 53 pattern lists that follow the Australian Curriculum's phonics and spelling progression. Each word and its example sentence is recorded with Inworld TTS.
   - Kids hear the word, then the sentence, then write it by hand or type it on letter tiles (a ✍️ Write / ⌨️ Type switch, Write by default on touch screens).
   - Three ways to spell, chosen per child and remembered: ✍️ Word (the default on touch screens), 🔤 Letter, ⌨️ Type (the default with a keyboard).

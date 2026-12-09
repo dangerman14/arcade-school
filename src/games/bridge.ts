@@ -16,6 +16,11 @@ const BOX_MAX = 70
 const PAPER = '#f3ead6', GRIDLINE = '#e2d6bb', PEN = '#1d2a5f'
 const ROCK = '#7a4530', ROCK_DK = '#5a3122', ROCK_LT = '#b8693f', STONE = '#a2988a'
 const CHECK = { x: 516, y: 424, w: 112, h: 40 }
+/** The number pad shown on a computer (clicking a box picks it; drawing digits with a mouse is too hard) */
+const PAD = { x: 516, w: 112, k: 34, g: 5, keys: [['7', '8', '9'], ['4', '5', '6'], ['1', '2', '3'], ['0', '⌫']] }
+const PAD_Y = CHECK.y - 10 - (4 * PAD.k + 3 * PAD.g)
+/** A computer with a mouse or trackpad and no touch screen as its main pointer */
+const mouseFirst = () => typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches
 
 interface Box { c: Cell; x: number; y: number; w: number; h: number; col: number; small: boolean; top?: boolean }
 /** The colour of the child's own writing, for regrouping marks */
@@ -56,6 +61,8 @@ class Bridge implements Game {
   critters: { x: number; delay: number; home: boolean }[] = []
   note: { t: string; c: string; life: number } | null = null
 
+  /** Show the number pad: on a computer, or once a box is clicked with a mouse */
+  pad = mouseFirst()
   init(c: GameCtx) { this.c = c; void loadDigits(); this.plan = this.makePlan(); this.next() }
   get d() { return lv(this.c) }
   /** Low levels guide box by box; then each box is checked as you go; at the top, you check at the end. */
@@ -106,7 +113,7 @@ class Bridge implements Game {
     this.sheet.set(this.kind, a, b, dp)
     this.layout()
     this.okAt.clear(); this.crates = []; this.bad = false; this.pen = null; this.pending = null
-    this.focus = this.boxOf(this.sheet.active)
+    this.focus = this.boxOf(this.sheet.active) ?? (this.pad ? this.boxOf(this.sheet.order.find((o) => o.val === null)) : null)
     this.critters = [0, 1, 2].map((i) => ({ x: this.gapR() + 34 + i * 34, delay: i * 0.35, home: false }))
     this.ph = 'write'; this.pt = 0
     const how = this.kind === 'mul' ? 'Multiply' : this.kind === 'add' ? 'Add' : this.kind === 'div' ? 'Divide' : 'Take away'
@@ -142,7 +149,9 @@ class Bridge implements Game {
     const s = this.sheet, U = s.rows.reduce((u, r) => u + (r.type === 'line' ? 0.2 : r.type === 'carry' ? (r.stack ? 0.62 * STACK : 0.62) : 1), 0)
     // the canyon shrinks as far as it needs to (down to a strip) so the boxes can be big
     // checking at the end: keep the sum clear of the Check button in the bottom right corner
-    const end = s.mode === 'end', room = end ? 450 : 520, mid = end ? 262 : W / 2
+    // the number pad takes the right-hand side (with checking at the end, the sum is on the left already)
+    const side = this.pad && s.mode !== 'end' ? PAD.w + 16 : 0
+    const end = s.mode === 'end', room = (end ? 450 : 520) - side, mid = end ? 262 : W / 2 - side / 2
     const want = Math.min(BOX_MAX, room / s.W)
     this.top = Math.max(PAPER_MIN, Math.min(PAPER_FULL, Math.round(H - 26 - U * want)))
     const cs = (this.cs = Math.floor(Math.min(BOX_MAX, (H - this.top - 26) / U, room / s.W)))
@@ -164,6 +173,8 @@ class Bridge implements Game {
     }
     // stacked boxes are drawn last, over the boxes they overhang (and taps find them first)
     this.boxes.sort((a, b) => Number(!!a.top) - Number(!!b.top))
+    // laid out again mid-sum (the number pad appeared): keep hold of the same boxes
+    this.focus = this.focus && this.boxOf(this.focus.c); this.pen = this.pen && this.boxOf(this.pen.c); this.pending = this.pending && this.boxOf(this.pending.c)
     const orderIds = new Set(s.order.map((c) => c.id))
     this.cols = [...new Set(this.boxes.filter((b) => orderIds.has(b.c.id)).map((b) => b.col))].sort((a, b) => a - b)
   }
@@ -331,7 +342,7 @@ class Bridge implements Game {
       if (f.bar) { const up = f.w! * 0.12; X.fillStyle = NAVY; X.fillRect(f.x + f.w! / 2 - 2, f.y - f.h / 2 - up, 3, f.h + up) }
     }
     for (const l of this.lines) { X.fillStyle = NAVY; X.fillRect(l.x0, l.y - 1, l.x1 - l.x0, 3) }
-    const act = this.ph === 'write' ? (this.sheet.ask ? this.boxOf(this.sheet.ask.c) : this.sheet.mode === 'guided' ? this.boxOf(this.sheet.active) : this.focus) : null
+    const act = this.ph === 'write' ? (this.sheet.ask ? this.boxOf(this.sheet.ask.c) : this.pad && this.focus ? this.focus : this.sheet.mode === 'guided' ? this.boxOf(this.sheet.active) : this.focus) : null
     for (const b of this.boxes) {
       if (this.sheet.hidden(b.c)) continue
       // a later part of a long multiplication is greyed out until the part before is done
@@ -343,6 +354,16 @@ class Bridge implements Game {
     X.restore()
     if (this.ph === 'write' && this.sheet.read) TP(this.sheet.read, 20, H - 18, 13, NAVY, 'left')
     if (this.ph === 'write' && this.sheet.mode === 'end') button('Check ✓', CHECK.x, CHECK.y, CHECK.w, CHECK.h, SUN, NAVY, 18)
+    if (this.ph === 'write' && this.pad && !this.sheet.ask) {
+      TP('Click a box,', PAD.x + PAD.w / 2, PAD_Y - 34, 12, NAVY); TP('then a number', PAD.x + PAD.w / 2, PAD_Y - 18, 12, NAVY)
+      for (const k of this.padKeys()) button(k.k, k.x, k.y, k.w, k.h, k.k === '⌫' ? '#3a6b72' : '#2f4f63', WHITE, 22)
+    }
+  }
+  padKeys() {
+    return PAD.keys.flatMap((row, j) => row.map((k, i) => {
+      const w = row.length === 2 ? (i === 0 ? PAD.k * 2 + PAD.g : PAD.k) : PAD.k
+      return { k, x: PAD.x + (row.length === 2 && i === 1 ? 2 * (PAD.k + PAD.g) : i * (PAD.k + PAD.g)), y: PAD_Y + j * (PAD.k + PAD.g), w, h: PAD.k }
+    }))
   }
   /** Ask which digit was meant when the reader can't tell, and let a misread be undone. */
   drawAsk() {
@@ -381,8 +402,15 @@ class Bridge implements Game {
 
   /* ---------- input ---------- */
   boxAt(x: number, y: number) { return this.boxes.findLast((b) => !this.sheet.hidden(b.c) && x >= b.x - 4 && x <= b.x + b.w + 4 && y >= b.y - 4 && y <= b.y + b.h + 4) }
-  tap(x: number, y0: number) {
+  tap(x: number, y0: number, kind?: string) {
     if (this.ph !== 'write') return
+    const mouse = kind === 'mouse'
+    // a mouse click: from now on show the number pad (the sum moves over to make room for it)
+    if (mouse && !this.pad) { this.pad = true; this.layout(); this.note = { t: 'Click a box, then click a number (or type it on the keyboard).', c: NAVY, life: 4 }; return }
+    if (this.pad && !this.sheet.ask) {
+      const k = this.padKeys().find((r) => inRect(x, y0, r))
+      if (k) { SFX.click(); this.key(k.k === '⌫' ? 'Backspace' : k.k); return }
+    }
     // the buttons stay put; the boxes are where the paper is now
     const y = y0 - this.dy
     const a = this.sheet.ask
@@ -400,6 +428,8 @@ class Bridge implements Game {
     if (!b || this.sheet.hidden(b.c)) return
     const c = b.c
     if (this.sheet.locked(c)) { SFX.bad(); this.note = { t: this.sheet.lockedMsg(c), c: CORAL, life: 2.5 }; return }
+    // a mouse click picks the box for the number pad or the keyboard: digits drawn with a mouse are too hard to read
+    if (mouse) { if (this.sheet.ask?.c === c) this.sheet.choose(null); this.focus = b; SFX.click(); return }
     // writing over the box that asked "5 or 8?" means "I'll write it again"
     if (this.sheet.ask?.c === c) this.sheet.choose(null)
     if (c.val !== null || c.x) { c.val = null; c.strokes = []; c.st = ''; c.x = false; c.hand = false; this.okAt.delete(c.id) }

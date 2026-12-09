@@ -5,6 +5,8 @@ import {
 } from './engine'
 import { DEF, CAP, ROUNDS, dealCards, applyCard, enemyArmy, plan, apply, outcome, autoOrder, type Unit, type Card, type Act, type Tier } from './brawlcore'
 
+/** How long a correction stays up, in seconds, unless tapped away */
+const FIX_LIFE = 12
 const FEET = 300, PANEL_Y = 338, PICKS = 3, HEARTS = 3
 const BRONZE = '#b9814f', SILVER = '#b9c3d2'
 const TIER_COL = ['', BRONZE, SILVER, SUN]
@@ -33,7 +35,8 @@ class Brawl implements Game {
   vis = new Map<number, Vis>()
   drag: { u: Unit; x: number; sx: number; moved: boolean } | null = null
   battle: [Unit[], Unit[]] = [[], []]; acts: Act[] = []; bt = 0; turn = 0; applied = false; fast = false; won = false
-  msg: { t: string; c: string; life: number } | null = null
+  /** fix: the correction after a wrong answer; it stays until it times out or is tapped away, and the next question waits for it */
+  msg: { t: string; c: string; life: number; fix?: boolean; r?: { x: number; y: number; w: number; h: number } } | null = null
 
   init(c: GameCtx) { this.c = c; this.startRound() }
   get d() { return lv(this.c) }
@@ -66,7 +69,7 @@ class Brawl implements Game {
     } else {
       this.tier = 1; SFX.bad()
       const fix = solved(ask(this.q.prompt), this.q.answer)
-      this.say(`${i < 0 ? 'Out of time!' : `Not ${this.q.choices[i]}.`} ${/[.!?]$/.test(fix) ? fix : fix + '.'} ${this.q.hint}`, CORAL, 4.5)
+      this.msg = { t: `${i < 0 ? 'Out of time!' : `Not ${this.q.choices[i]}.`} ${/[.!?]$/.test(fix) ? fix : fix + '.'} ${this.q.hint}`, c: CORAL, life: FIX_LIFE, fix: true }
     }
     this.cards = dealCards(this.army, this.tier); this.ph = 'cards'
   }
@@ -82,7 +85,7 @@ class Brawl implements Game {
     if (c.type === 'unit') this.army = autoOrder(this.army)
     for (const u of this.army) if (!before.has(u.id)) { this.vis.set(u.id, { x: -60, flash: 0 }); SFX.whoosh() }
     if (c.type !== 'unit') for (const u of this.army) if (c.all || u.id === c.target) { const v = this.vis.get(u.id); if (v) { v.flash = 0.4; ring(v.x, FEET - 26, TIER_COL[c.tier], 40) } }
-    SFX.pop(); this.pending = null; this.msg = null
+    SFX.pop(); this.pending = null; if (!this.msg?.fix) this.msg = null
     this.pick++
     if (this.pick < PICKS) { this.nextQ(); return }
     if (this.roundGolds === PICKS) {
@@ -94,7 +97,7 @@ class Brawl implements Game {
   fight() {
     if (this.ph !== 'arrange') return
     this.battle = [this.army.map((u) => ({ ...u })), this.enemy.map((u) => ({ ...u }))]
-    this.turn = 0; this.ph = 'battle'; this.msg = null; this.startTurn(); SFX.alarm()
+    this.turn = 0; this.ph = 'battle'; if (!this.msg?.fix) this.msg = null; this.startTurn(); SFX.alarm()
   }
   startTurn() { this.acts = plan(this.battle); this.bt = 0; this.applied = false }
   endBattle(win: boolean) {
@@ -128,7 +131,8 @@ class Brawl implements Game {
     })
     const live = this.ph === 'battle' || this.ph === 'result'
     place(live ? this.battle[0] : this.army, 0); place(live ? this.battle[1] : this.enemy, 1)
-    if (this.ph === 'q') {
+    // the next question waits while a correction is still being read
+    if (this.ph === 'q' && !this.msg?.fix) {
       if (this.ready > 0) this.ready -= dt
       else { this.qt += dt; if (this.qt >= this.lim) this.answer(-1) }
     }
@@ -182,7 +186,19 @@ class Brawl implements Game {
     this.drawHud()
     this.drawPanel()
     if (this.ph === 'result') this.drawResult()
-    if (this.msg) { X.globalAlpha = Math.min(1, this.msg.life * 3); pill(this.msg.t, W / 2, 56, fit(this.msg.t, 16, 600), this.msg.c, this.msg.c === SUN || this.msg.c === SILVER || this.msg.c === BRONZE ? NAVY : WHITE, 14, 610); X.globalAlpha = 1 }
+    if (this.msg) {
+      const m = this.msg
+      X.globalAlpha = Math.min(1, m.life * 3)
+      const r = pill(m.t, W / 2, m.fix ? 38 : 56, fit(m.t, m.fix ? 17 : 16, 600), m.c, m.c === SUN || m.c === SILVER || m.c === BRONZE ? NAVY : WHITE, m.fix ? 30 : 14, 610, m.fix)
+      if (m.fix) {
+        // a close button on the correction, and how long it stays
+        const x0 = W / 2 - r.w / 2, y0 = 38
+        m.r = { x: x0, y: y0, w: r.w, h: r.h }
+        X.fillStyle = 'rgba(255,255,255,.25)'; X.fillRect(x0 + r.w - 26, y0 + 4, 22, 22); TP('✕', x0 + r.w - 15, y0 + 15, 14, WHITE)
+        X.fillStyle = 'rgba(255,255,255,.5)'; X.fillRect(x0 + 4, y0 + r.h - 4, (r.w - 8) * Math.min(1, m.life / FIX_LIFE), 2)
+      }
+      X.globalAlpha = 1
+    }
   }
   pos(u: Unit) { return this.vis.get(u.id)?.x ?? 0 }
   drawUnit(u: Unit, side: 0 | 1, i: number, live: boolean) {
@@ -266,6 +282,7 @@ class Brawl implements Game {
     }
   }
   drawQuestion() {
+    if (this.msg?.fix) { pill('Read the red box, then tap it to go on.', W / 2, 380, 18, PANEL, WHITE, 16); return }
     const p = ask(this.q.prompt)
     askPill(p, W / 2, 368, 26, 600)
     // countdown: gold zone first, then silver, then bronze when it runs out
@@ -319,10 +336,12 @@ class Brawl implements Game {
   }
   tap(x: number, y: number) {
     if (this.ph === 'over') return
+    // tapping the correction closes it (or anywhere, while the next question waits for it)
+    if (this.msg?.fix && ((this.msg.r && inRect(x, y, this.msg.r)) || this.ph === 'q')) { this.msg = null; SFX.click(); return }
     if (this.ph === 'q') { const i = ANS.findIndex((b) => inRect(x, y, b)); if (i >= 0) this.answer(i); return }
     if (this.ph === 'cards') { const i = CARDS.findIndex((b) => inRect(x, y, b)); if (i >= 0) this.choose(i); else this.tapUnit(x, y); return }
     if (this.ph === 'swap') {
-      if (inRect(x, y, CANCEL)) { this.ph = 'cards'; this.pending = null; this.msg = null; return }
+      if (inRect(x, y, CANCEL)) { this.ph = 'cards'; this.pending = null; if (!this.msg?.fix) this.msg = null; return }
       const u = this.unitAt(x, y, 0); if (u && this.pending) { const v = this.vis.get(u.id); if (v) burst(v.x, FEET - 24, [CREAM2, WHITE], 12, 160); this.take(this.pending, u.id) }
       return
     }

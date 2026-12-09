@@ -158,7 +158,7 @@ class Bridge implements Game {
         if ('kind' in k && (k.kind === 'given' || k.kind === 'op')) { this.fixed.push({ x: cx + cs / 2, y: y + rh / 2, text: String(k.text), op: k.kind === 'op', h: rh, bar: k.bar, w: cs, f: k }); return }
         // a carried digit in short division sits up and in front of the next digit, as it is written on paper
         const c = k as Cell, w = small ? cs * 0.62 : cs - 6, h = rh - (small ? 4 : 6), lead = c.lead ? cs * 0.36 : 0
-        this.boxes.push({ c, x: cx + (cs - w) / 2 - lead + (r.stack ? w * 0.28 : 0), y: y + (rh - h) / 2 + lead * 0.45, w, h, col: j, small, top: r.stack })
+        this.boxes.push({ c, x: cx + (cs - w) / 2 - lead - (r.stack ? w * 0.28 : 0), y: y + (rh - h) / 2 + lead * 0.45, w, h, col: j, small, top: r.stack })
       })
       y += r.stack ? rh * STACK : rh
     }

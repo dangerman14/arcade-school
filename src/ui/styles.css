@@ -189,7 +189,7 @@ label.check input { width: 22px; min-height: 22px; }
 .gc.carry.in { border-style: dashed; width: 70%; margin: 0 auto; height: calc(var(--s) * .5); }
 /* the tens row's carries in long multiplication: stacked over the first row's, overhanging them */
 .gc.carry.stack { height: calc(var(--s) * .36); }
-.gc.carry.stack.in { height: calc(var(--s) * .5); margin-bottom: calc(var(--s) * -.14); z-index: 2; align-self: start; transform: translateX(28%); }
+.gc.carry.stack.in { height: calc(var(--s) * .5); margin-bottom: calc(var(--s) * -.14); z-index: 2; align-self: start; transform: translateX(-28%); }
 .gc.carry.in.lead { transform: translate(-46%, 18%); }
 .gc.in canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .gc.in span { position: relative; pointer-events: none; color: #1d2a5f; }

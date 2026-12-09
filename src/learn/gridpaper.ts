@@ -651,9 +651,8 @@ export class GridPaper extends Sheet {
       c.x = false; c.hand = false; c.val = k; c.conf = 1; c.strokes = []; this.read = `Typed ${k}.`
       this.judge(c)
       if (c.st === 'bad') { this.pick(c); return }
-      // a scratch box (not in the order) keeps the focus
-      const i = this.order.indexOf(c)
-      this.pick(this.mode === 'guided' ? this.active : i < 0 ? c : this.order.slice(i + 1).find((o) => o.val === null) ?? null)
+      // then the first box still empty, in the method's order (a scratch box, not in the order, keeps the focus)
+      this.pick(this.mode === 'guided' ? this.active : !this.order.includes(c) ? c : this.order.find((o) => o.val === null) ?? null)
     } else { c.x = false; c.val = null; c.strokes = []; c.st = ''; this.paint(c) }
   }
 }

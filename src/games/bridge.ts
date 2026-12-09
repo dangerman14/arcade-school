@@ -113,7 +113,8 @@ class Bridge implements Game {
     this.sheet.set(this.kind, a, b, dp)
     this.layout()
     this.okAt.clear(); this.crates = []; this.bad = false; this.pen = null; this.pending = null
-    this.focus = this.boxOf(this.sheet.active) ?? (this.pad ? this.boxOf(this.sheet.order.find((o) => o.val === null)) : null)
+    // without step-by-step guidance, the first box to fill (a regrouping before the answer it's for) is highlighted
+    this.focus = this.boxOf(this.sheet.active) ?? this.boxOf(this.sheet.order.find((o) => o.val === null))
     this.critters = [0, 1, 2].map((i) => ({ x: this.gapR() + 34 + i * 34, delay: i * 0.35, home: false }))
     this.ph = 'write'; this.pt = 0
     const how = this.kind === 'mul' ? 'Multiply' : this.kind === 'add' ? 'Add' : this.kind === 'div' ? 'Divide' : 'Take away'
@@ -197,10 +198,13 @@ class Bridge implements Game {
     this.judge(() => this.sheet.take(c, r))
     if (c.val !== null) this.advance(c)
   }
-  /** Without step-by-step guidance, move the keyboard focus on to the next empty box (but stay on a box marked wrong). */
+  /**
+   * Without step-by-step guidance, move the highlight on to the first box still empty, in the order the method
+   * goes (so a regrouping skipped is next, before the next answer), but stay on a box marked wrong.
+   */
   advance(c: Cell) {
     if (this.sheet.mode === 'guided' || c.st === 'bad') return
-    const i = this.sheet.order.indexOf(c), nx = this.sheet.order.slice(i + 1).find((o) => o.val === null)
+    const nx = this.sheet.order.find((o) => o.val === null)
     this.focus = this.boxOf(nx) ?? this.focus
   }
   /** Run a check on the sheet, then turn what changed into stones, crates and tumbles. */

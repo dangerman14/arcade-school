@@ -29,6 +29,9 @@ function simulate(vx: number, vy: number): Shot {
   return { pts, land: null }
 }
 
+/** How much of the aiming arc shows at each level (from 0): less as levels go up, never under half. */
+const arcShown = (d: number) => [1, 0.85, 0.75, 0.65, 0.55, 0.5][Math.min(5, d)]
+
 class Archer implements Game {
   c!: GameCtx
   r!: NumberLineQ & { tier: Tier }
@@ -119,12 +122,12 @@ class Archer implements Game {
       X.strokeStyle = 'rgba(239,227,200,.8)'; X.lineWidth = 2; X.beginPath(); X.moveTo(...TIP1); X.lineTo(...BOW); X.lineTo(...TIP2); X.stroke()
       return
     }
-    // Higher levels show less of the arc (and no landing marker), so the estimate matters more.
-    const ok = this.shot.land !== null, all = this.shot.pts, d = lv(this.c)
-    const pts = all.slice(0, Math.ceil(all.length * [1, 0.75, 0.6, 0.5, 0.4, 0.33][Math.min(5, d)]))
-    X.globalAlpha = ok ? 1 : 0.45
+    // Higher levels show less of the arc, fading out (and no landing marker), so the estimate matters more.
+    const ok = this.shot.land !== null, all = this.shot.pts, d = lv(this.c), part = arcShown(d)
+    const pts = all.slice(0, Math.ceil(all.length * part)), fade = part < 1 ? pts.length * 0.3 : 0
     for (let k = 3; k < pts.length; k += 3) {
       const x = Math.round(pts[k][0]), y = Math.round(pts[k][1])
+      X.globalAlpha = (ok ? 1 : 0.45) * (fade ? Math.min(1, (pts.length - k) / fade) : 1)
       X.fillStyle = NAVY; X.fillRect(x - 5, y - 5, 10, 10)
       X.fillStyle = WHITE; X.fillRect(x - 3, y - 3, 6, 6)
     }
@@ -162,6 +165,9 @@ class Archer implements Game {
     spr(this.c.skins.archer, AX, AY, 0, { n: 2 })
     if (this.ph === 'aim') {
       this.aiming()
+      // say why the dots stop early, for the first arrows of a run
+      const d = lv(this.c)
+      if (arcShown(d) < 1 && this.i < 3) { const n = d < 2 ? `Level ${d + 1}: the red mark shows where it lands.` : `Level ${d + 1}: the dots fade out. Guess where it lands!`; TO(n, 400, 92, fit(n, 17, 460), WHITE) }
       const tip = this.hint || (this.v ? 'Let go to shoot!' : this.i < 2 ? 'Drag back to draw the bow' : '')
       if (tip) pill(tip, 440, 400, 19, this.hint ? CORAL : 'rgba(239,227,200,.92)', this.hint ? WHITE : NAVY)
     }
@@ -200,7 +206,7 @@ class Archer implements Game {
 
 export const ARCHER: GameInfo = {
   id: 'archer', name: 'Number Line Archer', hero: 'archer', bg: 'bg_field',
-  harder: 'You see less of the aiming arc.',
+  harder: 'The dotted arc fades out sooner, so you guess where it lands.',
   how: ['Drag back to draw the bow. The dotted arc', 'shows where it lands. Let go to shoot!'],
   blurb: 'Estimate where numbers, fractions, decimals and negatives sit on a number line.',
   make: () => new Archer(),

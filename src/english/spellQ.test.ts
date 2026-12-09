@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { WORDS, WORD, PATTERNS } from './words'
 import { newSpell, record, setStar, seenInGame, currentList, MASTERED } from './spelling'
-import { SPELL_ASK, SPELL_Q, distractors, gapped, pickWord, spellQuestion } from './spellQ'
+import { SPELL_ASK, SPELL_Q, GAME_WORD_MAX, distractors, gapped, pickWord, spellQuestion } from './spellQ'
 import MISSPELT from './misspelt.json'
 
 const seq = (n: number) => { let i = 0; return () => ((i++ * 0.6180339887) % 1 + n) % 1 }
@@ -15,7 +15,7 @@ describe('wrong spellings', () => {
       expect(new Set(all).size, x.w).toBe(all.length)
       for (const s of all) {
         expect(s, x.w).not.toBe(x.w)
-        expect(s.length, s).toBeLessThanOrEqual(11)
+        expect(s.length, s).toBeLessThanOrEqual(Math.max(11, x.w.length + 1))
         expect(s, s).toMatch(/^[a-z']+$/)
       }
     }
@@ -60,6 +60,10 @@ describe('spelling questions', () => {
 })
 
 describe('which word to ask', () => {
+  it('asks only words that fit the game buttons in games, even on a list of long words', () => {
+    const s = { ...newSpell(), list: 'y5-cian-sion' }
+    for (let k = 0; k < 40; k++) expect(pickWord(s, 5, seq(k / 40), undefined, GAME_WORD_MAX).w.length).toBeLessThanOrEqual(GAME_WORD_MAX)
+  })
   it('asks from the current list when nothing has been practised yet', () => {
     const s = newSpell(), list = currentList(s, 2)
     for (let k = 0; k < 20; k++) expect(pickWord(s, 2, seq(k / 20)).pattern).toBe(list)

@@ -284,16 +284,27 @@ export class Sheet {
     ;[z, ...o2].forEach((c) => (c.grp = 2))
     p2.cells[0] = { kind: 'op', text: '+' }
     const x1 = digs(a * b0), x2 = digs(a * b1 * 10), n = String(a * b).length
-    let c = 0
+    // adding the two rows: small carry boxes just above the total, as for column addition
+    const cr = this.row('carry')
+    let c = 0, was = 0
     const o3: Cell[] = []
     for (let i = 0; i < n; i++) {
       const x = x1[i] || 0, y = x2[i] || 0, s = x + y + c, t = `${x} + ${y}${c ? ' + 1 carried' : ''}`
-      const cl = this.cell('in', { exp: String(s % 10), cin: c, label: `total ${PL[i]}`, ask: `Add the ${PL[i]}: ${t} = ?`, explain: `${t} = ${s}. Write ${s % 10} here${s >= 10 ? ' and carry the 1' : ''}.` })
+      if (i) {
+        const k = this.cell('carry', {
+          exp: c ? '1' : '', label: `carry into the total ${PL[i]}`,
+          ask: `The ${PL[i - 1]} added up to ${was}. Is there anything to carry to the ${PL[i]}?`,
+          explain: c ? `${was} ${PL[i - 1]} is 1 ${PL[i].replace(/s$/, '')} and ${was % 10} ${PL[i - 1]}, so write a small 1 here.` : `Nothing to carry here: the ${PL[i - 1]} added up to less than 10.`,
+        })
+        cr.cells[this.pc(i)] = k
+        if (c) o3.push(k)
+      }
+      const cl = this.cell('in', { exp: String(s % 10), cin: c, label: `total ${PL[i]}`, ask: `Add the ${PL[i]}: ${t} = ?`, explain: `${t} = ${s}. Write ${s % 10} here${s >= 10 ? ` and carry the 1 to the small box above the ${PL[i + 1]}` : ''}.` })
       sm.cells[this.pc(i)] = cl; o3.push(cl)
-      c = s >= 10 ? 1 : 0
+      c = s >= 10 ? 1 : 0; was = s
     }
     this.order = [...o1, z, ...o2, ...o3]
-    this.rows = [sr, ar, br, { type: 'line' }, p1, p2, { type: 'line' }, sm]
+    this.rows = [sr, ar, br, { type: 'line' }, p1, p2, { type: 'line' }, cr, sm]
     this.title = `${a} × ${b} = ${a * b}`
   }
 

@@ -2,8 +2,7 @@ import type { Progress } from '../lib/progress'
 import type { Screen } from '../App'
 import { GAMES, levelName } from '../games'
 import { levelOf, rankOf, GOAL_METRICS, QUEST_BONUS } from '../engine/rewards'
-import { focusSkills, yearProgress } from '../engine/adaptive'
-import { GRAMMAR } from '../english/grammar'
+import { focusSkills, yearProgress, slowSkills } from '../engine/adaptive'
 import { Avatar, Px } from '../ui/Px'
 
 export function TopBar({ p, go, back }: { p: Progress; go: (s: Screen) => void; back?: boolean }) {
@@ -34,7 +33,8 @@ export function Hub({ p, go, onSwitch }: { p: Progress; go: (s: Screen) => void;
   const played = p.child.stats.gamesPlayed ?? {}
   const word = p.word()
   const en = p.en()
-  const enFocus = en.subject === 'english' ? focusSkills(p.states, en.wy, 'choice', GRAMMAR)[0] : undefined
+  const enFocus = en.subject === 'english' ? focusSkills(p.states, en.wy, 'choice', p.enSkills(), p.enPins())[0] : undefined
+  const slow = [...slowSkills(p.states, p.mathsSkills()), ...slowSkills(p.states, p.enSkills())][0]
 
   return (
     <div className="page hub">
@@ -61,6 +61,11 @@ export function Hub({ p, go, onSwitch }: { p: Progress; go: (s: Screen) => void;
             <span className="mi">▶</span><b>Play</b><span>Game of the day</span>
           </button>
         </div>
+        {slow && (
+          <button className="speed-tip" onClick={() => go({ s: 'learn', mode: 'speed', skill: slow.id })}>
+            <span>⚡</span><span><b>Speed round: {slow.title}</b> You often run out of time on these in the games. Beat your best time to get quicker.</span>
+          </button>
+        )}
       </section>
 
       <section>

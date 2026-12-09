@@ -1,4 +1,4 @@
-import { useCallback } from 'react'
+import { useCallback, type CSSProperties } from 'react'
 import type { Pen } from '../english/spelling'
 import { focusRange, type SpellWord } from '../english/words'
 import { WritePad, WordPad } from './WritePad'
@@ -25,7 +25,7 @@ export function SpellInput({ word, pen, setPen, input, setInput, check, padKey }
       <div className="seg sp-mode">
         {PENS.map(([v, t]) => <button key={v} className={pen === v ? 'on' : ''} onClick={() => setPen(v)}>{t}</button>)}
       </div>
-      <div className="sp-boxes" aria-label="Your spelling">
+      <div className="sp-boxes" aria-label="Your spelling" style={{ '--n': Math.max(word.length, input.length) } as CSSProperties}>
         {Array.from({ length: Math.max(word.length, input.length) }, (_, k) => <span key={k} className={`sp-box ${k === input.length && pen !== 'word' ? 'cur' : ''} ${k >= word.length ? 'extra' : ''}`}>{input[k] ?? ''}</span>)}
       </div>
       {pen === 'word' ? (

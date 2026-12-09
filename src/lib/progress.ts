@@ -1,14 +1,14 @@
 import { SKILL, SKILLS, bandFor, wordProblem, type Tier, type YearLevel } from '../curriculum'
 import {
-  record, newWordState, recordWord, questionFor, lineFor, classifyFor, divisorsFor, nextWorkingYear, yearProgress, MATHS_KEY, newMathsPrefs, pinned, type MathsPrefs,
+  record, newWordState, recordWord, questionFor, lineFor, classifyFor, divisorsFor, nextWorkingYear, yearProgress, MATHS_KEY, newMathsPrefs, pinned, SPEED_KEY, type MathsPrefs, type SpeedState,
   type States, type SkillState, type WordState, type LearnEvent,
 } from '../engine/adaptive'
 import { xpFor, coinsFor, levelOf, dailyQuests, TROPHIES, QUEST_BONUS, equippedItem, MAX_GAME_LEVEL, LEVEL_STARS, type Quest, type QuestKind, type GoalMetric } from '../engine/rewards'
 import type { GameCtx, GameResult } from '../games/engine'
 import { skin, fixedFor, type TQ } from '../games/engine'
 import { GAME } from '../games'
-import { SPELL_KEY, newSpell, record as spellRecord, setStar, passList, seenInGame, type SpellState, type Pen } from '../english/spelling'
-import { SPELL_Q, pickWord, spellQuestion } from '../english/spellQ'
+import { SPELL_KEY, newSpell, record as spellRecord, setStar, passList, seenInGame, dayNum, type SpellState, type Pen } from '../english/spelling'
+import { SPELL_Q, GAME_WORD_MAX, pickWord, spellQuestion } from '../english/spellQ'
 import { PATTERN, type SpellWord } from '../english/words'
 import { GRAMMAR, GRAMMAR_SKILL, grammarBoss, EN_KEY, EN_TOP, newEn, type EnState, type Subject } from '../english/grammar'
 import { today, type Child, type Family, type Goal, type Store, type Attempt, type AnyState } from './store'
@@ -19,6 +19,8 @@ const SPELL_SHARE = 0.3
 export const BONUS_EVERY = 4
 /** and at most once a minute. */
 const BONUS_GAP_MS = 60_000
+/** Coins for finishing a speed round, and as many again for beating your best time */
+export const SPEED_COINS = 5
 /** Coins for writing a bonus word right: 3 as in practice, and these on top. */
 const BONUS_EXTRA = 5
 export const BONUS_COINS = 3 + BONUS_EXTRA
@@ -26,7 +28,7 @@ export const BONUS_COINS = 3 + BONUS_EXTRA
 export interface Toast { id: number; kind: 'level' | 'mastered' | 'tier' | 'trophy' | 'quest' | 'goal' | 'year' | 'coins'; text: string; sub?: string }
 
 /** States that aren't skills: word-problem coaching, spelling and English settings. */
-const isWord = (k: string) => k.startsWith('words-') || k === SPELL_KEY || k === EN_KEY || k === MATHS_KEY
+const isWord = (k: string) => k.startsWith('words-') || k === SPELL_KEY || k === EN_KEY || k === MATHS_KEY || k === SPEED_KEY
 const yesterday = () => { const d = new Date(Date.now() - 86_400_000); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 
 /** Everything that happens while one child is playing. Mutates the family in place and saves in the background. */
@@ -90,7 +92,7 @@ export class Progress {
   answer(skill: string, correct: boolean, tier: Tier, game: string, slow = false) {
     const all = (this.fam.states[this.childId] ??= {})
     const prev = all[skill] as SkillState | undefined
-    const { state, events } = record(prev ? { ...prev, tier: prev.tier ?? tier } : { ...newBlank(tier) }, correct)
+    const { state, events } = record(prev ? { ...prev, tier: prev.tier ?? tier } : { ...newBlank(tier) }, correct, Date.now(), slow)
     if (slow) state.slow = (state.slow ?? 0) + 1
     all[skill] = state
     this.dirtyStates[skill] = state
@@ -129,7 +131,7 @@ export class Progress {
       this.toast('mastered', 'Skill mastered!', s.title)
       this.goalAdd('mastered', 1)
       if (en) {
-        const e = this.en(), ny = nextWorkingYear(this.states, e.wy, GRAMMAR, EN_TOP)
+        const e = this.en(), ny = nextWorkingYear(this.states, e.wy, this.enSkills(), EN_TOP)
         if (ny !== e.wy) { this.setEn({ ...e, wy: ny }); this.toast('year', `Welcome to Year ${ny} English!`, 'You have mastered most of the last level') }
       } else {
         const ny = nextWorkingYear(this.states, this.wy, this.mathsSkills())
@@ -154,6 +156,10 @@ export class Progress {
   en(): EnState { return (this.fam.states[this.childId]?.[EN_KEY] as EnState) ?? newEn(this.child.year_level) }
   private setEn(e: EnState) { (this.fam.states[this.childId] ??= {})[EN_KEY] = e; this.dirtyStates[EN_KEY] = e; this.save(); this.emit() }
   setSubject(subject: Subject) { this.setEn({ ...this.en(), subject }) }
+  /** The grammar skills that can be asked: all but those a parent set to "not yet" */
+  enSkills() { const set = this.en().set ?? {}; return GRAMMAR.filter((s) => set[s.id] !== 'hide') }
+  /** Grammar skills a parent asked to practise more */
+  enPins() { return pinned({ set: this.en().set ?? {} }) }
   setEnYear(wy: number) { this.setEn({ ...this.en(), wy: Math.max(1, Math.min(EN_TOP, wy)) }) }
   /** Does this game ask English this time? Only games built on plain questions can. */
   private english(game: string) {
@@ -162,13 +168,13 @@ export class Progress {
   }
   /** A grammar question, with its corrected sentence registered for feedback. */
   private enQ(): TQ {
-    const q = questionFor(this.states, this.en().wy, 'choice', Math.random, GRAMMAR)
+    const q = questionFor(this.states, this.en().wy, 'choice', Math.random, this.enSkills(), this.enPins())
     if (q.fixed) fixedFor(q.prompt, q.fixed)
     return q
   }
   /** "Which spelling is right?" about one of the child's spelling words, with its sentence registered for feedback. */
   private spellQ(): TQ {
-    const q = spellQuestion(pickWord(this.spell(), this.child.year_level))
+    const q = spellQuestion(pickWord(this.spell(), this.child.year_level, Math.random, dayNum(), GAME_WORD_MAX))
     fixedFor(q.prompt, q.fixed!)
     return { ...q, tier: 1 }
   }
@@ -236,6 +242,17 @@ export class Progress {
     this.save(); this.emit()
   }
 
+  /** Best speed-round times, per skill */
+  speed(): SpeedState { return (this.fam.states[this.childId]?.[SPEED_KEY] as SpeedState | undefined) ?? { kind: 'speed', best: {} } }
+  /** A speed round finished: coins, more for a new best time. Returns the best time before this round. */
+  speedDone(skill: string, ms: number): number | undefined {
+    const sp = this.speed(), was = sp.best[skill], best = was === undefined || ms < was
+    if (best) { const ns: SpeedState = { kind: 'speed', best: { ...sp.best, [skill]: ms } }; (this.fam.states[this.childId] ??= {})[SPEED_KEY] = ns; this.dirtyStates[SPEED_KEY] = ns }
+    const c = this.child, coins = SPEED_COINS + (best && was !== undefined ? SPEED_COINS : 0)
+    c.xp += 20; c.coins += coins; c.stats = { ...c.stats, coinsEarned: (c.stats.coinsEarned ?? 0) + coins }
+    this.lessonDone()
+    return was
+  }
   lessonDone() { this.child.stats = { ...this.child.stats, lessons: (this.child.stats.lessons ?? 0) + 1 }; this.questAdd('learn', 1); this.childDirty = true; this.save(); this.emit() }
 
   /** The highest level the child has unlocked in one game, from 1. */
@@ -372,7 +389,7 @@ export class Progress {
       q: () => (this.english(game) ? (Math.random() < SPELL_SHARE ? this.spellQ() : this.enQ()) : questionFor(this.states, this.wy, 'choice', Math.random, this.mathsSkills(), this.mathsPins())),
       qNumeric: () => questionFor(this.states, this.wy, 'numeric', Math.random, this.mathsSkills(), this.mathsPins()),
       line: () => lineFor(this.states, this.wy, this.mathsSkills(), this.mathsPins()),
-      classify: () => (this.english(game) ? classifyFor(this.states, this.en().wy, GRAMMAR) : classifyFor(this.states, this.wy, this.mathsSkills(), this.mathsPins())),
+      classify: () => (this.english(game) ? classifyFor(this.states, this.en().wy, this.enSkills(), this.enPins()) : classifyFor(this.states, this.wy, this.mathsSkills(), this.mathsPins())),
       divisors: () => divisorsFor(this.states, this.wy, this.mathsSkills(), this.mathsPins()),
       word: () => { enBoss = this.english(game); return enBoss ? grammarBoss(this.en().wy) : wordProblem(this.band) },
       support: this.word().support,

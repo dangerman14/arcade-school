@@ -46,6 +46,39 @@ export const LETTER_SHAPES: Record<string, Stroke[]> = {
   "'": [line([51, 12], [49, 27])],
 }
 
+/**
+ * Capital letters, printed as children are taught, from the top line (y 10) to the baseline (70). The reader has
+ * one class per letter, so a capital reads as its small letter: a word started with a capital still spells right.
+ */
+export const CAPITAL_SHAPES: Record<string, Stroke[]> = {
+  a: [line([50, 10], [30, 70]), line([50, 10], [70, 70]), line([38, 48], [62, 48])],
+  b: [line([33, 10], [33, 70]), join(line([33, 10], [52, 10]), arc(52, 24, 14, 14, -90, 90), line([52, 38], [33, 38])), join(line([33, 38], [54, 38]), arc(54, 54, 16, 16, -90, 90), line([54, 70], [33, 70]))],
+  c: [arc(52, 40, 22, 30, -40, -320)],
+  d: [line([33, 10], [33, 70]), join(line([33, 10], [45, 10]), arc(45, 40, 24, 30, -90, 90), line([45, 70], [33, 70]))],
+  e: [line([35, 10], [35, 70]), line([35, 10], [65, 10]), line([35, 40], [60, 40]), line([35, 70], [65, 70])],
+  f: [line([35, 10], [35, 70]), line([35, 10], [65, 10]), line([35, 40], [60, 40])],
+  g: [join(arc(52, 40, 22, 30, -40, -360), line([74, 40], [56, 40]))],
+  h: [line([33, 10], [33, 70]), line([67, 10], [67, 70]), line([33, 40], [67, 40])],
+  i: [line([50, 10], [50, 70]), line([38, 10], [62, 10]), line([38, 70], [62, 70])],
+  j: [line([40, 10], [68, 10]), join(line([58, 10], [58, 56]), arc(45, 56, 13, 14, 0, 170))],
+  k: [line([35, 10], [35, 70]), line([65, 10], [36, 42], [67, 70])],
+  l: [line([37, 10], [37, 70], [65, 70])],
+  m: [line([28, 70], [28, 10], [50, 50], [72, 10], [72, 70])],
+  n: [line([33, 70], [33, 10], [67, 70], [67, 10])],
+  o: [arc(50, 40, 22, 30, -90, -450)],
+  p: [line([35, 10], [35, 70]), join(line([35, 10], [52, 10]), arc(52, 25, 15, 15, -90, 90), line([52, 40], [35, 40]))],
+  q: [arc(50, 40, 22, 30, -90, -450), line([54, 56], [72, 74])],
+  r: [line([35, 10], [35, 70]), join(line([35, 10], [52, 10]), arc(52, 25, 15, 15, -90, 90), line([52, 40], [35, 40]), line([48, 40], [67, 70]))],
+  s: [join(arc(50, 25, 16, 15, -20, -270), arc(50, 55, 17, 15, -90, 150))],
+  t: [line([30, 10], [70, 10]), line([50, 10], [50, 70])],
+  u: [join(line([33, 10], [33, 50]), arc(50, 50, 17, 20, 180, 0), line([67, 50], [67, 10]))],
+  v: [line([30, 10], [50, 70], [70, 10])],
+  w: [line([24, 10], [36, 70], [50, 28], [64, 70], [76, 10])],
+  x: [line([32, 10], [68, 70]), line([68, 10], [32, 70])],
+  y: [line([32, 10], [50, 40]), line([68, 10], [50, 40]), line([50, 40], [50, 70])],
+  z: [line([32, 10], [68, 10], [32, 70], [68, 70])],
+}
+
 /** Other ways children commonly form some letters, used to train the reader alongside the shapes above. */
 export const LETTER_VARIANTS: Record<string, Stroke[][]> = {
   a: [[join(bowl(), line([65, 40], [65, 67], [69, 71]))], [bowl(), line([65, 38], [65, 70])], [join(arc(50, 55, 15, 15, -20, -380), line([65, 52], [65, 70]))]],
@@ -72,11 +105,12 @@ export const LETTER_VARIANTS: Record<string, Stroke[][]> = {
  * A word written letter after letter on one line, each letter a little different, with `gap` (in x-heights, 30 units)
  * between them. The page's x-height is 30: the middle line at y 40, the baseline at 70.
  */
-export function writeWord(word: string, rnd: () => number, gap = 0.35, amount = 1): Stroke[] {
+export function writeWord(word: string, rnd: () => number, gap = 0.35, amount = 1, caps: 'none' | 'first' | 'all' = 'none'): Stroke[] {
   const out: Stroke[] = []
   let cur = 10
-  for (const ch of word) {
-    const ss = scribble(LETTER_SHAPES[ch], rnd, amount)
+  for (const [k, ch] of [...word].entries()) {
+    const big = (caps === 'all' || (caps === 'first' && k === 0)) && CAPITAL_SHAPES[ch]
+    const ss = scribble(big || LETTER_SHAPES[ch], rnd, amount)
     const x0 = Math.min(...ss.flat().map((p) => p[0])), x1 = Math.max(...ss.flat().map((p) => p[0]))
     for (const s of ss) out.push(s.map(([x, y]) => [x - x0 + cur, y] as [number, number]))
     cur += x1 - x0 + gap * 30 * (0.7 + rnd() * 0.6)

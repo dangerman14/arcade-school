@@ -1,5 +1,5 @@
 /* Spelling progress: each word moves up through review boxes, like flash cards. Pure functions, saved as one state per child. */
-import { WORDS, WORD, PATTERNS, type SpellWord } from './words'
+import { WORDS, WORD, PATTERNS, SPELL_TOP, type SpellWord } from './words'
 
 /** One word's progress. Box 0 = new, 5 = mastered. */
 export interface WordProg {
@@ -44,7 +44,7 @@ export const testMisses = (n: number) => (n >= 6 ? 1 : 0)
 /** Not tried yet. (A starred word that hasn't been tried is still new.) */
 const isNew = (p: WordProg | undefined) => !p || (!p.n && p.b === 0)
 const listWords = (id: string) => WORDS.filter((w) => w.pattern === id)
-export const spellYear = (s: SpellState, schoolYear: number) => Math.max(1, Math.min(4, s.year ?? schoolYear))
+export const spellYear = (s: SpellState, schoolYear: number) => Math.max(1, Math.min(SPELL_TOP, s.year ?? schoolYear))
 
 export const newSpell = (): SpellState => ({ kind: 'spell', w: {} })
 /** Today as a day number, in local time. */

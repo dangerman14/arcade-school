@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { SKILLS } from '../curriculum'
-import { padDivisors, focusSkills, pickSkill, nextWorkingYear, markedKnown, unmarkKnown, newState } from './adaptive'
+import { padDivisors, focusSkills, pickSkill, nextWorkingYear, markedKnown, unmarkKnown, newState, record } from './adaptive'
 
 describe('padDivisors', () => {
   it('gives every Splitter skill at least 3 different dividers', () => {
@@ -53,5 +53,19 @@ describe('parent settings for maths skills', () => {
     expect(back.mastered).toBe(false)
     expect(back.seen).toBe(6)
     expect(back.m).toBe(0.6)
+  })
+})
+
+describe('answers that ran out of time', () => {
+  it('cost half as much as a wrong answer, and take two misses each to make it easier', () => {
+    const start = { m: 0.6, tier: 2 as const, seen: 10, correct: 7, streak: 0, miss: 0, mastered: false, stage: 0, due: null, last: 0 }
+    const wrong = record(start, false).state, slow = record(start, false, 0, true).state
+    expect(start.m - slow.m).toBeCloseTo((start.m - wrong.m) / 2)
+    expect(record(wrong, false).state.tier).toBe(1)
+    let s = slow
+    s = record(s, false, 0, true).state
+    expect(s.tier).toBe(2)
+    s = record(s, false, 0, true).state; s = record(s, false, 0, true).state
+    expect(s.tier).toBe(1)
   })
 })

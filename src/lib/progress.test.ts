@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { Progress } from './progress'
-import { rightRate } from '../engine/adaptive'
+import { rightRate, slowSkills } from '../engine/adaptive'
+import { SKILLS } from '../curriculum'
+import { speedSkills } from '../screens/Speed'
+import { EN_KEY, GRAMMAR, newEn } from '../english/grammar'
 import type { Attempt, Family, Store } from './store'
 
 const family = (): Family => ({
@@ -29,5 +32,42 @@ describe('answers that ran out of time', () => {
     g.report(skill, true, 1, true)
     expect(p.states[skill].slow ?? 0).toBe(0)
     expect(rightRate(4, 5)).toBe('80% right')
+  })
+})
+
+describe('a parent\'s settings for English skills', () => {
+  it('hold back "not yet" skills and favour "practise" ones in the games', () => {
+    const fam = family(), y2 = GRAMMAR.filter((s) => s.year === 2), pin = GRAMMAR.find((s) => s.year === 4)!
+    fam.states.k = { [EN_KEY]: { ...newEn(3), wy: 2, subject: 'english', set: { [y2[0].id]: 'hide', [pin.id]: 'focus' } } }
+    const p = new Progress(store([]), fam, 'k')
+    expect(p.enSkills().some((s) => s.id === y2[0].id)).toBe(false)
+    expect(p.enPins()).toEqual([pin.id])
+    const g = p.gameCtx('brawl', () => {}), asked = new Map<string, number>()
+    for (let i = 0; i < 400; i++) { const q = g.q(); asked.set(q.skill, (asked.get(q.skill) ?? 0) + 1) }
+    expect(asked.has(y2[0].id)).toBe(false)
+    expect(asked.get(pin.id) ?? 0).toBeGreaterThan(20)
+  })
+})
+
+describe('speed rounds', () => {
+  it('suggest the skills often out of time, slowest share first, then this year\'s skills', () => {
+    const fam = family(), [a, b, c] = SKILLS.filter((s) => s.year === 2)
+    const st = (seen: number, slow: number) => ({ m: 0.5, tier: 1 as const, seen, correct: seen - slow, streak: 0, miss: 0, mastered: false, stage: 0, due: null, last: 0, slow })
+    fam.states.k = { [a.id]: st(10, 2), [b.id]: st(10, 5), [c.id]: st(20, 2) }
+    expect(slowSkills(fam.states.k as never).map((s) => s.id)).toEqual([b.id, a.id])
+    const p = new Progress(store([]), fam, 'k'), list = speedSkills(p)
+    expect(list.slice(0, 2).map((x) => [x.skill.id, x.slow])).toEqual([[b.id, true], [a.id, true]])
+    expect(list.length).toBeGreaterThanOrEqual(3)
+  })
+  it('keep the best time, with extra coins for beating it', () => {
+    const p = new Progress(store([]), family(), 'k'), coins = () => p.child.coins
+    expect(p.speedDone('y2-add', 30_000)).toBeUndefined()
+    const c1 = coins()
+    expect(p.speedDone('y2-add', 35_000)).toBe(30_000)
+    expect(coins() - c1).toBe(5)
+    const c2 = coins()
+    expect(p.speedDone('y2-add', 25_000)).toBe(30_000)
+    expect(coins() - c2).toBe(10)
+    expect(p.speed().best['y2-add']).toBe(25_000)
   })
 })

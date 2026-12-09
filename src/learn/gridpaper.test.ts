@@ -52,6 +52,16 @@ describe('Sheet (written methods without drawing)', () => {
     expect(s.title).toBe('2.5 + 1.75 = 4.25')
     expect(s.order[0].ask).toBe('Add the hundredths: 0 + 5 = ?')
   })
+  it('long multiplication: small carry boxes for adding the two rows, 99 × 99', () => {
+    const s = new Sheet('guided'); s.set('mul', 99, 99)
+    const rows = s.rows.filter((r) => r.type !== 'line')
+    expect(rows.at(-2)!.type).toBe('carry')
+    const adds = s.order.slice(s.order.findIndex((c) => c.label === 'total ones'))
+    expect(adds.map((c) => `${c.label}:${c.exp}`)).toEqual(['total ones:1', 'total tens:0', 'carry into the total hundreds:1', 'total hundreds:8', 'carry into the total thousands:1', 'total thousands:9'])
+    expect(adds[2].explain).toBe('10 tens is 1 hundred and 0 tens, so write a small 1 here.')
+    solve(s)
+    expect(s.done).toBe(true)
+  })
   it('a wrong box counts as a fix and explains itself', () => {
     const s = new Sheet('guided'); s.set('add', 47, 38)
     solve(s, true)

@@ -1,5 +1,5 @@
 /*
- * Spelling word lists, Years 1–4, grouped by the spelling patterns the Australian Curriculum teaches each year.
+ * Spelling word lists, Years 1–6, grouped by the spelling patterns the Australian Curriculum teaches each year.
  * Every word has a sentence, read aloud after the word: it settles which word is meant (their / there / they're).
  * Each word's audio is made once ahead of time (scripts/spelling-audio.mjs) and served from ./audio/.
  */
@@ -171,6 +171,78 @@ const Y: Record<number, RawPattern[]> = {
       words: [['island', 'We sailed to a small island.', 's'], ['castle', 'The king lived in a castle.', 't'], ['library', 'We borrowed books from the library.', 'rar'], ['guard', 'A guard stood at the gate.', 'u'], ['heart', 'Your heart pumps blood.', 'ea'], ['height', 'What is your height?', 'eigh'], ['weight', 'The bag is a heavy weight.', 'eigh'], ['eight', 'A spider has eight legs.', 'eigh'], ['answer', 'Do you know the answer?', 'w'], ['separate', 'Keep the red and blue pencils separate.', 'par'], ['necessary', 'It is necessary to wear a hat in the sun.', 'c'], ['surprise', 'We planned a surprise party.', 'sur']],
     },
   ],
+  5: [
+    {
+      id: 'y5-able-ible', title: '-able and -ible', tip: 'Can you hear a whole word before the ending? Then it is usually -able: comfort + able. If not, it is often -ible: poss-ible.', focus: 'able$|ible$',
+      words: [['comfortable', 'This old couch is very comfortable.'], ['reasonable', 'That is a reasonable price for a bike.'], ['valuable', 'The ring is old and valuable.'], ['available', 'Is the swimming pool available on Saturday?'], ['enjoyable', 'We had an enjoyable day at the beach.'], ['possible', 'Is it possible to see the stars tonight?'], ['terrible', 'The storm made a terrible noise.'], ['visible', 'The island was visible from the boat.'], ['sensible', 'Wearing a hat in the sun is sensible.'], ['horrible', 'The medicine tasted horrible.'], ['incredible', 'The view from the mountain was incredible.']],
+    },
+    {
+      id: 'y5-cian-sion', title: '-cian, -sion and -ssion', tip: 'All say "shun". -cian is for people and their jobs (musician). -ssion often comes from a word ending in ss or mit: discuss, discussion; permit, permission.', focus: 'cian$|ssion$|sion$',
+      words: [['musician', 'The musician played the guitar.'], ['electrician', 'The electrician fixed the lights.'], ['magician', 'The magician pulled a rabbit out of a hat.'], ['optician', 'The optician checked my eyes.'], ['television', 'Turn off the television at dinner.'], ['decision', 'It was a hard decision to make.'], ['explosion', 'The fireworks made a loud explosion.'], ['confusion', 'There was confusion about the time.'], ['discussion', 'We had a class discussion about pets.'], ['permission', 'Ask for permission before you leave.'], ['expression', 'She had a happy expression on her face.'], ['admission', 'Admission to the museum is free.']],
+    },
+    {
+      id: 'y5-ance-ence', title: '-ance and -ence', tip: 'These sound the same, so learn them by family: important, importance; different, difference.', focus: 'ance$|ence$',
+      words: [['distance', 'We could see the city in the distance.'], ['importance', 'The coach talked about the importance of teamwork.'], ['appearance', 'The koala made a surprise appearance.'], ['balance', 'Hold out your arms to keep your balance.'], ['entrance', 'Meet me at the front entrance.'], ['difference', 'Can you spot the difference?'], ['silence', 'There was silence in the library.'], ['science', 'We did an experiment in science.'], ['confidence', 'Practice gives you confidence.'], ['absence', 'Her absence was noticed by everyone.'], ['evidence', 'The detective found evidence in the garden.']],
+    },
+    {
+      id: 'y5-homophones', title: 'Homophones', tip: 'Homophones sound the same but are spelt differently and mean different things. Listen to the sentence to know which one.',
+      words: [['allowed', 'Dogs are not allowed on this beach.', 'ow'], ['aloud', 'Read the poem aloud to the class.', 'ou'], ['passed', 'We passed the school on the way home.', 'ssed'], ['past', 'The bus drove past our house.', 'st'], ['weather', 'The weather is sunny today.', 'wea'], ['whether', 'I can\'t decide whether to swim or surf.', 'whe'], ['guessed', 'I guessed the answer right.', 'ssed'], ['guest', 'Our guest stayed for dinner.', 'st'], ['who\'s', 'Who\'s coming to the party?', '\''], ['whose', 'Whose hat is this?', 'se']],
+    },
+    {
+      id: 'y5-silent', title: 'Silent letters', tip: 'Some letters are written but not heard. Say the word in a funny way to remember them: k-night, w-rist, dou-b-t.',
+      words: [['knight', 'The knight rode a white horse.', '^k'], ['knowledge', 'She has a lot of knowledge about sharks.', '^k'], ['kneel', 'Kneel down to tie your shoe.', '^k'], ['wrist', 'He wears a watch on his wrist.', '^w'], ['wreck', 'Divers explored the old ship wreck.', '^w'], ['doubt', 'I doubt it will rain today.', 'b'], ['autumn', 'The leaves fall in autumn.', 'n$'], ['column', 'Add up the numbers in each column.', 'n$'], ['rhyme', 'Cat and hat rhyme.', 'h'], ['ghost', 'The ghost story was spooky.', 'h'], ['scissors', 'Cut the paper with scissors.', 'sc'], ['whistle', 'The coach blew the whistle.', 't']],
+    },
+    {
+      id: 'y5-prefixes', title: 'Prefixes inter-, sub-, super-, anti- and auto-', tip: 'inter- means between, sub- under, super- above or more, anti- against, auto- self. Keep the whole base word after the prefix.', focus: '^inter|^sub|^super|^anti|^auto',
+      words: [['international', 'It was an international soccer match.'], ['interview', 'The reporter did an interview with the captain.'], ['internet', 'We looked it up on the internet.'], ['submarine', 'The submarine dived under the waves.'], ['subway', 'Walk through the subway under the road.'], ['supermarket', 'We buy our food at the supermarket.'], ['superhero', 'My favourite superhero can fly.'], ['anticlockwise', 'Turn the lid anticlockwise to open it.'], ['antibiotic', 'The doctor gave her an antibiotic.'], ['autograph', 'The cricketer signed my autograph book.'], ['automatic', 'The doors are automatic.']],
+    },
+    {
+      id: 'y5-doubling', title: 'Doubling before -ed and -ing', tip: 'A short vowel, then one consonant, at the end of a stressed part? Double it before -ed or -ing: begin, beginning. In Australia we double the l as well: travel, travelled.', focus: 'nn|tt|ll|rr|pp|dd',
+      words: [['beginning', 'The beginning of the book was exciting.'], ['forgotten', 'I have forgotten my lunch.'], ['travelled', 'We travelled to Perth by plane.'], ['cancelled', 'The game was cancelled because of rain.'], ['preferred', 'She preferred the blue one.'], ['occurred', 'The accident occurred at night.'], ['regretted', 'He regretted eating so much cake.'], ['admitted', 'The boy admitted he broke the window.'], ['equipped', 'The car is equipped with a spare tyre.'], ['committed', 'The team was committed to winning.'], ['forbidden', 'Running near the pool is forbidden.']],
+    },
+    {
+      id: 'y5-tricky', title: 'Tricky words', tip: 'Look carefully at the tricky part, say it in a funny way (veg-e-table), then cover it and write.',
+      words: [['definitely', 'I will definitely be there.', 'ite'], ['environment', 'We must look after the environment.', 'nm'], ['government', 'The government builds roads and schools.', 'nm'], ['vegetable', 'Carrot is my favourite vegetable.', 'eta'], ['temperature', 'The temperature reached 40 degrees.', 'era'], ['especially', 'I love fruit, especially mangoes.', 'ecial'], ['restaurant', 'We ate at a Thai restaurant.', 'aur'], ['medicine', 'Take your medicine after dinner.', 'ici'], ['immediately', 'Come inside immediately!', 'mm'], ['occasion', 'A birthday is a special occasion.', 'cc'], ['interrupt', 'Please don\'t interrupt me.', 'rr']],
+    },
+  ],
+  6: [
+    {
+      id: 'y6-greek', title: 'Greek roots', tip: 'Many science words are built from Greek parts: tele (far), photo (light), graph (write), micro (small), scope (look), phone (sound), bio (life), geo (earth), therm (heat).', focus: 'tele|photo|graph|micro|scope|phone|bio|geo|therm',
+      words: [['telephone', 'The telephone rang during dinner.'], ['telescope', 'We looked at the moon through a telescope.'], ['photograph', 'Mum took a photograph of us at the beach.'], ['paragraph', 'Start a new paragraph for a new idea.'], ['microscope', 'We looked at an ant under the microscope.'], ['microphone', 'The singer held the microphone.'], ['biology', 'Biology is the study of living things.'], ['geography', 'In geography we learnt about rivers.'], ['thermometer', 'The thermometer said it was hot.'], ['periscope', 'The captain looked through the periscope.']],
+    },
+    {
+      id: 'y6-latin', title: 'Latin roots', tip: 'port (carry), struct (build), dict (say), rupt (break), spect (look). Find the root, then add the parts around it.', focus: 'port|struct|dict|rupt|spect',
+      words: [['transport', 'Trains are a fast way to transport goods.'], ['export', 'Farmers export wheat to other countries.'], ['portable', 'A laptop is a portable computer.'], ['structure', 'The bridge is a strong structure.'], ['construct', 'They will construct a new school.'], ['dictionary', 'Look up the word in a dictionary.'], ['predict', 'Can you predict the ending of the story?'], ['erupt', 'The volcano could erupt at any time.'], ['bankrupt', 'The shop went bankrupt and closed.'], ['inspect', 'The vet will inspect the horse.'], ['spectator', 'Every spectator cheered at the final.']],
+    },
+    {
+      id: 'y6-ious-eous', title: '-ious and -eous', tip: 'Both say "us". After a soft g it is -eous, to keep the g soft: gorgeous, courageous. Most others are -ious: delicious, precious.', focus: 'ious$|eous$',
+      words: [['delicious', 'The pavlova was delicious.'], ['precious', 'The necklace is very precious to her.'], ['suspicious', 'The dog was suspicious of the stranger.'], ['ambitious', 'He is ambitious and works hard.'], ['anxious', 'I felt anxious before my test.'], ['obvious', 'The answer was obvious.'], ['conscious', 'Be conscious of how much water you use.'], ['gorgeous', 'What a gorgeous sunset.'], ['courageous', 'The courageous lifesaver swam out to help.'], ['outrageous', 'The price of the shoes was outrageous.']],
+    },
+    {
+      id: 'y6-cial-tial', title: '-cial and -tial', tip: 'Both say "shul". After a vowel it is usually -cial (special, official); after a consonant usually -tial (essential, partial). Initial and financial break the rule.', focus: 'cial$|tial$',
+      words: [['special', 'Today is a special day.'], ['official', 'The official blew the whistle.'], ['social', 'Ants are social insects.'], ['crucial', 'This goal is crucial to win the match.'], ['artificial', 'The pitch is made of artificial grass.'], ['essential', 'Water is essential for life.'], ['partial', 'There was a partial eclipse of the sun.'], ['potential', 'She has the potential to be a great swimmer.'], ['confidential', 'The letter was confidential.'], ['initial', 'Write your initial at the bottom.'], ['financial', 'The bank gives financial advice.']],
+    },
+    {
+      id: 'y6-not-prefixes', title: 'Prefixes il-, im-, ir- and in-', tip: 'These all mean "not". Use il- before l (illegal), im- before m or p (impossible), ir- before r (irregular). That is why some of these words have a double letter.', focus: '^il|^im|^ir|^in',
+      words: [['illegal', 'It is illegal to drive without a licence.'], ['illegible', 'His messy writing was illegible.'], ['illogical', 'That answer is illogical.'], ['immature', 'It was immature to laugh at her.'], ['impossible', 'Nothing is impossible if you try.'], ['impatient', 'The children were impatient for lunch.'], ['imperfect', 'The vase was imperfect but still pretty.'], ['irregular', 'The shape had irregular sides.'], ['irresponsible', 'Leaving the gate open was irresponsible.'], ['incorrect', 'One of the answers was incorrect.'], ['inaccurate', 'The old map was inaccurate.']],
+    },
+    {
+      id: 'y6-hidden-vowels', title: 'Hidden vowels', tip: 'Some vowels go quiet when we say a word quickly. Say it slowly to hear every part: bus-i-ness, cat-e-gor-y, jew-el-ler-y.',
+      words: [['business', 'Her business sells surfboards.', 'usi'], ['category', 'Sort the animals into each category.', 'teg'], ['desperate', 'The thirsty dog was desperate for water.', 'era'], ['frightening', 'The thunder was frightening.', 'ening'], ['interest', 'I have an interest in dinosaurs.', 'ter'], ['miniature', 'He made a miniature train set.', 'ia'], ['parliament', 'Parliament makes the laws in Canberra.', 'ia'], ['marvellous', 'We had a marvellous holiday.', 'ell'], ['jewellery', 'She keeps her jewellery in a box.', 'ell'], ['literature', 'We read some classic literature.', 'era']],
+    },
+    {
+      id: 'y6-pairs', title: 'Tricky pairs', tip: 'Practice and advice are things (nouns); practise and advise are doing words (verbs). Dessert has two s\'s because you always want seconds!',
+      words: [['practice', 'I have netball practice on Tuesday.', 'ce$'], ['practise', 'You need to practise your piano.', 'se$'], ['advice', 'Thanks for the good advice.', 'ce$'], ['advise', 'I advise you to wear a hat.', 'se$'], ['effect', 'The medicine had a good effect.', '^e'], ['affect', 'Rain can affect the game.', '^a'], ['dessert', 'We had ice cream for dessert.', 'ss'], ['desert', 'Camels can live in the desert.', 's'], ['stationary', 'The car was stationary at the lights.', 'ary$'], ['stationery', 'Pens, paper and rulers are stationery.', 'ery$']],
+    },
+    {
+      id: 'y6-plurals', title: 'Plurals of -o and -f words', tip: 'Many words ending in o add -es: potato, potatoes. Music words and short words just add s: pianos, photos. Many words ending in f change to -ves: thief, thieves.', focus: 'oes$|os$|ves$',
+      words: [['potatoes', 'We had roast potatoes for dinner.'], ['tomatoes', 'Grandpa grows tomatoes in his garden.'], ['heroes', 'Firefighters are real heroes.'], ['echoes', 'Our voices made echoes in the cave.'], ['volcanoes', 'Some volcanoes are still active.'], ['pianos', 'The music room has two pianos.'], ['photos', 'We took lots of photos on holiday.'], ['kangaroos', 'We saw kangaroos in the paddock.'], ['thieves', 'The thieves ran away with the jewels.'], ['loaves', 'The baker made ten loaves of bread.'], ['scarves', 'We wore scarves to the footy.']],
+    },
+    {
+      id: 'y6-tricky', title: 'Tricky words', tip: 'These catch out adults too. Look for the double letters and the surprising parts, then cover and write.',
+      words: [['accommodate', 'The hotel can accommodate fifty guests.', 'ccomm'], ['embarrass', 'Please don\'t embarrass me in front of my friends.', 'rrass'], ['rhythm', 'Clap along to the rhythm.', 'h'], ['conscience', 'Let your conscience guide you.', 'sci'], ['guarantee', 'The toaster has a one year guarantee.', 'u'], ['privilege', 'It is a privilege to be captain.', 'leg'], ['queue', 'We waited in the queue for tickets.', 'ueue'], ['sincerely', 'Yours sincerely, Sam.', 'ely'], ['recommend', 'I recommend this book.', 'mm'], ['opportunity', 'This is a great opportunity.', 'pp'], ['exaggerate', 'Don\'t exaggerate, it wasn\'t that big!', 'gg']],
+    },
+  ],
 }
 
 export const PATTERNS: Pattern[] = []
@@ -181,6 +253,8 @@ for (const [yr, ps] of Object.entries(Y)) for (const p of ps) {
 }
 export const WORD: Record<string, SpellWord> = Object.fromEntries(WORDS.map((x) => [x.w, x]))
 export const PATTERN: Record<string, Pattern> = Object.fromEntries(PATTERNS.map((p) => [p.id, p]))
+/** The highest year with word lists */
+export const SPELL_TOP = Math.max(...PATTERNS.map((p) => p.year))
 
 /** Where the tricky part of a word is, for highlighting: [start, end) or null. */
 export function focusRange(x: SpellWord): [number, number] | null {

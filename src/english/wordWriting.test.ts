@@ -60,6 +60,14 @@ describe('reading a whole written word', () => {
     expect(ok / WORDS.length).toBeGreaterThan(0.95)
     expect(mid / all).toBeGreaterThan(0.8)
   })
+  it('reads a word started with a capital, or written all in capitals, as the word', () => {
+    const rnd = seeded(5), ws = WORDS.filter((x) => !x.w.includes('\'')).map((x) => x.w)
+    for (const caps of ['first', 'all'] as const) {
+      let ok = 0
+      for (const w of ws) if (readWord(writeWord(w, rnd, 0.3, 1, caps), w, PAGE_LINES).text === w) ok++
+      expect(ok / ws.length, caps).toBeGreaterThan(0.97)
+    }
+  })
   it('still shows a spelling mistake: a letter missing, an extra one, or the wrong ones', () => {
     const rnd = seeded(9)
     for (const [wrote, want] of [['frg', 'frog'], ['frogg', 'frog'], ['becuase', 'because'], ['freind', 'friend'], ['dont', 'don\'t'], ['sed', 'said']]) {

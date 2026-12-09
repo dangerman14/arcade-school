@@ -12,7 +12,7 @@ export interface SkillState {
   slow?: number
   /** correct answers in a row */
   streak: number
-  /** wrong answers in a row */
+  /** wrong answers in a row (an answer that ran out of time counts half) */
   miss: number
   mastered: boolean
   /** spaced-review stage once mastered */
@@ -51,7 +51,11 @@ export function rightRate(correct: number, seen: number, slow = 0): string {
   return `${pc(correct)} right${slow ? ` · ${pc(slow)} out of time` : ''}`
 }
 
-export function record(prev: SkillState | undefined, correct: boolean, now = Date.now()): { state: SkillState; events: LearnEvent[] } {
+/**
+ * Update a skill after an answer. `slow`: it ran out of time, which says less than a wrong answer (the child may
+ * know it but not yet quickly), so it costs half as much mastery and counts half a miss toward an easier stage.
+ */
+export function record(prev: SkillState | undefined, correct: boolean, now = Date.now(), slow = false): { state: SkillState; events: LearnEvent[] } {
   const s: SkillState = { ...(prev ?? newState()) }
   const events: LearnEvent[] = []
   s.seen++
@@ -65,9 +69,9 @@ export function record(prev: SkillState | undefined, correct: boolean, now = Dat
     if (!s.mastered && s.tier === 3 && s.m >= 0.85) { s.mastered = true; s.stage = 0; s.due = now + REVIEW_DAYS[0] * DAY; events.push('mastered') }
     else if (s.mastered && s.due !== null && s.due <= now) { s.stage = Math.min(s.stage + 1, REVIEW_DAYS.length - 1); s.due = now + REVIEW_DAYS[s.stage] * DAY; events.push('reviewed') }
   } else {
-    s.miss++
+    s.miss += slow ? 0.5 : 1
     s.streak = 0
-    s.m = Math.max(0, s.m - s.m * 0.2)
+    s.m = Math.max(0, s.m - s.m * (slow ? 0.1 : 0.2))
     if (s.tier > 1 && s.miss >= 2) { s.tier = (s.tier - 1) as Tier; s.miss = 0; events.push('tierDown') }
     if (s.mastered && s.m < 0.6) { s.mastered = false; s.due = null; events.push('slipped') }
     else if (s.mastered) { s.stage = 0; s.due = now + DAY }
@@ -89,6 +93,19 @@ const prereqsOk = (sk: Skill, st: States, wy: number) =>
   })
 
 export interface Pick { skill: Skill; tier: Tier; why: 'focus' | 'review' | 'warmup' | 'fix' }
+
+/**
+ * Skills the child often runs out of time on: at least `min` answers out of time and 15% of all answers, the slowest
+ * share first. These are the ones a speed round helps (the child may know them but not yet quickly).
+ */
+export function slowSkills(st: States, all: Skill[] = SKILLS, min = 2): Skill[] {
+  const share = (s: Skill) => { const k = st[s.id]; return k?.seen ? (k.slow ?? 0) / k.seen : 0 }
+  return all.filter((s) => (st[s.id]?.slow ?? 0) >= min && share(s) >= 0.15).sort((a, b) => share(b) - share(a))
+}
+
+/** Best times in speed rounds, per skill, in ms for a whole round */
+export interface SpeedState { kind: 'speed'; best: Record<string, number> }
+export const SPEED_KEY = 'speed'
 
 /**
  * The 3 skills the child is currently building at their working year. Skills a parent asked to practise

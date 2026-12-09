@@ -20,7 +20,7 @@ describe('spelling word lists', () => {
     for (const x of WORDS) expect(focusRange(x), `${x.w} /${x.focus}/`).not.toBe(null)
   })
   it('each year has lists, and each list has words', () => {
-    for (const y of [1, 2, 3, 4]) expect(PATTERNS.filter((p) => p.year === y).length).toBeGreaterThan(5)
+    for (const y of [1, 2, 3, 4, 5, 6]) expect(PATTERNS.filter((p) => p.year === y).length).toBeGreaterThan(5)
     for (const p of PATTERNS) expect(WORDS.filter((w) => w.pattern === p.id).length, p.id).toBeGreaterThanOrEqual(6)
     for (const w of WORDS) expect(PATTERN[w.pattern]).toBeTruthy()
   })

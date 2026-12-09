@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { parseMlp, type MlpJson } from '../lib/mlp'
 import { rasterize, readLetter, setLetterModel, LENIENT } from './handwriting'
-import { LETTER_SHAPES, scribble } from './letterShapes'
+import { LETTER_SHAPES, CAPITAL_SHAPES, scribble } from './letterShapes'
 
 const seeded = (n: number) => () => { n = (n * 16807) % 2147483647; return n / 2147483647 }
 
@@ -43,6 +43,12 @@ describe('reading letters written the way children are taught', () => {
     }
     expect(plain / n).toBeGreaterThan(0.8)
     expect(taken / n, misses.join('')).toBeGreaterThan(0.9)
+  })
+  it('reads capital letters as their small letter', () => {
+    const rnd = seeded(5)
+    let ok = 0, n = 0
+    for (const [ch, s] of Object.entries(CAPITAL_SHAPES)) for (let k = 0; k < 12; k++) { n++; if (readLetter(scribble(s, rnd, 0.4 + rnd() * 1.2))!.top[0].ch === ch) ok++ }
+    expect(ok / n).toBeGreaterThan(0.95)
   })
   it('does not take the expected letter for a clearly different one', () => {
     // a spelling mistake must still show: e written where a was wanted, k for c, and so on

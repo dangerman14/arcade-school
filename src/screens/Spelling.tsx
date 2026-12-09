@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Progress } from '../lib/progress'
 import type { Screen } from '../App'
 import { TopBar } from './Hub'
-import { WORDS, PATTERN, PATTERNS, type SpellWord } from '../english/words'
+import { WORDS, PATTERN, PATTERNS, SPELL_TOP, type SpellWord } from '../english/words'
 import { pickSession, currentList, compare, summary, spellYear, testPassed, testMisses, MASTERED, TEST_SIZE, type Mode, type Pen } from '../english/spelling'
 import { sayTest, sayWord, saySentence, stop, setVoice, VOICES } from '../english/audio'
 import { SpellInput, Spelt, startPen, typed } from './SpellInput'
@@ -240,7 +240,7 @@ function Bank({ p, year, back, start }: { p: Progress; year: number; back: () =>
         <button className="btn ghost" onClick={back}>← Back</button>
       </div>
       <p className="muted">Tap a word to hear it. Tap ★ to add it to My words. Dots show how well each word is learnt.</p>
-      <div className="seg">{[1, 2, 3, 4].map((n) => <button key={n} className={n === y ? 'on' : ''} onClick={() => setY(n)}>Year {n}</button>)}</div>
+      <div className="seg">{Array.from({ length: SPELL_TOP }, (_, k) => k + 1).map((n) => <button key={n} className={n === y ? 'on' : ''} onClick={() => setY(n)}>Year {n}</button>)}</div>
       {lists.map((l) => (
         <div key={l.id} className={`sp-list ${l.id === cur ? 'cur' : ''}`}>
           <div className="sp-lhead">

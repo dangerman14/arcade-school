@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import { sha256, today, type Family, type Store, type Child, type Goal, type Attempt, type AnyState } from '../lib/store'
 import { SKILL, SKILLS } from '../curriculum'
+import type { Skill } from '../curriculum/types'
 import { yearProgress, rightRate, MATHS_KEY, newMathsPrefs, markedKnown, unmarkKnown, type SkillState, type WordState, type MathsPrefs, type SkillSetting } from '../engine/adaptive'
 import { GOAL_METRICS, levelOf, type GoalMetric } from '../engine/rewards'
 import { ChildForm } from './ChildForm'
 import { Avatar } from '../ui/Px'
 import { SPELL_KEY, newSpell, setStar, summary, currentList, passList, type SpellState } from '../english/spelling'
-import { WORD, WORDS, PATTERN } from '../english/words'
+import { WORD, WORDS, PATTERN, SPELL_TOP } from '../english/words'
 import { GRAMMAR, EN_KEY, EN_TOP, newEn, type EnState } from '../english/grammar'
 
 interface Props { fam: Family; store: Store; onBack: () => void; onChanged: () => Promise<void>; onSignOut: () => void; initialTab?: string }
@@ -113,7 +114,7 @@ function Reports({ fam, store }: { fam: Family; store: Store }) {
   )
 }
 
-const STRAND: Record<string, string> = { number: 'Number', algebra: 'Algebra', measurement: 'Measurement', space: 'Shape', statistics: 'Data', probability: 'Chance' }
+const STRAND: Record<string, string> = { number: 'Number', algebra: 'Algebra', measurement: 'Measurement', space: 'Shape', statistics: 'Data', probability: 'Chance', grammar: 'Grammar', punctuation: 'Punctuation' }
 const SETTINGS: [SkillSetting | 'auto', string, string][] = [
   ['auto', 'Auto', 'The app decides when it comes up.'],
   ['known', 'Knows it', 'Counted as mastered and skipped, with the odd quick check. A wrong answer brings it back.'],
@@ -121,29 +122,67 @@ const SETTINGS: [SkillSetting | 'auto', string, string][] = [
   ['hide', 'Not yet', 'Never asked for now, and it does not hold back moving up a year.'],
 ]
 
-/** Maths: the working level, and a parent's say over each skill (knows it, practise more, not yet). */
-function MathsReport({ child, fam, store }: { child: Child; fam: Family; store: Store }) {
-  const [, bump] = useState(0)
-  const [yr, setYr] = useState(child.working_year)
-  const all = (fam.states[child.id] ??= {})
-  const st = all as Record<string, SkillState>
-  const prefs = (all[MATHS_KEY] as MathsPrefs | undefined) ?? newMathsPrefs()
-  const save = (patch: Record<string, AnyState>) => { Object.assign(all, patch); void store.saveStates(child.id, patch); bump((n) => n + 1) }
+/**
+ * A parent's say over each skill of one subject, a year at a time: knows it, practise more, not yet, or auto.
+ * `save` stores the new settings, with the skill states that marking or unmarking "knows it" changes.
+ */
+function SkillSettings({ name, skills, years, level, set, st, save }: {
+  name: string; skills: Skill[]; years: number[]; level: number; set: Record<string, SkillSetting>; st: Record<string, SkillState>
+  save: (set: Record<string, SkillSetting>, states: Record<string, SkillState>) => void
+}) {
+  const [yr, setYr] = useState(level)
   const setTo = (ids: string[], v: SkillSetting | 'auto') => {
-    const set = { ...prefs.set }, patch: Record<string, AnyState> = {}
+    const next = { ...set }, patch: Record<string, SkillState> = {}
     for (const id of ids) {
-      const was = set[id]
-      if (v === 'auto') delete set[id]; else set[id] = v
+      const was = next[id]
+      if (v === 'auto') delete next[id]; else next[id] = v
       if (v === 'known' && was !== 'known') patch[id] = markedKnown(st[id])
       else if (was === 'known' && v !== 'known') patch[id] = unmarkKnown(st[id])
     }
-    save({ ...patch, [MATHS_KEY]: { set } })
+    save(next, patch)
   }
-  const setLevel = (wy: number) => { child.working_year = wy; void store.updateChild(child.id, { working_year: wy }); setYr(wy); bump((n) => n + 1) }
-  const asked = SKILLS.filter((s) => prefs.set[s.id] !== 'hide'), yp = yearProgress(st, child.working_year, asked)
-  const shown = SKILLS.filter((s) => s.year === yr)
-  const count = (y: number) => SKILLS.filter((s) => s.year === y && prefs.set[s.id]).length
+  const shown = skills.filter((s) => s.year === yr)
+  const count = (y: number) => skills.filter((s) => s.year === y && set[s.id]).length
   const progress = (k?: SkillState) => (!k?.seen && !k?.mastered ? <span className="muted">not started</span> : k.mastered ? 'Mastered' : `Stage ${k.tier} of 3 · ${Math.round(k.m * 100)}%${k.seen ? ` · ${rightRate(k.correct, k.seen, k.slow)}` : ''}`)
+  return (
+    <>
+      <div className="seg wrap mset-years">
+        {years.map((y) => <button key={y} className={y === yr ? 'on' : ''} onClick={() => setYr(y)}>Year {y}{y === level ? ' ◀' : ''}{count(y) ? ` (${count(y)} set)` : ''}</button>)}
+      </div>
+      <table className="tbl mset">
+        <thead><tr><th>Year {yr} {name} skill</th><th>Progress</th><th>Setting</th></tr></thead>
+        <tbody>{shown.map((s) => {
+          const v = set[s.id] ?? 'auto'
+          return (
+            <tr key={s.id}>
+              <td>{s.title} <span className="muted small">{STRAND[s.strand] ?? s.strand} · {s.blurb}</span></td>
+              <td>{progress(st[s.id])}</td>
+              <td><div className="seg mini">{SETTINGS.map(([k, label, tip]) => <button key={k} className={v === k ? 'on' : ''} title={tip} onClick={() => setTo([s.id], k)}>{label}</button>)}</div></td>
+            </tr>
+          )
+        })}</tbody>
+      </table>
+      <div className="row">
+        <button className="btn small ghost" onClick={() => setTo(shown.filter((s) => !st[s.id]?.mastered || set[s.id]).map((s) => s.id), 'known')}>Mark all Year {yr} as known</button>
+        <button className="btn small ghost" disabled={!count(yr)} onClick={() => setTo(shown.map((s) => s.id), 'auto')}>Set all Year {yr} back to Auto</button>
+      </div>
+      <p className="muted small">{SETTINGS.slice(1).map(([, label, tip]) => <span key={label}><b>{label}:</b> {tip} </span>)}</p>
+    </>
+  )
+}
+
+/** Maths: the working level, and a parent's say over each skill (knows it, practise more, not yet). */
+function MathsReport({ child, fam, store }: { child: Child; fam: Family; store: Store }) {
+  const [, bump] = useState(0)
+  const all = (fam.states[child.id] ??= {})
+  const st = all as Record<string, SkillState>
+  const prefs = (all[MATHS_KEY] as MathsPrefs | undefined) ?? newMathsPrefs()
+  const save = (set: Record<string, SkillSetting>, states: Record<string, SkillState>) => {
+    const patch: Record<string, AnyState> = { ...states, [MATHS_KEY]: { set } }
+    Object.assign(all, patch); void store.saveStates(child.id, patch); bump((n) => n + 1)
+  }
+  const setLevel = (wy: number) => { child.working_year = wy; void store.updateChild(child.id, { working_year: wy }); bump((n) => n + 1) }
+  const yp = yearProgress(st, child.working_year, SKILLS.filter((s) => prefs.set[s.id] !== 'hide'))
   return (
     <div className="card">
       <h3>Maths</h3>
@@ -156,62 +195,35 @@ function MathsReport({ child, fam, store }: { child: Child; fam: Family; store: 
         <span>{yp.mastered} of {yp.total} Year {child.working_year} skills mastered</span>
       </div>
       <p className="muted small">Games and lessons ask mostly about this year's skills, with some review of earlier ones. It moves up by itself once about 70% of the year is mastered. Ahead in some areas and not others? Set skills one by one below: mark what {child.name} already knows, pick skills from any year to practise, and hold back anything not taught at school yet. (School year is under Children, Edit.)</p>
-      <div className="seg wrap mset-years">
-        {[1, 2, 3, 4, 5, 6, 7, 8].map((y) => <button key={y} className={y === yr ? 'on' : ''} onClick={() => setYr(y)}>Year {y}{y === child.working_year ? ' ◀' : ''}{count(y) ? ` (${count(y)} set)` : ''}</button>)}
-      </div>
-      <table className="tbl mset">
-        <thead><tr><th>Year {yr} skill</th><th>Progress</th><th>Setting</th></tr></thead>
-        <tbody>{shown.map((s) => {
-          const v = prefs.set[s.id] ?? 'auto'
-          return (
-            <tr key={s.id}>
-              <td>{s.title} <span className="muted small">{STRAND[s.strand] ?? s.strand} · {s.blurb}</span></td>
-              <td>{progress(st[s.id])}</td>
-              <td><div className="seg mini">{SETTINGS.map(([k, label, tip]) => <button key={k} className={v === k ? 'on' : ''} title={tip} onClick={() => setTo([s.id], k)}>{label}</button>)}</div></td>
-            </tr>
-          )
-        })}</tbody>
-      </table>
-      <div className="row">
-        <button className="btn small ghost" onClick={() => setTo(shown.filter((s) => !st[s.id]?.mastered || prefs.set[s.id]).map((s) => s.id), 'known')}>Mark all Year {yr} as known</button>
-        <button className="btn small ghost" disabled={!count(yr)} onClick={() => setTo(shown.map((s) => s.id), 'auto')}>Set all Year {yr} back to Auto</button>
-      </div>
-      <p className="muted small">{SETTINGS.slice(1).map(([, label, tip]) => <span key={label}><b>{label}:</b> {tip} </span>)}</p>
+      <SkillSettings key={child.working_year} name="maths" skills={SKILLS} years={[1, 2, 3, 4, 5, 6, 7, 8]} level={child.working_year} set={prefs.set} st={st} save={save} />
     </div>
   )
 }
 
-/** Grammar and punctuation: the English level, and each skill's progress. */
+/** Grammar and punctuation: the English level, and a parent's say over each skill, as for maths. */
 function GrammarReport({ child, fam, store, skills }: { child: Child; fam: Family; store: Store; skills: Record<string, SkillState> }) {
   const [, bump] = useState(0)
-  const en = (fam.states[child.id]?.[EN_KEY] as EnState | undefined) ?? newEn(child.year_level)
-  const setYear = (wy: number) => {
-    const ne: EnState = { ...en, wy }
-    ;(fam.states[child.id] ??= {})[EN_KEY] = ne
-    void store.saveStates(child.id, { [EN_KEY]: ne })
-    bump((n) => n + 1)
+  const all = (fam.states[child.id] ??= {})
+  const en = (all[EN_KEY] as EnState | undefined) ?? newEn(child.year_level), set = en.set ?? {}
+  const put = (ne: EnState, states: Record<string, SkillState> = {}) => {
+    const patch: Record<string, AnyState> = { ...states, [EN_KEY]: ne }
+    Object.assign(all, patch); void store.saveStates(child.id, patch); bump((n) => n + 1)
   }
-  const yp = yearProgress(skills, en.wy, GRAMMAR)
+  const yp = yearProgress(skills, en.wy, GRAMMAR.filter((s) => set[s.id] !== 'hide'))
   const mode = { maths: 'maths only', english: 'English only', mix: 'a mix of maths and English' }[en.subject]
   return (
     <div className="card">
       <h3>Grammar and punctuation</h3>
       <div className="row sp-level">
         <label>English level{' '}
-          <select value={en.wy} onChange={(e) => setYear(+e.target.value)} style={{ width: 'auto' }}>
+          <select value={en.wy} onChange={(e) => put({ ...en, wy: +e.target.value })} style={{ width: 'auto' }}>
             {Array.from({ length: EN_TOP }, (_, i) => i + 1).map((y) => <option key={y} value={y}>Year {y}</option>)}
           </select>
         </label>
         <span>{yp.mastered} of {yp.total} Year {en.wy} skills mastered</span>
       </div>
-      <p className="muted small">The arcade games are set to {mode}. {child.name} can switch between Maths, English and Mix above the games. English plays in Star Blaster, Banner Brawl, Catapult Keep, Sky Hopper and Number Serpent; the others stay maths. About 3 in 10 English questions are "which spelling is right?" about {child.name}'s own spelling words. The level moves up by itself once most of a year is mastered.</p>
-      <table className="tbl">
-        <thead><tr><th>Skill</th><th>Year</th><th>Progress</th></tr></thead>
-        <tbody>{GRAMMAR.filter((s) => s.year <= en.wy + 1).map((s) => {
-          const k = skills[s.id]
-          return <tr key={s.id}><td>{s.title} <span className="muted small">{s.blurb}</span></td><td>{s.year}</td><td>{!k?.seen ? <span className="muted">not started</span> : k.mastered ? 'Mastered' : `Stage ${k.tier} of 3 · ${Math.round(k.m * 100)}% · ${rightRate(k.correct, k.seen, k.slow)}`}</td></tr>
-        })}</tbody>
-      </table>
+      <p className="muted small">The arcade games are set to {mode}. {child.name} can switch between Maths, English and Mix above the games. English plays in Star Blaster, Banner Brawl, Catapult Keep, Sky Hopper and Number Serpent; the others stay maths. About 3 in 10 English questions are "which spelling is right?" about {child.name}'s own spelling words. The level moves up by itself once most of a year is mastered; set skills one by one below, as for maths.</p>
+      <SkillSettings key={en.wy} name="English" skills={GRAMMAR} years={Array.from({ length: EN_TOP }, (_, i) => i + 1)} level={en.wy} set={set} st={skills} save={(s, states) => put({ ...en, set: s }, states)} />
     </div>
   )
 }
@@ -228,7 +240,7 @@ function SpellReport({ child, fam, store }: { child: Child; fam: Family; store: 
     bump((n) => n + 1)
   }
   const star = (w: string, on: boolean) => save(setStar(sp, w, on))
-  const school = Math.max(1, Math.min(4, child.year_level)), cur = PATTERN[currentList(sp, child.year_level)]
+  const school = Math.max(1, Math.min(SPELL_TOP, child.year_level)), cur = PATTERN[currentList(sp, child.year_level)]
   const starred = Object.entries(sp.w).filter(([w, p]) => p.star && WORD[w]).map(([w]) => w)
   const want = add.trim().toLowerCase().replace(/’/g, "'"), found = WORD[want]
   return (
@@ -243,7 +255,7 @@ function SpellReport({ child, fam, store }: { child: Child; fam: Family; store: 
         <label>Spelling level{' '}
           <select value={sp.year ?? ''} onChange={(e) => save({ ...sp, year: e.target.value ? +e.target.value : undefined, list: undefined })} style={{ width: 'auto' }}>
             <option value="">School year (Year {school})</option>
-            {[1, 2, 3, 4].map((y) => <option key={y} value={y}>Year {y} words</option>)}
+            {Array.from({ length: SPELL_TOP }, (_, k) => k + 1).map((y) => <option key={y} value={y}>Year {y} words</option>)}
           </select>
         </label>
         <span>Now learning: <b>{cur.title}</b> <span className="muted small">(Year {cur.year})</span></span>

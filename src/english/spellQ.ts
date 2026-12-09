@@ -41,6 +41,9 @@ const SOUNDS_LIKE: Record<string, string[]> = {
   here: ['hear'], hear: ['here'], see: ['sea'], blue: ['blew'], blew: ['blue'], new: ['knew'], knew: ['new'], right: ['write', 'rite'],
   write: ['right', 'rite'], night: ['knight', 'nite'], know: ['no', 'now'], one: ['won', 'wun'], sun: ['son'], tail: ['tale'], week: ['weak'],
   road: ['rode'], off: ['of'], wood: ['would'], would: ['wood'], piece: ['peace'], eight: ['ate'], "it's": ['its'], "we're": ['were'], "you're": ['your'],
+  allowed: ['aloud'], aloud: ['allowed'], passed: ['past'], past: ['passed'], weather: ['whether'], whether: ['weather'], guessed: ['guest'], guest: ['guessed'],
+  "who's": ['whose'], whose: ["who's"], practice: ['practise'], practise: ['practice'], advice: ['advise'], advise: ['advice'], effect: ['affect'], affect: ['effect'],
+  dessert: ['desert'], desert: ['dessert'], stationary: ['stationery'], stationery: ['stationary'], knight: ['night'],
 }
 /** The way children usually get these tricky words wrong. */
 const USUAL: Record<string, string[]> = {
@@ -51,6 +54,8 @@ const USUAL: Record<string, string[]> = {
   undo: ['undoo', 'undew'], redo: ['redoo', 'reedo'], buses: ['buss', 'busez'], off: ['orf', 'ofe'],
   bell: ['bel', 'beel'], lost: ['losst', 'lorst'], sing: ['seng', 'sinng'], song: ['sogn', 'sonng'], "it's": ["its'", "i'ts"],
   "she's": ["sh'es", "she'is"], "can't": ["ca'nt", "cann't"], "won't": ["wo'nt", "wont'"],
+  international: ['internashonal', 'intenational'], construct: ['constuct', 'construkt'], predict: ['pridict', 'predikt'], bankrupt: ['bankrup', 'bankcrupt'],
+  inspect: ['inspeckt', 'enspect'], effect: ['efect', 'effeckt'], affect: ['afect', 'affeckt'], echoes: ['echos', 'ecoes'], rhythm: ['rythm', 'rhythem'],
 }
 
 interface Cand { s: string; at: number; to: number }
@@ -129,21 +134,27 @@ export function gapped(x: SpellWord): { gap: string; capital: boolean } {
   return { gap: x.s.slice(0, at) + '___' + x.s.slice(at + m[2].length), capital: m[2][0] !== m[2][0].toLowerCase() }
 }
 
+/** The longest word a game's answer buttons fit, for "which spelling is right?" */
+export const GAME_WORD_MAX = 11
+
 /**
  * Which of the child's words to ask: starred and still-learning words most, then words due a check, then mastered
- * words now and then, and the words of the list they are on.
+ * words now and then, and the words of the list they are on. Only words up to `max` letters long (for the games'
+ * buttons); if none fits, any short word from the year of the list they are on.
  */
-export function pickWord(s: SpellState, schoolYear: number, rnd = Math.random, day = dayNum()): SpellWord {
+export function pickWord(s: SpellState, schoolYear: number, rnd = Math.random, day = dayNum(), max = Infinity): SpellWord {
   const list = currentList(s, schoolYear)
   const weight = (x: SpellWord) => {
     const p = s.w[x.w]
     if (!p || (!p.n && p.b === 0)) return p?.star ? 4 : x.pattern === list ? 1 : 0
     return (p.star ? 4 : 0) + (p.b < MASTERED ? 3 : 1) + (p.due <= day ? 2 : 0)
   }
-  const ws = WORDS.map((x) => [x, weight(x)] as const).filter(([, n]) => n > 0)
+  const ws = WORDS.filter((x) => x.w.length <= max).map((x) => [x, weight(x)] as const).filter(([, n]) => n > 0)
   let t = rnd() * ws.reduce((a, [, n]) => a + n, 0)
   for (const [x, n] of ws) if ((t -= n) < 0) return x
-  return ws.at(-1)?.[0] ?? WORDS[0]
+  if (ws.length) return ws.at(-1)![0]
+  const yr = PATTERN[list]?.year, short = WORDS.filter((x) => x.w.length <= max && x.year === yr)
+  return short.length ? short[Math.floor(rnd() * short.length)] : WORDS[0]
 }
 
 /** A "which spelling is right?" question about one word, with its sentence written out in full for the feedback. */

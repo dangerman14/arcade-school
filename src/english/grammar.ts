@@ -6,6 +6,7 @@
  */
 import type { Skill, Question, Tier, ClassifyRound, WordProblem, WordStep, YearLevel } from '../curriculum/types'
 import { pick, shuffle } from '../curriculum/util'
+import type { SkillSetting } from '../engine/adaptive'
 
 /* ---------------- word banks (chosen so each word is clearly one kind) ---------------- */
 const NOUNS = ['cat', 'dog', 'tree', 'apple', 'school', 'frog', 'bike', 'bed', 'house', 'book', 'chair', 'shoe', 'bird', 'cake', 'hat', 'boat', 'girl', 'teacher', 'horse', 'river', 'pencil', 'garden']
@@ -326,6 +327,8 @@ export interface EnState {
   wy: number
   /** what the arcade games ask */
   subject: Subject
+  /** a parent's settings for each grammar skill, as for maths (MathsPrefs) */
+  set?: Record<string, SkillSetting>
 }
 export const EN_KEY = 'en'
 export const EN_TOP = 4

@@ -6,12 +6,13 @@ import { focusSkills } from '../engine/adaptive'
 import { GridPaper, gridNumbers, type Kind, type Mode } from '../learn/gridpaper'
 import { speak, ask } from '../games/engine'
 import { TopBar } from './Hub'
-import { GRAMMAR, GRAMMAR_SKILL } from '../english/grammar'
+import { GRAMMAR_SKILL } from '../english/grammar'
+import { Speed } from './Speed'
 
-export type LearnMode = 'lesson' | 'words' | 'grid' | 'english'
+export type LearnMode = 'lesson' | 'words' | 'grid' | 'english' | 'speed'
 
 export function Learn({ p, mode, skillId, go }: { p: Progress; mode: LearnMode; skillId?: string; go: (s: Screen) => void }) {
-  const [m, setM] = useState<LearnMode>(skillId && GRAMMAR_SKILL[skillId] ? 'english' : mode)
+  const [m, setM] = useState<LearnMode>(skillId && GRAMMAR_SKILL[skillId] && mode === 'lesson' ? 'english' : mode)
   const hasGrid = SKILLS.some((s) => s.written && s.year <= Math.max(p.wy, 2))
   return (
     <div className="page learn">
@@ -21,11 +22,13 @@ export function Learn({ p, mode, skillId, go }: { p: Progress; mode: LearnMode; 
         <button className={m === 'english' ? 'on' : ''} onClick={() => setM('english')}>English lesson</button>
         <button className={m === 'words' ? 'on' : ''} onClick={() => setM('words')}>Word problems</button>
         {hasGrid && <button className={m === 'grid' ? 'on' : ''} onClick={() => setM('grid')}>Grid paper</button>}
+        <button className={m === 'speed' ? 'on' : ''} onClick={() => setM('speed')}>⚡ Speed round</button>
       </div>
       {m === 'lesson' && <Lesson key="maths" p={p} skillId={skillId} onGrid={() => setM('grid')} />}
       {m === 'english' && <Lesson key="english" p={p} skillId={skillId} onGrid={() => setM('grid')} english />}
       {m === 'words' && <Coach p={p} />}
       {m === 'grid' && <Grid p={p} />}
+      {m === 'speed' && <Speed p={p} skillId={mode === 'speed' ? skillId : undefined} />}
     </div>
   )
 }
@@ -35,7 +38,7 @@ const LESSON_LEN = 6
 
 /** A short lesson on one skill: maths, or English grammar and punctuation. */
 function Lesson({ p, skillId, onGrid, english }: { p: Progress; skillId?: string; onGrid: () => void; english?: boolean }) {
-  const LOOK = english ? GRAMMAR_SKILL : SKILL, ALL = english ? GRAMMAR : p.mathsSkills(), pin = english ? [] : p.mathsPins(), wy = english ? p.en().wy : p.wy
+  const LOOK = english ? GRAMMAR_SKILL : SKILL, ALL = english ? p.enSkills() : p.mathsSkills(), pin = english ? p.enPins() : p.mathsPins(), wy = english ? p.en().wy : p.wy
   const [sid, setSid] = useState(() => (skillId && LOOK[skillId] ? skillId : focusSkills(p.states, wy, 'choice', ALL, pin)[0]?.id ?? ALL.find((s) => s.year === wy)!.id))
   const skill = LOOK[sid]
   const [phase, setPhase] = useState<'teach' | 'practice' | 'done'>(() => (p.states[sid]?.seen ? 'practice' : 'teach'))

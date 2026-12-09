@@ -1,6 +1,7 @@
 import {
   askPill, X, W, NAVY, SUN, CORAL, TEAL, WHITE, PANEL, clock, shake, spr, ask, bg, TO, TP, pill, heart, fit, wrap, burst, ring, floatT, SFX, shuffle, speak,
   type Game, type GameCtx, type GameInfo,
+  thinkTime,
 } from './engine'
 import type { WordProblem } from '../curriculum'
 
@@ -15,6 +16,8 @@ class Hopper implements Game {
   ROWS = 10; maxH = 3
   /** Seconds allowed per jump on timed levels (0 = untimed), and the time left now. */
   limit = 0; left = 0
+  /** This jump's whole time: the level's time, and more for a bigger sum or a long question */
+  full = 0
   hearts = 3; score = 0; combo = 0; right = 0; asked = 0; first = true; busy = false
   word: WordProblem | null = null; wordClean = true
   msg: { t: string; c: string; life: number } | null = null
@@ -27,8 +30,9 @@ class Hopper implements Game {
     // the even level after each is the same climb against a jump timer.
     const step = Math.ceil(c.level / 2) - 1
     this.ROWS = 10 + Math.min(5, step); this.maxH = this.hearts = step >= 3 ? 2 : 3
-    if (c.level % 2 === 0 && !c.relaxed) this.limit = this.left = Math.max(6, 12 - step)
+    if (c.level % 2 === 0 && !c.relaxed) this.limit = Math.max(6, 12 - step)
     this.rows.push(this.makeRow())
+    this.restart()
   }
   worldY(r: number) { return -r * GAP }
   makeRow(): Row {
@@ -60,12 +64,15 @@ class Hopper implements Game {
       if (this.first) { if (r.skill) this.right++; this.combo++; const pts = 100 + 40 * (this.combo - 1); this.score += pts; floatT('+' + pts, h.x, h.y - 80) } else this.combo = 0
       if (r.skill) this.asked++
       SFX.good(); burst(h.x, h.y, [SUN, TEAL, WHITE], 14, 180)
-      this.row++; this.first = true; this.busy = false; this.left = this.limit
+      this.row++; this.first = true; this.busy = false
       this.camTo = this.worldY(this.row)
       if (this.word && this.row >= this.total) { this.won = clock.t; SFX.win(); ring(h.x, h.y - 40, SUN, 120); this.c.reportWord(this.wordClean); setTimeout(() => this.finish(true), 1600); return }
       this.rows.push(this.makeRow())
+      this.restart()
     }
   }
+  /** Start the jump timer for the row being asked */
+  restart() { this.full = this.limit ? this.limit + thinkTime(this.rows[this.row]?.prompt ?? '') : 0; this.left = this.full }
   crumble() {
     const r = this.rows[this.row], h = this.hero
     const o = r.opts.find((p) => Math.abs(p.x - h.toX) < 5)!
@@ -83,7 +90,7 @@ class Hopper implements Game {
   tooSlow() {
     const r = this.rows[this.row], h = this.hero
     if (this.first && r.skill) { this.c.report(r.skill, false, r.tier!); this.asked++ }
-    this.first = false; this.combo = 0; this.hearts--; this.left = this.limit
+    this.first = false; this.combo = 0; this.hearts--; this.left = this.full
     burst(h.x, h.y - this.cam + 10, ['#8a7a66', '#5d5447', TEAL], 20, 200); SFX.crumble(); shake(8)
     this.msg = { t: `Too slow! ${r.hint}`, c: CORAL, life: 3.5 }
     if (this.hearts <= 0) setTimeout(() => this.finish(false), 900)
@@ -158,7 +165,7 @@ class Hopper implements Game {
       } else {
         pill(cur.prompt, 330, 40, fit(cur.prompt, 32, 440), WHITE, NAVY, 20)
         if (this.limit) {
-          const f = Math.max(0, this.left / this.limit)
+          const f = Math.max(0, this.left / this.full)
           X.fillStyle = NAVY; X.fillRect(210, 76, 240, 14); X.fillStyle = '#3b4560'; X.fillRect(212, 78, 236, 10)
           X.fillStyle = f > 0.35 ? TEAL : CORAL; X.fillRect(212, 78, Math.round(236 * f), 10)
           TP(`${Math.ceil(this.left)}s`, 470, 83, 14, f > 0.35 ? WHITE : CORAL, 'left')

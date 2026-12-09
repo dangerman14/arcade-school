@@ -55,6 +55,8 @@ Spelling and music are planned as further subjects.
   | Splitter Defence | Division and factors |
   | Number Line Archer | Estimating on a number line |
 
+  Timed questions (Banner Brawl, Sky Hopper) allow extra thinking time for bigger sums: about 3 s more for 2-digit + 2-digit, 3 s more again when it needs carrying or borrowing, more for 3-digit, decimals, bigger times tables and long division, and a little for long word problems (at most 10 s extra). Facts and patterns keep the normal countdown. Relaxed mode in the child's settings removes the timers.
+
   Each game has 10 levels. Two- and three-star runs fill a level bar; kids can replay easier levels and parents can set levels from the child's settings.
 
 - **Rewards:** XP, levels and ranks, coins, daily quests and trophies. A locker of skins: avatars, ships, lasers, heroes, serpents, archers and themes.

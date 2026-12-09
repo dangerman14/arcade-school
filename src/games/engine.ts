@@ -316,3 +316,29 @@ export const FIXED = new Map<string, string>()
 export function fixedFor(p: string, fixed: string) { if (FIXED.size > 300) FIXED.clear(); FIXED.set(p, fixed) }
 /** Prompt with its answer filled in, for feedback */
 export const solved = (p: string, a: string) => FIXED.get(p) ?? (p.includes('___') ? p.replace('___', a) : /\?\s*$/.test(p) && !/=\s*\?\s*$/.test(p) ? `${p} ${a}` : p.includes('?') ? p.replace(/\?(?![^?]*\?)/, a) : `${p} = ${a}`)
+
+/**
+ * Extra seconds for a timed question, on top of a game's usual time. A written sum with bigger numbers takes
+ * longer to work out than a fact or a pattern, carrying or borrowing takes longer again, and a long question
+ * takes longer to read. "30, 35, ?, 45" gets none; 34 + 25 gets 3; 47 + 38 gets 6.
+ */
+export function thinkTime(prompt: string): number {
+  let t = Math.max(0, prompt.split(/\s+/).filter(Boolean).length - 6) * 0.35
+  const m = prompt.match(/(\d[\d,]*(?:\.\d+)?)\s*([+\-−×÷])\s*(\d[\d,]*(?:\.\d+)?)/)
+  if (m) {
+    const a = +m[1].replace(/,/g, ''), b = +m[3].replace(/,/g, ''), op = m[2]
+    const len = (n: number) => String(Math.floor(n)).length, la = len(a), lb = len(b)
+    if (/\./.test(m[1] + m[3])) t += 2
+    if (op === '+' || op === '-' || op === '−') {
+      if (Math.min(la, lb) >= 2) t += 3
+      if (Math.max(la, lb) >= 3) t += 2
+      const ia = Math.floor(a), ib = Math.floor(b)
+      // carrying or borrowing, in a sum with a 2-digit number at least (7 + 5 is a fact)
+      if (Math.max(la, lb) >= 2 && (op === '+' ? (ia % 10) + (ib % 10) >= 10 : ia % 10 < ib % 10)) t += 3
+    } else if (op === '×') {
+      if (a > 12 && b > 12) t += 6
+      else if (a > 12 || b > 12) t += 3
+    } else if (a > 144 || b > 12) t += 4
+  }
+  return Math.min(10, t)
+}

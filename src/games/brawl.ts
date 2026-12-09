@@ -1,6 +1,7 @@
 import {
   askPill, X, lv, W, H, NAVY, SUN, CORAL, TEAL, WHITE, CREAM2, PANEL, INK, shake, spr, ask, solved, bg, TO, TP, pill, heart, fit, burst, ring, floatT, SFX, button, inRect, artH, artW, wrap, pstar,
   type Game, type GameCtx, type GameInfo, type TQ,
+  thinkTime,
 } from './engine'
 import { DEF, CAP, ROUNDS, dealCards, applyCard, enemyArmy, plan, apply, outcome, autoOrder, type Unit, type Card, type Act, type Tier } from './brawlcore'
 
@@ -38,6 +39,8 @@ class Brawl implements Game {
   get d() { return lv(this.c) }
   /** Seconds to answer, and the share of it that is the gold zone. */
   get limit() { return this.c.relaxed ? Infinity : Math.max(5, 9.5 - 0.5 * this.d) }
+  /** This question's time: more for a bigger sum, or carrying, or a long question to read */
+  lim = 0
   get goldFrac() { return Math.max(0.35, 0.55 - 0.03 * this.d) }
   say(t: string, c = NAVY, life = 2.5) { this.msg = { t, c, life } }
 
@@ -49,14 +52,14 @@ class Brawl implements Game {
     this.say(this.round === ROUNDS ? 'Final round: the Troll Warlord! Draft your best army.' : this.round === 1 ? 'Answer fast for better cards. Gold zone = gold cards!' : `Round ${this.round}: scout the enemy, then draft.`, this.round === ROUNDS ? CORAL : NAVY, 3.5)
     this.nextQ()
   }
-  nextQ() { this.q = this.c.q(); this.qt = 0; this.ready = 0.7; this.ph = 'q' }
+  nextQ() { this.q = this.c.q(); this.lim = this.limit + thinkTime(this.q.prompt); this.qt = 0; this.ready = 0.7; this.ph = 'q' }
   answer(i: number) {
     if (this.ph !== 'q' || this.ready > 0) return
     const ok = i >= 0 && this.q.choices[i] === this.q.answer
     this.asked++; this.c.report(this.q.skill, ok, this.q.tier)
     if (ok) {
       this.right++
-      this.tier = this.c.relaxed || this.qt <= this.limit * this.goldFrac ? 3 : 2
+      this.tier = this.c.relaxed || this.qt <= this.lim * this.goldFrac ? 3 : 2
       if (this.tier === 3) { this.golds++; this.roundGolds++ }
       SFX.good(); if (this.tier === 3) SFX.coin()
       this.say(`${this.tier === 3 ? 'Gold' : 'Silver'} cards! Pick one.`, TIER_COL[this.tier], 2)
@@ -127,7 +130,7 @@ class Brawl implements Game {
     place(live ? this.battle[0] : this.army, 0); place(live ? this.battle[1] : this.enemy, 1)
     if (this.ph === 'q') {
       if (this.ready > 0) this.ready -= dt
-      else { this.qt += dt; if (this.qt >= this.limit) this.answer(-1) }
+      else { this.qt += dt; if (this.qt >= this.lim) this.answer(-1) }
     }
     if (this.ph === 'battle') {
       const T = 0.95
@@ -268,9 +271,9 @@ class Brawl implements Game {
     // countdown: gold zone first, then silver, then bronze when it runs out
     const bx = 120, bw = 400, by = 394
     X.fillStyle = INK; X.fillRect(bx - 2, by - 2, bw + 4, 14)
-    if (this.limit === Infinity) { X.fillStyle = SUN; X.fillRect(bx, by, bw, 10); TP('Right answers get gold cards', W / 2, by + 5, 11, NAVY) }
+    if (this.lim === Infinity) { X.fillStyle = SUN; X.fillRect(bx, by, bw, 10); TP('Right answers get gold cards', W / 2, by + 5, 11, NAVY) }
     else {
-      const left = Math.max(0, 1 - this.qt / this.limit), g = this.goldFrac, gold = this.qt <= this.limit * g
+      const left = Math.max(0, 1 - this.qt / this.lim), g = this.goldFrac, gold = this.qt <= this.lim * g
       X.fillStyle = '#2a3550'; X.fillRect(bx, by, bw, 10)
       X.fillStyle = gold ? SUN : SILVER; X.fillRect(bx, by, bw * left, 10)
       const gx = bx + bw * (1 - g); X.fillStyle = NAVY; X.fillRect(gx - 1, by - 3, 3, 16)

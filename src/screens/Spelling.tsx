@@ -3,9 +3,9 @@ import type { Progress } from '../lib/progress'
 import type { Screen } from '../App'
 import { TopBar } from './Hub'
 import { WORDS, PATTERN, PATTERNS, focusRange, type SpellWord } from '../english/words'
-import { pickSession, currentList, compare, summary, spellYear, testPassed, testMisses, MASTERED, TEST_SIZE, type Mode } from '../english/spelling'
+import { pickSession, currentList, compare, summary, spellYear, testPassed, testMisses, MASTERED, TEST_SIZE, type Mode, type Pen } from '../english/spelling'
 import { sayTest, sayWord, saySentence, stop, setVoice, VOICES } from '../english/audio'
-import { WritePad } from './WritePad'
+import { WritePad, WordPad } from './WritePad'
 
 /** A touch screen: write words by hand unless the child chose to type */
 const touch = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
@@ -96,8 +96,8 @@ function Practice({ p, year, words, label, test, done, again }: { p: Progress; y
   const [first, setFirst] = useState('')
   const [phase, setPhase] = useState<Phase>('write')
   const [results, setResults] = useState<{ w: string; right: boolean }[]>([])
-  const [hand, setHandS] = useState(() => p.spell().hand ?? touch())
-  const setHand = (h: boolean) => { setHandS(h); p.setSpellHand(h) }
+  const [pen, setPenS] = useState<Pen>(() => { const s = p.spell(); return s.pen ?? (s.hand === false || !touch() ? 'keys' : 'word') })
+  const setPen = (v: Pen) => { setPenS(v); p.setSpellPen(v); setInput('') }
   const x = words[i], finished = i >= words.length
   const passed = !!test && finished && testPassed(results)
   // a list test passed: count the list as learnt, once
@@ -195,13 +195,17 @@ function Practice({ p, year, words, label, test, done, again }: { p: Progress; y
         <>
           <p className="sp-ask">{phase === 'again' ? 'Now cover it up and write it again.' : 'Spell the word you hear.'}</p>
           <div className="seg sp-mode">
-            <button className={hand ? 'on' : ''} onClick={() => setHand(true)}>✍️ Write</button>
-            <button className={hand ? '' : 'on'} onClick={() => setHand(false)}>⌨️ Type</button>
+            {([['word', '✍️ Word'], ['letter', '🔤 Letter'], ['keys', '⌨️ Type']] as const).map(([v, t]) => <button key={v} className={pen === v ? 'on' : ''} onClick={() => setPen(v)}>{t}</button>)}
           </div>
           <div className="sp-boxes" aria-label="Your spelling">
-            {[...x.w].map((_, k) => <span key={k} className={`sp-box ${k === input.length ? 'cur' : ''}`}>{input[k] ?? ''}</span>)}
+            {Array.from({ length: Math.max(x.w.length, input.length) }, (_, k) => <span key={k} className={`sp-box ${k === input.length && pen !== 'word' ? 'cur' : ''} ${k >= x.w.length ? 'extra' : ''}`}>{input[k] ?? ''}</span>)}
           </div>
-          {hand ? (
+          {pen === 'word' ? (
+            <div className="sp-write col">
+              <WordPad key={`${i}-${phase}`} word={x.w} onRead={setInput} />
+              <button className="btn big" disabled={!input} onClick={check}>Check ✓</button>
+            </div>
+          ) : pen === 'letter' ? (
             <div className="sp-write">
               <WritePad expect={x.w[input.length]} full={input.length >= x.w.length} onLetter={press} />
               <div className="sp-write-side">

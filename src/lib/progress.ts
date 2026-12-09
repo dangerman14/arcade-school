@@ -7,7 +7,7 @@ import { xpFor, coinsFor, levelOf, dailyQuests, TROPHIES, QUEST_BONUS, equippedI
 import type { GameCtx, GameResult } from '../games/engine'
 import { skin, fixedFor, type TQ } from '../games/engine'
 import { GAME } from '../games'
-import { SPELL_KEY, newSpell, record as spellRecord, setStar, passList, seenInGame, type SpellState } from '../english/spelling'
+import { SPELL_KEY, newSpell, record as spellRecord, setStar, passList, seenInGame, type SpellState, type Pen } from '../english/spelling'
 import { SPELL_Q, pickWord, spellQuestion } from '../english/spellQ'
 import { PATTERN } from '../english/words'
 import { GRAMMAR, GRAMMAR_SKILL, grammarBoss, EN_KEY, EN_TOP, newEn, type EnState, type Subject } from '../english/grammar'
@@ -197,7 +197,7 @@ export class Progress {
   starWord(word: string, star: boolean) { this.setSpell(setStar(this.spell(), word, star)) }
   setSpellList(id: string | undefined) { this.setSpell({ ...this.spell(), list: id }) }
   setSpellVoice(voice: string) { this.setSpell({ ...this.spell(), voice }) }
-  setSpellHand(hand: boolean) { this.setSpell({ ...this.spell(), hand }) }
+  setSpellPen(pen: Pen) { this.setSpell({ ...this.spell(), pen }) }
   /** A list test passed: the list counts as learnt (apart from words just missed), with a reward. */
   passSpellList(id: string, missed: string[]) {
     this.setSpell(passList(this.spell(), id, missed))

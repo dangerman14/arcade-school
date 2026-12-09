@@ -23,9 +23,13 @@ export interface SpellState {
   year?: number
   /** voice id (see VOICES in audio.ts); otherwise the default */
   voice?: string
-  /** write words by hand on a pad (true) or type them on letter keys (false); otherwise by hand on a touch screen */
+  /** how words are spelt: written whole on a pad, written a letter at a time, or typed on letter keys.
+   *  Otherwise a whole word by hand on a touch screen, typed elsewhere. */
+  pen?: Pen
+  /** older setting, before writing whole words: by hand (a letter at a time) or typed */
   hand?: boolean
 }
+export type Pen = 'word' | 'letter' | 'keys'
 export const SPELL_KEY = 'spell'
 export const MASTERED = 5
 /** A brand-new word spelt right first time goes straight to this box: one more right check, about a week later, masters it. */

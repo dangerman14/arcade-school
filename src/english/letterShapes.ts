@@ -43,6 +43,7 @@ export const LETTER_SHAPES: Record<string, Stroke[]> = {
   x: [line([36, 40], [64, 70]), line([64, 40], [36, 70])],
   y: [line([35, 40], [50, 68]), line([65, 40], [44, 95])],
   z: [line([35, 40], [65, 40], [35, 70], [65, 70])],
+  "'": [line([51, 12], [49, 27])],
 }
 
 /** Other ways children commonly form some letters, used to train the reader alongside the shapes above. */
@@ -66,6 +67,23 @@ export const LETTER_VARIANTS: Record<string, Stroke[][]> = {
   b: [[join(line([35, 10], [35, 70], [35, 55]), arc(50, 55, 15, 15, 180, 540))]],
   p: [[join(line([35, 40], [35, 95], [35, 55]), arc(50, 55, 15, 15, 180, 540))]],
 }
+
+/**
+ * A word written letter after letter on one line, each letter a little different, with `gap` (in x-heights, 30 units)
+ * between them. The page's x-height is 30: the middle line at y 40, the baseline at 70.
+ */
+export function writeWord(word: string, rnd: () => number, gap = 0.35, amount = 1): Stroke[] {
+  const out: Stroke[] = []
+  let cur = 10
+  for (const ch of word) {
+    const ss = scribble(LETTER_SHAPES[ch], rnd, amount)
+    const x0 = Math.min(...ss.flat().map((p) => p[0])), x1 = Math.max(...ss.flat().map((p) => p[0]))
+    for (const s of ss) out.push(s.map(([x, y]) => [x - x0 + cur, y] as [number, number]))
+    cur += x1 - x0 + gap * 30 * (0.7 + rnd() * 0.6)
+  }
+  return out
+}
+export const PAGE_LINES = { xh: 30, mid: 40, base: 70 }
 
 /** A letter's strokes written a little differently: scaled, slanted, turned and wobbly, with a seeded random. */
 export function scribble(strokes: Stroke[], rnd: () => number, amount = 1): Stroke[] {

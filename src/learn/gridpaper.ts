@@ -21,6 +21,8 @@ export interface Cell {
   label: string
   ask: string
   explain: string
+  /** Why the right answer is right, said once it is written (when the sum is checked as you go) */
+  why?: string
   grp?: number
   /**
    * Long multiplication: which part of the sum the box belongs to (1: first row, 2: the tens row, 3: adding them).
@@ -339,7 +341,8 @@ export class Sheet {
         const k = this.cell('carry', {
           exp: carry ? String(carry) : '', label: `carry into the ${place(i)}`, lead: true,
           ask: first ? `${b} doesn't go into ${ad[0]}, so the ${ad[0]} is carried. What small number goes next to the ${d}?` : `What is left over from ${last}? Carry it to the next digit.`,
-          explain: carry ? `${first ? '' : `${left(last)}. `}Write a small ${carry} by the ${d}, so you now divide ${cur}.` : 'Nothing is left over, so nothing to carry here.',
+          explain: carry ? `${first ? `${b} doesn't go into ${ad[0]}, so carry the whole ${ad[0]}: w` : `${left(last)}. W`}rite a small ${carry} by the ${d}, so you now divide ${cur}.` : 'Nothing is left over, so nothing to carry here.',
+          why: first ? `${b} doesn't go into ${ad[0]}, so the ${ad[0]} moves across to the ${d}, making ${cur}.` : `${left(last)}, so the ${carry} left over moves across to the ${d}, making ${cur}.`,
         })
         cr.cells[1 + i] = k
         if (carry) this.order.push(k)
@@ -349,13 +352,14 @@ export class Sheet {
       const t = this.cell('in', {
         exp: String(qd), label: `answer ${place(i)}`, ask: `How many ${b}s go into ${cur}?`,
         explain: `${b} × ${qd} = ${b * qd}${r ? `, with ${r} left over` : ''}, and ${b} × ${qd + 1} = ${b * (qd + 1)} is too big. Write ${qd} on top.`,
+        why: `${cur} ÷ ${b} = ${qd}${r ? ` with ${r} left over` : ''}${r ? (i < n - 1 ? ', which moves across to the next digit' : ', which is the remainder') : ''}.`,
       })
       an.cells[1 + i] = t
       this.order.push(t)
     }
     if (rem) {
       an.cells[n + 1] = { kind: 'op', text: 'r' }
-      const rc = this.cell('in', { exp: String(rem), label: 'remainder', ask: 'There are no digits left. What is left over at the end?', explain: `${left(last)}. Write ${rem} after the r.` })
+      const rc = this.cell('in', { exp: String(rem), label: 'remainder', ask: 'There are no digits left. What is left over at the end?', explain: `${left(last)}. Write ${rem} after the r.`, why: `${left(last)}, and there are no digits left, so ${rem} is the remainder.` })
       an.cells[n + 2] = rc
       this.order.push(rc)
     }
@@ -443,7 +447,7 @@ export class Sheet {
         this.active = nx ?? null; this.msg = nx ? nx.ask : ''
         if (nx && nx.grp === 2) this.crossOut()
       } else this.msg = `That box reads as ${c.val}. ${this.diag(c)}`
-    } else this.msg = good ? 'Looks right. Keep going.' : `That box reads as ${c.val}. Hint: ${c.ask}`
+    } else this.msg = good ? (c.why ? `Right: ${c.why}` : 'Looks right. Keep going.') : `That box reads as ${c.val}. Hint: ${c.ask}`
     this.finish()
     this.cells.forEach((x) => this.paint(x))
     this.ui()

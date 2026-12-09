@@ -143,4 +143,16 @@ describe('Sheet (written methods without drawing)', () => {
     expect(s.order[0].ask).toContain("7 doesn't go into 2")
     solve(s); expect(s.done).toBe(true)
   })
+  it('checked as you go, each right division box says why: 515 ÷ 8 = 64 r 3', () => {
+    const s = new Sheet('live'); s.set('div', 515, 8)
+    const said = s.order.map((c) => { c.val = c.exp; s.judge(c); return s.msg })
+    expect(said.slice(0, 4)).toEqual([
+      "Right: 8 doesn't go into 5, so the 5 moves across to the 1, making 51.",
+      'Right: 51 ÷ 8 = 6 with 3 left over, which moves across to the next digit.',
+      'Right: 8 × 6 = 48, and 51 − 48 = 3, so the 3 left over moves across to the 5, making 35.',
+      'Right: 35 ÷ 8 = 4 with 3 left over, which is the remainder.',
+    ])
+    expect(said[4]).toMatch(/^Solved/)
+    expect(s.order[4].why).toBe('8 × 4 = 32, and 35 − 32 = 3, and there are no digits left, so 3 is the remainder.')
+  })
 })

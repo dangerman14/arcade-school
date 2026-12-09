@@ -51,7 +51,8 @@ export const struck = (f: Fixed) => !!f.by && f.by.val !== null
 /** A top digit that has been lent a ten: written with a small 1 in front, so 1 reads as 11. */
 export const lent = (f: Fixed) => !!f.ten && f.ten.val !== null
 /** A line under a row of the sum; from/to (column indexes, to exclusive) default to the whole width. */
-export type Row = { type: 'carry' | 'num'; cells: (Cell | Fixed | null)[] } | { type: 'line'; from?: number; to?: number }
+/** stack: a carry row stacked on the row below it, its boxes overhanging the boxes there (used in turn, never together) */
+export type Row = { type: 'carry' | 'num'; cells: (Cell | Fixed | null)[]; stack?: boolean } | { type: 'line'; from?: number; to?: number }
 
 let MODEL: Mlp | null = null
 let MODEL_P: Promise<Mlp | null> | null = null
@@ -127,7 +128,7 @@ export class Sheet {
     this.cells.push(c)
     return c
   }
-  protected row(type: 'carry' | 'num'): { type: 'carry' | 'num'; cells: (Cell | Fixed | null)[] } { return { type, cells: Array(this.W).fill(null) } }
+  protected row(type: 'carry' | 'num'): { type: 'carry' | 'num'; cells: (Cell | Fixed | null)[]; stack?: boolean } { return { type, cells: Array(this.W).fill(null) } }
   protected pc = (i: number) => this.W - 1 - i
 
   /** Decimal places: a, b and every box are in units of 10^-dp, and a point column is added. */
@@ -300,7 +301,8 @@ export class Sheet {
     const o2 = this.partial(p2, b1, ad, 1)
     ;[z, ...o2].forEach((c) => (c.grp = 2))
     // this row's carries get their own scratch boxes, on top of the first row's; they appear when the row starts
-    const sr2 = this.row('carry')
+    // stacked on the first row's carry boxes, partly over them: by then those carries are crossed out
+    const sr2 = this.row('carry'); sr2.stack = true
     for (let i = 1; i < ad.length; i++) sr2.cells[this.pc(i)] = this.cell('scratch', { label: 'scratch box for the tens row\'s carries', stage: 2 })
     for (const c of [...o1, ...sr.cells]) if (c && 'id' in c) c.stage = 1
     ;[z, ...o2].forEach((c) => (c.stage = 2))
@@ -519,13 +521,14 @@ export class GridPaper extends Sheet {
     g.style.setProperty('--w', String(this.W))
     this.marked = []
     g.innerHTML = this.rows.map((r) => r.type === 'line' ? `<div class="gl" style="grid-column: ${(r.from ?? 0) + 1} / ${r.to !== undefined ? r.to + 1 : -1}"></div>` : r.cells.map((c) => {
-      if (!c) return `<div class="gc ${r.type}"></div>`
+      const st = r.stack ? ' stack' : ''
+      if (!c) return `<div class="gc ${r.type}${st}"></div>`
       if (c.kind === 'given' || c.kind === 'op') {
         const g = c.by || c.ten ? ` data-g="${this.marked.push(c) - 1}"` : ''
         return `<div class="gc ${r.type} gv${c.kind === 'op' ? ' op' : ''}${c.bar ? ' bstop' : ''}"${g}>${c.ten ? '<i class="ten">1</i>' : ''}<b>${c.text}</b></div>`
       }
       const k = c as Cell
-      return `<div class="gc ${r.type} in${k.kind === 'scratch' ? ' sc' : ''}${k.lead ? ' lead' : ''}" data-id="${k.id}" tabindex="0" role="textbox" aria-label="${k.label}"><canvas></canvas><span></span></div>`
+      return `<div class="gc ${r.type}${st} in${k.kind === 'scratch' ? ' sc' : ''}${k.lead ? ' lead' : ''}" data-id="${k.id}" tabindex="0" role="textbox" aria-label="${k.label}"><canvas></canvas><span></span></div>`
     }).join('')).join('')
     g.querySelectorAll<HTMLElement>('.in').forEach((el) => {
       const c = this.cells[+el.dataset.id!]

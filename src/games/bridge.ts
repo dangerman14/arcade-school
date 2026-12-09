@@ -5,6 +5,8 @@ import {
 import { Sheet, readDigit, loadDigits, digitsReady, gridNumbers, struck, lent, type Cell, type Kind, type Mode, type Fixed as GridFixed } from '../learn/gridpaper'
 
 const ROUNDS = 3
+/** A stacked carry row moves the rows below down by this share of its height: the rest overhangs */
+const STACK = 0.68
 /** A written method is guided box by box for its first goes, whatever the level. */
 export const GUIDED_GOES = 2
 /** Where the grid paper starts: with the whole canyon showing, and at most this high up while writing */
@@ -15,7 +17,7 @@ const PAPER = '#f3ead6', GRIDLINE = '#e2d6bb', PEN = '#1d2a5f'
 const ROCK = '#7a4530', ROCK_DK = '#5a3122', ROCK_LT = '#b8693f', STONE = '#a2988a'
 const CHECK = { x: 516, y: 424, w: 112, h: 40 }
 
-interface Box { c: Cell; x: number; y: number; w: number; h: number; col: number; small: boolean }
+interface Box { c: Cell; x: number; y: number; w: number; h: number; col: number; small: boolean; top?: boolean }
 /** The colour of the child's own writing, for regrouping marks */
 const PENCIL = '#1d2a5f'
 interface Fixed { x: number; y: number; text: string; op: boolean; h: number; bar?: boolean; w?: number; f?: GridFixed }
@@ -136,7 +138,8 @@ class Bridge implements Game {
 
   /* ---------- layout: the sheet's rows become boxes on the paper ---------- */
   layout() {
-    const s = this.sheet, U = s.rows.reduce((u, r) => u + (r.type === 'line' ? 0.2 : r.type === 'carry' ? 0.62 : 1), 0)
+    // a stacked carry row takes only part of its height: its boxes overhang the carry boxes below
+    const s = this.sheet, U = s.rows.reduce((u, r) => u + (r.type === 'line' ? 0.2 : r.type === 'carry' ? (r.stack ? 0.62 * STACK : 0.62) : 1), 0)
     // the canyon shrinks as far as it needs to (down to a strip) so the boxes can be big
     // checking at the end: keep the sum clear of the Check button in the bottom right corner
     const end = s.mode === 'end', room = end ? 450 : 520, mid = end ? 262 : W / 2
@@ -155,10 +158,12 @@ class Bridge implements Game {
         if ('kind' in k && (k.kind === 'given' || k.kind === 'op')) { this.fixed.push({ x: cx + cs / 2, y: y + rh / 2, text: String(k.text), op: k.kind === 'op', h: rh, bar: k.bar, w: cs, f: k }); return }
         // a carried digit in short division sits up and in front of the next digit, as it is written on paper
         const c = k as Cell, w = small ? cs * 0.62 : cs - 6, h = rh - (small ? 4 : 6), lead = c.lead ? cs * 0.36 : 0
-        this.boxes.push({ c, x: cx + (cs - w) / 2 - lead, y: y + (rh - h) / 2 + lead * 0.45, w, h, col: j, small })
+        this.boxes.push({ c, x: cx + (cs - w) / 2 - lead + (r.stack ? w * 0.28 : 0), y: y + (rh - h) / 2 + lead * 0.45, w, h, col: j, small, top: r.stack })
       })
-      y += rh
+      y += r.stack ? rh * STACK : rh
     }
+    // stacked boxes are drawn last, over the boxes they overhang (and taps find them first)
+    this.boxes.sort((a, b) => Number(!!a.top) - Number(!!b.top))
     const orderIds = new Set(s.order.map((c) => c.id))
     this.cols = [...new Set(this.boxes.filter((b) => orderIds.has(b.c.id)).map((b) => b.col))].sort((a, b) => a - b)
   }
@@ -375,7 +380,7 @@ class Bridge implements Game {
   }
 
   /* ---------- input ---------- */
-  boxAt(x: number, y: number) { return this.boxes.find((b) => x >= b.x - 4 && x <= b.x + b.w + 4 && y >= b.y - 4 && y <= b.y + b.h + 4) }
+  boxAt(x: number, y: number) { return this.boxes.findLast((b) => !this.sheet.hidden(b.c) && x >= b.x - 4 && x <= b.x + b.w + 4 && y >= b.y - 4 && y <= b.y + b.h + 4) }
   tap(x: number, y0: number) {
     if (this.ph !== 'write') return
     // the buttons stay put; the boxes are where the paper is now

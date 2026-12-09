@@ -301,6 +301,14 @@ label.check input { width: 22px; min-height: 22px; }
 .sp-key { width: 58px; height: 60px; background: var(--panel2); border: 3px solid var(--ink); box-shadow: inset 0 -4px 0 rgba(0,0,0,.3); font: 34px/1 var(--px); color: var(--cream); }
 .sp-key:active { transform: translateY(2px); }
 .sp-key.wide { width: 96px; font-size: 26px; }
+.sp-mode { display: flex; justify-content: center; margin: 0 0 4px; }
+.sp-write { display: flex; gap: 14px; justify-content: center; align-items: flex-start; flex-wrap: wrap; }
+.sp-pad { position: relative; width: min(340px, 86vw); }
+.sp-pad-c { display: block; width: 100%; aspect-ratio: 1 / 0.82; border: 3px solid var(--ink); touch-action: none; cursor: crosshair; }
+.sp-pad-x { position: absolute; top: 6px; right: 6px; width: 40px; height: 40px; background: var(--panel2); border: 2px solid var(--ink); color: var(--cream); font-size: 18px; }
+.sp-pad-note { text-align: center; margin: 6px 0 0; font-size: 15px; color: var(--muted, #a9b4cc); }
+.sp-write-side { display: flex; flex-direction: column; gap: 10px; align-items: stretch; }
+@media (max-width: 600px) { .sp-write-side { flex-direction: row; align-items: center; } .sp-write-side .sp-key { width: 56px; } }
 .sp-feedback { text-align: center; margin-top: 14px; padding: 14px; border: 3px solid var(--ink); background: var(--panel2); }
 .sp-feedback.ok { border-color: var(--teal); } .sp-feedback.bad { border-color: var(--coral); }
 .sp-feedback .muted { margin: 4px 0; }

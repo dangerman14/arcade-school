@@ -197,6 +197,7 @@ export class Progress {
   starWord(word: string, star: boolean) { this.setSpell(setStar(this.spell(), word, star)) }
   setSpellList(id: string | undefined) { this.setSpell({ ...this.spell(), list: id }) }
   setSpellVoice(voice: string) { this.setSpell({ ...this.spell(), voice }) }
+  setSpellHand(hand: boolean) { this.setSpell({ ...this.spell(), hand }) }
   /** A list test passed: the list counts as learnt (apart from words just missed), with a reward. */
   passSpellList(id: string, missed: string[]) {
     this.setSpell(passList(this.spell(), id, missed))

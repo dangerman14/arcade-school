@@ -1,6 +1,8 @@
 /* Handwriting grid paper for written methods: column addition, subtraction (with regrouping) and long multiplication.
    Each input box is a tiny canvas; strokes are read by an on-device digit recogniser (digits.json). */
 
+import { loadMlp, probabilities, type Mlp } from '../lib/mlp'
+
 const PL = ['ones', 'tens', 'hundreds', 'thousands', 'ten thousands']
 const PS = ['one', 'ten', 'hundred', 'thousand', 'ten thousand']
 const DPL = ['tenths', 'hundredths'], DPS = ['tenth', 'hundredth']
@@ -32,18 +34,10 @@ export type Fixed = { kind: 'given' | 'op'; text: string | number; bar?: boolean
 /** A line under a row of the sum; from/to (column indexes, to exclusive) default to the whole width. */
 export type Row = { type: 'carry' | 'num'; cells: (Cell | Fixed | null)[] } | { type: 'line'; from?: number; to?: number }
 
-interface Layer { w: Float32Array; b: Float32Array; ni: number; no: number }
-let MODEL: Layer[] | null = null
-let MODEL_P: Promise<Layer[] | null> | null = null
+let MODEL: Mlp | null = null
+let MODEL_P: Promise<Mlp | null> | null = null
 export function loadDigits(url = './digits.json') {
-  return (MODEL_P ??= fetch(url).then((r) => { if (!r.ok) throw new Error('no model'); return r.json() }).then((j: { sizes: number[]; layers: { scale: number; w: string; b: number[] }[] }) => {
-    MODEL = j.layers.map((l, i) => {
-      const bin = atob(l.w), w = new Float32Array(bin.length)
-      for (let k = 0; k < bin.length; k++) { let v = bin.charCodeAt(k); if (v > 127) v -= 256; w[k] = v * l.scale }
-      return { w, b: Float32Array.from(l.b), ni: j.sizes[i], no: j.sizes[i + 1] }
-    })
-    return MODEL
-  }).catch(() => null))
+  return (MODEL_P ??= loadMlp(url, (m) => { MODEL = m }))
 }
 
 const digs = (n: number) => [...String(n)].map(Number).reverse()
@@ -75,15 +69,7 @@ function toInput(strokes: [number, number][][]) {
   return o
 }
 function predict(v: Float32Array) {
-  let h: Float32Array = v
-  MODEL!.forEach((L, li) => {
-    const o = Float32Array.from(L.b)
-    for (let i = 0; i < L.ni; i++) { const a = h[i]; if (!a) continue; const off = i * L.no; for (let j = 0; j < L.no; j++) o[j] += a * L.w[off + j] }
-    if (li < MODEL!.length - 1) for (let j = 0; j < L.no; j++) if (o[j] < 0) o[j] = 0
-    h = o
-  })
-  const m = Math.max(...h), e = [...h].map((z) => Math.exp(z - m)), t = e.reduce((p, q) => p + q, 0)
-  const [a, b] = e.map((q, d) => ({ d, p: q / t })).sort((x, y) => y.p - x.p)
+  const [a, b] = probabilities(MODEL!, v).map((p, d) => ({ d, p })).sort((x, y) => y.p - x.p)
   return { d: a.d, p: a.p, alt: b }
 }
 export interface Reading { d: number; p: number; alt: { d: number; p: number } }

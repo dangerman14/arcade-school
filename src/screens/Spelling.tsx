@@ -5,6 +5,10 @@ import { TopBar } from './Hub'
 import { WORDS, PATTERN, PATTERNS, focusRange, type SpellWord } from '../english/words'
 import { pickSession, currentList, compare, summary, spellYear, testPassed, testMisses, MASTERED, TEST_SIZE, type Mode } from '../english/spelling'
 import { sayTest, sayWord, saySentence, stop, setVoice, VOICES } from '../english/audio'
+import { WritePad } from './WritePad'
+
+/** A touch screen: write words by hand unless the child chose to type */
+const touch = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
 
 type View = { v: 'home' } | { v: 'practice'; words: SpellWord[]; label: string; test?: string } | { v: 'bank' }
 
@@ -92,6 +96,8 @@ function Practice({ p, year, words, label, test, done, again }: { p: Progress; y
   const [first, setFirst] = useState('')
   const [phase, setPhase] = useState<Phase>('write')
   const [results, setResults] = useState<{ w: string; right: boolean }[]>([])
+  const [hand, setHandS] = useState(() => p.spell().hand ?? touch())
+  const setHand = (h: boolean) => { setHandS(h); p.setSpellHand(h) }
   const x = words[i], finished = i >= words.length
   const passed = !!test && finished && testPassed(results)
   // a list test passed: count the list as learnt, once
@@ -188,16 +194,29 @@ function Practice({ p, year, words, label, test, done, again }: { p: Progress; y
       {typing && (
         <>
           <p className="sp-ask">{phase === 'again' ? 'Now cover it up and write it again.' : 'Spell the word you hear.'}</p>
+          <div className="seg sp-mode">
+            <button className={hand ? 'on' : ''} onClick={() => setHand(true)}>✍️ Write</button>
+            <button className={hand ? '' : 'on'} onClick={() => setHand(false)}>⌨️ Type</button>
+          </div>
           <div className="sp-boxes" aria-label="Your spelling">
             {[...x.w].map((_, k) => <span key={k} className={`sp-box ${k === input.length ? 'cur' : ''}`}>{input[k] ?? ''}</span>)}
           </div>
-          <div className="sp-keys">
+          {hand ? (
+            <div className="sp-write">
+              <WritePad expect={x.w[input.length]} full={input.length >= x.w.length} onLetter={press} />
+              <div className="sp-write-side">
+                <button className="sp-key wide" onClick={() => press('back')} aria-label="rub out the last letter">⌫</button>
+                <button className="sp-key" onClick={() => press('\'')} aria-label="apostrophe">'</button>
+                <button className="btn big" disabled={!input} onClick={check}>Check ✓</button>
+              </div>
+            </div>
+          ) : <div className="sp-keys">
             {ROWS.map((r) => <div key={r}>{[...r].map((k) => <button key={k} className="sp-key" onClick={() => press(k)} aria-label={k === '\'' ? 'apostrophe' : k}>{k}</button>)}</div>)}
             <div>
               <button className="sp-key wide" onClick={() => press('back')} aria-label="delete">⌫</button>
               <button className="btn big" disabled={!input} onClick={check}>Check ✓</button>
             </div>
-          </div>
+          </div>}
         </>
       )}
 

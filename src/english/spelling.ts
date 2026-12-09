@@ -23,6 +23,8 @@ export interface SpellState {
   year?: number
   /** voice id (see VOICES in audio.ts); otherwise the default */
   voice?: string
+  /** write words by hand on a pad (true) or type them on letter keys (false); otherwise by hand on a touch screen */
+  hand?: boolean
 }
 export const SPELL_KEY = 'spell'
 export const MASTERED = 5

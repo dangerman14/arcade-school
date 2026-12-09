@@ -14,7 +14,8 @@ Spelling and music are planned as further subjects.
 - **Word problems:** Questions are broken into steps: plan which sum to do, then work it out. Support fades over four levels, from Guided to Solo, as the child solves problems cleanly.
 - **Grid paper:** Column addition, subtraction (with regrouping) and long multiplication. Kids write digits with a finger or stylus and the app recognises them. On a laptop they can type instead.
 - **Spelling, Years 1–4:** 363 words in 36 pattern lists that follow the Australian Curriculum's phonics and spelling progression. Each word and its example sentence is recorded with Inworld TTS.
-  - Kids hear the word, then the sentence, then type the word on letter tiles.
+  - Kids hear the word, then the sentence, then write it by hand or type it on letter tiles (a ✍️ Write / ⌨️ Type switch, Write by default on touch screens).
+  - Writing by hand: one letter at a time on a pad with school handwriting lines. When the pen rests, the letter is read on the device and moves up into the word. The reader (`public/letters.json`, 320 KB, loaded only when needed) is a small network trained on EMNIST's 145,600 handwritten letters plus school-style letters drawn by the app itself. It reads 91% of EMNIST's held-out letters, many of them messy adult capitals. A shape that could be either of two letters (l or i, u or v) is taken as the letter the word needs when the reader gives it at least a 15% chance, but a clearly different letter is read as written, so spelling mistakes still show.
   - A wrong attempt shows which letters were wrong and where letters were missing. The child then covers the word and writes it again.
   - Words come back on a spaced schedule (1, 2, 4, 8 and 16 days). A miss starts the word again. A word spelt right on its very first try only needs one more check, about a week later.
   - Too easy? A list test (up to 8 words, one miss allowed) counts the whole list as learnt and moves on. Parents can also set the spelling level (Year 1–4) and skip a list.
@@ -82,6 +83,7 @@ Without Supabase settings the app runs in **demo mode** and saves to the browser
 | `npm test` | Unit tests. Every generator is checked across all tiers for valid, unique choices. |
 | `npm run build` | Type-check and production build to `dist/` |
 | `npm run spelling:distractors -- <folder>` | Remakes `src/english/misspelt.json`, the wrong spellings offered in the games, from the rules in `src/english/spellQ.ts`. Any that is an everyday English word is dropped, since it could fit the sentence. Everyday words come from the SCOWL lists in the `wordlist-english` npm package. Unpack it (`npm pack wordlist-english && tar xzf wordlist-english-*.tgz`) and pass the `package` folder. Run it only when the word lists or rules change. |
+| `python3 scripts/train_letters.py <emnist-letters.mat> <samples>` | Retrains the handwriting reader into `public/letters.json` (about 4 minutes on 4 cores, numpy and scipy). `<samples>` holds school-style letters made first with `npx tsx scripts/letter_samples.ts <samples>`. `emnist-letters.mat` comes from the EMNIST "Matlab format" download. |
 | `npm run audio:spelling` | Generates any missing spelling clips into `public/audio/maisie/` with Inworld TTS (`npm run audio:spelling -- Matilda inworld-tts-2` for another voice and model), and re-records any clip that comes back cut short (needs ffmpeg for that check). It needs an Inworld key in `INWORLD_KEY` (`key:secret`) and is run only when the word lists change. The key never goes into the site. |
 
 ## Deploy

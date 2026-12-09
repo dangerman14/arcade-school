@@ -20,6 +20,7 @@ Spelling and music are planned as further subjects.
   - Too easy? A list test (up to 8 words, one miss allowed) counts the whole list as learnt and moves on. Parents can also set the spelling level (Year 1–4) and skip a list.
   - Two voices: Maisie (British, the default) and Matilda (Australian). Each voice's clips are in `public/audio/<voice>/`.
   - Kids can star words to put them in "My words". Parents can add any listed word from the report.
+  - The games ask about spelling too: when they play English, about 3 in 10 questions show one of the child's own words in its sentence with a gap ("Which spelling is right?"). Starred and still-learning words come up most. The wrong answers are typical mistakes, such as `jumpt`, `freind`, `becuase` and their / there / they're. Picking the wrong one brings the word back to practise in Spelling that day.
 - **Grammar and punctuation, Years 1–4:** 22 skills from the Australian Curriculum Language strand. They cover:
   - capital letters and end marks
   - nouns, verbs, adjectives, adverbs and prepositions
@@ -80,6 +81,7 @@ Without Supabase settings the app runs in **demo mode** and saves to the browser
 | `npm run dev` | Dev server |
 | `npm test` | Unit tests. Every generator is checked across all tiers for valid, unique choices. |
 | `npm run build` | Type-check and production build to `dist/` |
+| `npm run spelling:distractors -- <folder>` | Remakes `src/english/misspelt.json`, the wrong spellings offered in the games, from the rules in `src/english/spellQ.ts`. Any that is an everyday English word is dropped, since it could fit the sentence. Everyday words come from the SCOWL lists in the `wordlist-english` npm package. Unpack it (`npm pack wordlist-english && tar xzf wordlist-english-*.tgz`) and pass the `package` folder. Run it only when the word lists or rules change. |
 | `npm run audio:spelling` | Generates any missing spelling clips into `public/audio/maisie/` with Inworld TTS (`npm run audio:spelling -- Matilda inworld-tts-2` for another voice and model), and re-records any clip that comes back cut short (needs ffmpeg for that check). It needs an Inworld key in `INWORLD_KEY` (`key:secret`) and is run only when the word lists change. The key never goes into the site. |
 
 ## Deploy

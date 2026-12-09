@@ -7,10 +7,14 @@ import { xpFor, coinsFor, levelOf, dailyQuests, TROPHIES, QUEST_BONUS, equippedI
 import type { GameCtx, GameResult } from '../games/engine'
 import { skin, fixedFor, type TQ } from '../games/engine'
 import { GAME } from '../games'
-import { SPELL_KEY, newSpell, record as spellRecord, setStar, passList, type SpellState } from '../english/spelling'
+import { SPELL_KEY, newSpell, record as spellRecord, setStar, passList, seenInGame, type SpellState } from '../english/spelling'
+import { SPELL_Q, pickWord, spellQuestion } from '../english/spellQ'
 import { PATTERN } from '../english/words'
 import { GRAMMAR, GRAMMAR_SKILL, grammarBoss, EN_KEY, EN_TOP, newEn, type EnState, type Subject } from '../english/grammar'
 import { today, type Child, type Family, type Goal, type Store, type Attempt, type AnyState } from './store'
+
+/** Share of a game's English questions that are "which spelling is right?", about the child's own spelling words */
+const SPELL_SHARE = 0.3
 
 export interface Toast { id: number; kind: 'level' | 'mastered' | 'tier' | 'trophy' | 'quest' | 'goal' | 'year' | 'coins'; text: string; sub?: string }
 
@@ -71,14 +75,20 @@ export class Progress {
 
   /* -------- answers -------- */
   answer(skill: string, correct: boolean, tier: Tier, game: string) {
-    const c = this.child
     const all = (this.fam.states[this.childId] ??= {})
     const prev = all[skill] as SkillState | undefined
     const { state, events } = record(prev ? { ...prev, tier: prev.tier ?? tier } : { ...newBlank(tier) }, correct)
     all[skill] = state
     this.dirtyStates[skill] = state
     this.attempts.push({ child_id: this.childId, skill_id: skill, game, correct, tier })
-    const st = { ...c.stats }
+    this.tally(correct, tier)
+    this.events(skill, events)
+    if (this.attempts.length >= 12) this.save()
+    this.emit()
+  }
+  /** Stats, rewards, quests and goals for one question answered in a game. */
+  private tally(correct: boolean, tier: Tier) {
+    const c = this.child, st = { ...c.stats }
     st.questions = (st.questions ?? 0) + 1
     if (correct) {
       this.combo++
@@ -94,9 +104,6 @@ export class Progress {
     } else this.combo = 0
     c.stats = st
     this.childDirty = true
-    this.events(skill, events)
-    if (this.attempts.length >= 12) this.save()
-    this.emit()
   }
   private events(skill: string, ev: LearnEvent[]) {
     const en = GRAMMAR_SKILL[skill], s = SKILL[skill] ?? en
@@ -143,6 +150,20 @@ export class Progress {
     const q = questionFor(this.states, this.en().wy, 'choice', Math.random, GRAMMAR)
     if (q.fixed) fixedFor(q.prompt, q.fixed)
     return q
+  }
+  /** "Which spelling is right?" about one of the child's spelling words, with its sentence registered for feedback. */
+  private spellQ(): TQ {
+    const q = spellQuestion(pickWord(this.spell(), this.child.year_level))
+    fixedFor(q.prompt, q.fixed!)
+    return { ...q, tier: 1 }
+  }
+  /** A spelling question answered in a game: rewards as for any question, and a wrong pick brings the word back to practise. */
+  private spellSeen(word: string, right: boolean, game: string) {
+    this.attempts.push({ child_id: this.childId, skill_id: SPELL_Q + word, game, correct: right, tier: 1 })
+    this.tally(right, 1)
+    if (!right) { this.setSpell(seenInGame(this.spell(), word, false)); return }
+    if (this.attempts.length >= 12) this.save()
+    this.emit()
   }
   /** A fix-the-sentence boss beaten. */
   private enBoss(clean: boolean) {
@@ -319,14 +340,14 @@ export class Progress {
     const ship = equippedItem(eq, 'ship'), hero = equippedItem(eq, 'hero'), archer = equippedItem(eq, 'archer')
     let enBoss = false
     return {
-      q: () => (this.english(game) ? this.enQ() : questionFor(this.states, this.wy)),
+      q: () => (this.english(game) ? (Math.random() < SPELL_SHARE ? this.spellQ() : this.enQ()) : questionFor(this.states, this.wy)),
       qNumeric: () => questionFor(this.states, this.wy, 'numeric'),
       line: () => lineFor(this.states, this.wy),
       classify: () => (this.english(game) ? classifyFor(this.states, this.en().wy, GRAMMAR) : classifyFor(this.states, this.wy)),
       divisors: () => divisorsFor(this.states, this.wy),
       word: () => { enBoss = this.english(game); return enBoss ? grammarBoss(this.en().wy) : wordProblem(this.band) },
       support: this.word().support,
-      report: (skill, correct, tier) => this.answer(skill, correct, tier, game),
+      report: (skill, correct, tier) => (skill.startsWith(SPELL_Q) ? this.spellSeen(skill.slice(SPELL_Q.length), correct, game) : this.answer(skill, correct, tier, game)),
       reportWord: (clean) => (enBoss ? this.enBoss(clean) : this.wordSolved(clean)),
       skins: {
         ship: skin(ship.sprite!, ship.hue, ship.sat), laser: equippedItem(eq, 'laser').colour!, archer: skin(archer.sprite!, archer.hue, archer.sat),

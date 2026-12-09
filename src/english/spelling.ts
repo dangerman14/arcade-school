@@ -56,6 +56,17 @@ export function record(s: SpellState, word: string, right: boolean, day = dayNum
   else { p.miss++; p.b = 1; p.due = day + 1 }
   return { ...s, w: { ...s.w, [word]: p } }
 }
+/**
+ * A word met in a game's "which spelling is right?" question. Picking out the right spelling is easier than writing
+ * it, so a right answer leaves the word where it is. A wrong one brings it back for practice today, two boxes down
+ * (not below box 1).
+ */
+export function seenInGame(s: SpellState, word: string, right: boolean, day = dayNum()): SpellState {
+  if (right) return s
+  const p: WordProg = { ...(s.w[word] ?? { b: 0, due: day, n: 0, ok: 0, miss: 0 }) }
+  p.miss++; p.b = Math.max(1, p.b - 2); p.due = day
+  return { ...s, w: { ...s.w, [word]: p } }
+}
 export function setStar(s: SpellState, word: string, star: boolean): SpellState {
   const p: WordProg = { ...(s.w[word] ?? { b: 0, due: dayNum(), n: 0, ok: 0, miss: 0 }), star }
   return { ...s, w: { ...s.w, [word]: p } }

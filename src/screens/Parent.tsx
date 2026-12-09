@@ -134,7 +134,7 @@ function GrammarReport({ child, fam, store, skills }: { child: Child; fam: Famil
         </label>
         <span>{yp.mastered} of {yp.total} Year {en.wy} skills mastered</span>
       </div>
-      <p className="muted small">The arcade games are set to {mode}. {child.name} can switch between Maths, English and Mix above the games. English plays in Star Blaster, Banner Brawl, Catapult Keep, Sky Hopper and Number Serpent; the others stay maths. The level moves up by itself once most of a year is mastered.</p>
+      <p className="muted small">The arcade games are set to {mode}. {child.name} can switch between Maths, English and Mix above the games. English plays in Star Blaster, Banner Brawl, Catapult Keep, Sky Hopper and Number Serpent; the others stay maths. About 3 in 10 English questions are "which spelling is right?" about {child.name}'s own spelling words. The level moves up by itself once most of a year is mastered.</p>
       <table className="tbl">
         <thead><tr><th>Skill</th><th>Year</th><th>Progress</th></tr></thead>
         <tbody>{GRAMMAR.filter((s) => s.year <= en.wy + 1).map((s) => {

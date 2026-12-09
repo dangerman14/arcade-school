@@ -56,7 +56,7 @@ class Brawl implements Game {
   answer(i: number) {
     if (this.ph !== 'q' || this.ready > 0) return
     const ok = i >= 0 && this.q.choices[i] === this.q.answer
-    this.asked++; this.c.report(this.q.skill, ok, this.q.tier)
+    this.asked++; this.c.report(this.q.skill, ok, this.q.tier, i < 0)
     if (ok) {
       this.right++
       this.tier = this.c.relaxed || this.qt <= this.lim * this.goldFrac ? 3 : 2

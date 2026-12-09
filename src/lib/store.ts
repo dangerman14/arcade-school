@@ -31,7 +31,8 @@ export interface Goal {
   ends_on: string | null
   achieved_at: string | null
 }
-export interface Attempt { child_id: string; skill_id: string; game: string; correct: boolean; tier: number; ms?: number }
+/** One answer. `slow`: it ran out of time in a timed game (and so is not correct either). */
+export interface Attempt { child_id: string; skill_id: string; game: string; correct: boolean; tier: number; ms?: number; slow?: boolean }
 export type AnyState = SkillState | WordState | SpellState | EnState | MathsPrefs
 export interface Family {
   parent: { name: string; pin_hash: string | null }
@@ -217,7 +218,7 @@ export class CloudStore implements Store {
     const rows = Object.entries(states).map(([skill_id, state]) => ({ child_id: childId, skill_id, state, updated_at: new Date().toISOString() }))
     if (rows.length) this.ok(await this.sb.from('skill_states').upsert(rows))
   }
-  async logAttempts(rows: Attempt[]) { if (rows.length) this.ok(await this.sb.from('attempts').insert(rows)) }
+  async logAttempts(rows: Attempt[]) { if (rows.length) this.ok(await this.sb.from('attempts').insert(rows.map((r) => ({ ...r, slow: !!r.slow })))) }
   async addItem(childId: string, itemId: string) { this.ok(await this.sb.from('inventory').upsert({ child_id: childId, item_id: itemId })) }
   async addTrophy(childId: string, id: string) { this.ok(await this.sb.from('trophies').upsert({ child_id: childId, trophy_id: id })) }
   async saveQuests(childId: string, day: string, quests: Quest[]) { this.ok(await this.sb.from('daily_quests').upsert({ child_id: childId, day, quests })) }
@@ -229,7 +230,7 @@ export class CloudStore implements Store {
   async deleteGoal(id: string) { this.ok(await this.sb.from('goals').delete().eq('id', id)) }
   async recentAttempts(childId: string, days: number) {
     const since = new Date(Date.now() - days * 86_400_000).toISOString()
-    return this.ok(await this.sb.from('attempts').select('child_id,skill_id,game,correct,tier,ms,created_at').eq('child_id', childId).gte('created_at', since).order('created_at', { ascending: false }).limit(2000)) as (Attempt & { created_at: string })[]
+    return this.ok(await this.sb.from('attempts').select('child_id,skill_id,game,correct,tier,ms,slow,created_at').eq('child_id', childId).gte('created_at', since).order('created_at', { ascending: false }).limit(2000)) as (Attempt & { created_at: string })[]
   }
 }
 

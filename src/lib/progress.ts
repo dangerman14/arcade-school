@@ -87,22 +87,24 @@ export class Progress {
   }
 
   /* -------- answers -------- */
-  answer(skill: string, correct: boolean, tier: Tier, game: string) {
+  answer(skill: string, correct: boolean, tier: Tier, game: string, slow = false) {
     const all = (this.fam.states[this.childId] ??= {})
     const prev = all[skill] as SkillState | undefined
     const { state, events } = record(prev ? { ...prev, tier: prev.tier ?? tier } : { ...newBlank(tier) }, correct)
+    if (slow) state.slow = (state.slow ?? 0) + 1
     all[skill] = state
     this.dirtyStates[skill] = state
-    this.attempts.push({ child_id: this.childId, skill_id: skill, game, correct, tier })
-    this.tally(correct, tier)
+    this.attempts.push({ child_id: this.childId, skill_id: skill, game, correct, tier, slow })
+    this.tally(correct, tier, slow)
     this.events(skill, events)
     if (this.attempts.length >= 12) this.save()
     this.emit()
   }
   /** Stats, rewards, quests and goals for one question answered in a game. */
-  private tally(correct: boolean, tier: Tier) {
+  private tally(correct: boolean, tier: Tier, slow = false) {
     const c = this.child, st = { ...c.stats }
     st.questions = (st.questions ?? 0) + 1
+    if (slow) st.slow = (st.slow ?? 0) + 1
     if (correct) {
       this.combo++
       st.correct = (st.correct ?? 0) + 1
@@ -171,9 +173,9 @@ export class Progress {
     return { ...q, tier: 1 }
   }
   /** A spelling question answered in a game: rewards as for any question, and a wrong pick brings the word back to practise. */
-  private spellSeen(word: string, right: boolean, game: string) {
-    this.attempts.push({ child_id: this.childId, skill_id: SPELL_Q + word, game, correct: right, tier: 1 })
-    this.tally(right, 1)
+  private spellSeen(word: string, right: boolean, game: string, slow = false) {
+    this.attempts.push({ child_id: this.childId, skill_id: SPELL_Q + word, game, correct: right, tier: 1, slow })
+    this.tally(right, 1, slow)
     if (!right) { this.setSpell(seenInGame(this.spell(), word, false)); return }
     if (this.attempts.length >= 12) this.save()
     this.emit()
@@ -374,11 +376,11 @@ export class Progress {
       divisors: () => divisorsFor(this.states, this.wy, this.mathsSkills(), this.mathsPins()),
       word: () => { enBoss = this.english(game); return enBoss ? grammarBoss(this.en().wy) : wordProblem(this.band) },
       support: this.word().support,
-      report: (skill, correct, tier) => {
+      report: (skill, correct, tier, slow = false) => {
         const spell = skill.startsWith(SPELL_Q)
         if (correct && (spell || GRAMMAR_SKILL[skill])) this.bonus.right++
-        if (spell) this.spellSeen(skill.slice(SPELL_Q.length), correct, game)
-        else this.answer(skill, correct, tier, game)
+        if (spell) this.spellSeen(skill.slice(SPELL_Q.length), correct, game, slow && !correct)
+        else this.answer(skill, correct, tier, game, slow && !correct)
       },
       reportWord: (clean) => (enBoss ? this.enBoss(clean) : this.wordSolved(clean)),
       skins: {

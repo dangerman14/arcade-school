@@ -57,6 +57,8 @@ Spelling and music are planned as further subjects.
 
   Timed questions (Banner Brawl, Sky Hopper) allow extra thinking time for bigger sums: about 3 s more for 2-digit + 2-digit, 3 s more again when it needs carrying or borrowing, more for 3-digit, decimals, bigger times tables and long division, and a little for long word problems (at most 10 s extra). Facts and patterns keep the normal countdown. Relaxed mode in the child's settings removes the timers.
 
+  A question that runs out of time (Banner Brawl, Sky Hopper, Star Blaster) counts as not right for the adaptive engine, but the reports show it apart: "60% right · 25% out of time" means the other 15% were wrong answers. The parent report shows it all time, per day for the last 7 days, and per skill; the child's skill map shows it per skill too.
+
   Each game has 10 levels. Two- and three-star runs fill a level bar; kids can replay easier levels and parents can set levels from the child's settings.
 
 - **Rewards:** XP, levels and ranks, coins, daily quests and trophies. A locker of skins: avatars, ships, lasers, heroes, serpents, archers and themes.

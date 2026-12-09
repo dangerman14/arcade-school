@@ -8,6 +8,8 @@ export interface SkillState {
   tier: Tier
   seen: number
   correct: number
+  /** answers that ran out of time in a timed game (counted in seen, not in correct) */
+  slow?: number
   /** correct answers in a row */
   streak: number
   /** wrong answers in a row */
@@ -42,6 +44,13 @@ export const unmarkKnown = (prev: SkillState | undefined): SkillState =>
 export type LearnEvent = 'tierUp' | 'tierDown' | 'mastered' | 'reviewed' | 'slipped'
 
 /** Update a skill state after one answer. Returns the new state and anything worth celebrating. */
+/** "70% right", and "· 20% out of time" when some answers ran out of time (the rest were wrong). */
+export function rightRate(correct: number, seen: number, slow = 0): string {
+  if (!seen) return ''
+  const pc = (n: number) => `${Math.round((n / seen) * 100)}%`
+  return `${pc(correct)} right${slow ? ` · ${pc(slow)} out of time` : ''}`
+}
+
 export function record(prev: SkillState | undefined, correct: boolean, now = Date.now()): { state: SkillState; events: LearnEvent[] } {
   const s: SkillState = { ...(prev ?? newState()) }
   const events: LearnEvent[] = []

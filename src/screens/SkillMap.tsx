@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { Progress } from '../lib/progress'
 import type { Screen } from '../App'
 import { SKILLS, YEARS } from '../curriculum'
-import { yearProgress } from '../engine/adaptive'
+import { yearProgress, rightRate } from '../engine/adaptive'
 import { TopBar } from './Hub'
 
 const STRAND: Record<string, string> = { number: 'Number', algebra: 'Algebra', measurement: 'Measurement', space: 'Space', statistics: 'Statistics', probability: 'Probability' }
@@ -40,7 +40,7 @@ export function SkillMap({ p, go }: { p: Progress; go: (s: Screen) => void }) {
               <span className="muted small">{s.blurb}</span>
               <span className="bar"><i style={{ width: `${(x?.m ?? 0) * 100}%` }} /></span>
               <div className="srow">
-                <span className="small">{status}{x?.seen ? ` · ${Math.round((x.correct / x.seen) * 100)}% right` : ''}</span>
+                <span className="small">{status}{x?.seen ? ` · ${rightRate(x.correct, x.seen, x.slow)}` : ''}</span>
                 <button className="btn small ghost" onClick={() => go({ s: 'learn', mode: 'lesson', skill: s.id })}>Practise</button>
               </div>
             </div>

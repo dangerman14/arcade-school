@@ -89,7 +89,7 @@ class Hopper implements Game {
   }
   tooSlow() {
     const r = this.rows[this.row], h = this.hero
-    if (this.first && r.skill) { this.c.report(r.skill, false, r.tier!); this.asked++ }
+    if (this.first && r.skill) { this.c.report(r.skill, false, r.tier!, true); this.asked++ }
     this.first = false; this.combo = 0; this.hearts--; this.left = this.full
     burst(h.x, h.y - this.cam + 10, ['#8a7a66', '#5d5447', TEAL], 20, 200); SFX.crumble(); shake(8)
     this.msg = { t: `Too slow! ${r.hint}`, c: CORAL, life: 3.5 }

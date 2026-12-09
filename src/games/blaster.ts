@@ -138,7 +138,7 @@ class Blaster implements Game {
       this.msg = { t: q.plan ? (q.en ? `It needed: ${q.a}` : `The sum was ${q.a}`) : solved(q.q, q.a), c: CORAL, life: 1.8 }
       shake(10); SFX.bad(); this.combo = 0
       if (this.boss) this.boss.clean = false
-      if (q.skill && this.firstTry) this.c.report(q.skill, false, q.tier!)
+      if (q.skill && this.firstTry) this.c.report(q.skill, false, q.tier!, true)
       if (this.firstTry) this.loseShield()
       if (this.shields > 0) {
         burst(c.x, c.y, [SUN, WHITE], 14, 160); this.al.forEach((o) => (o.flee = true)); this.wait = 1.8

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { sha256, today, type Family, type Store, type Child, type Goal, type Attempt, type AnyState } from '../lib/store'
 import { SKILL, SKILLS } from '../curriculum'
-import { yearProgress, MATHS_KEY, newMathsPrefs, markedKnown, unmarkKnown, type SkillState, type WordState, type MathsPrefs, type SkillSetting } from '../engine/adaptive'
+import { yearProgress, rightRate, MATHS_KEY, newMathsPrefs, markedKnown, unmarkKnown, type SkillState, type WordState, type MathsPrefs, type SkillSetting } from '../engine/adaptive'
 import { GOAL_METRICS, levelOf, type GoalMetric } from '../engine/rewards'
 import { ChildForm } from './ChildForm'
 import { Avatar } from '../ui/Px'
@@ -62,10 +62,10 @@ function Reports({ fam, store }: { fam: Family; store: Store }) {
   const struggling = SKILLS.filter((s) => skills[s.id] && skills[s.id].seen >= 4 && skills[s.id].m < 0.4)
   const learning = SKILLS.filter((s) => skills[s.id] && !skills[s.id].mastered && skills[s.id].seen > 0 && !struggling.includes(s))
   const mastered = SKILLS.filter((s) => skills[s.id]?.mastered)
-  const days: { day: string; n: number; ok: number; mins: Set<string> }[] = []
-  for (let i = 6; i >= 0; i--) { const d = new Date(Date.now() - i * 86_400_000); days.push({ day: d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' }), n: 0, ok: 0, mins: new Set() }) }
+  const days: { day: string; n: number; ok: number; slow: number; mins: Set<string> }[] = []
+  for (let i = 6; i >= 0; i--) { const d = new Date(Date.now() - i * 86_400_000); days.push({ day: d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' }), n: 0, ok: 0, slow: 0, mins: new Set() }) }
   const keyOf = (iso: string) => Math.floor((Date.now() - Date.parse(iso)) / 86_400_000)
-  for (const a of att ?? []) { const k = 6 - keyOf(a.created_at); if (k >= 0 && k < 7) { days[k].n++; if (a.correct) days[k].ok++; days[k].mins.add(a.created_at.slice(0, 16)) } }
+  for (const a of att ?? []) { const k = 6 - keyOf(a.created_at); if (k >= 0 && k < 7) { days[k].n++; if (a.correct) days[k].ok++; if (a.slow) days[k].slow++; days[k].mins.add(a.created_at.slice(0, 16)) } }
   const words = Object.entries(st).filter(([k]) => k.startsWith('words-')).map(([k, v]) => ({ band: k.slice(7), ...(v as WordState) }))
   const lvl = levelOf(c.xp)
   const hidden = ((fam.states[c.id]?.[MATHS_KEY] as MathsPrefs | undefined) ?? newMathsPrefs()).set, yp = yearProgress(skills, c.working_year, SKILLS.filter((s) => hidden[s.id] !== 'hide'))
@@ -78,7 +78,7 @@ function Reports({ fam, store }: { fam: Family; store: Store }) {
         <div className="statrow">
           <div><b>Year {c.working_year}</b><span>working level (school Year {c.year_level})</span></div>
           <div><b>{yp.mastered}/{yp.total}</b><span>Year {c.working_year} skills mastered</span></div>
-          <div><b>{c.stats.questions ? Math.round(((c.stats.correct ?? 0) / c.stats.questions) * 100) : 0}%</b><span>answers right, all time</span></div>
+          <div><b>{c.stats.questions ? Math.round(((c.stats.correct ?? 0) / c.stats.questions) * 100) : 0}%</b><span>answers right, all time{c.stats.slow ? ` (${Math.round((c.stats.slow / c.stats.questions!) * 100)}% ran out of time)` : ''}</span></div>
           <div><b>{c.streak}</b><span>day streak (best {c.best_streak})</span></div>
           <div><b>Lv {lvl.level}</b><span>{c.coins} coins</span></div>
         </div>
@@ -88,18 +88,18 @@ function Reports({ fam, store }: { fam: Family; store: Store }) {
           <h3>Last 7 days</h3>
           {att === null ? <p className="muted">Loading…</p> : (
             <table className="tbl">
-              <thead><tr><th>Day</th><th>Answers</th><th>Right</th><th>Active minutes</th></tr></thead>
-              <tbody>{days.map((d) => <tr key={d.day}><td>{d.day}</td><td>{d.n}</td><td>{d.n ? `${Math.round((d.ok / d.n) * 100)}%` : '–'}</td><td>{d.mins.size || '–'}</td></tr>)}</tbody>
+              <thead><tr><th>Day</th><th>Answers</th><th>Right</th><th>Out of time</th><th>Active minutes</th></tr></thead>
+              <tbody>{days.map((d) => <tr key={d.day}><td>{d.day}</td><td>{d.n}</td><td>{d.n ? `${Math.round((d.ok / d.n) * 100)}%` : '–'}</td><td>{d.slow ? `${Math.round((d.slow / d.n) * 100)}%` : '–'}</td><td>{d.mins.size || '–'}</td></tr>)}</tbody>
             </table>
           )}
-          <p className="muted small">Active minutes counts the minutes in which at least one question was answered.</p>
+          <p className="muted small">Out of time: questions in a timed game (Banner Brawl, Sky Hopper, Star Blaster) that weren't answered before the time ran out. The rest of the answers that weren't right were wrong. Active minutes counts the minutes in which at least one question was answered.</p>
         </div>
         <div className="card">
           <h3>Word problems</h3>
           {words.length === 0 ? <p className="muted">None yet. They come up in Learn, at the end of Star Blaster and at the Sky Hopper summit.</p>
             : words.map((w) => <p key={w.band}><b>Reading band {w.band}:</b> {w.solved} solved, coach at level {5 - w.support} of 4 ({['Guided', 'Steps', 'Planner', 'Solo'][4 - w.support]}).</p>)}
           <h3>Needs a hand</h3>
-          {struggling.length === 0 ? <p className="muted">Nothing stuck right now.</p> : <ul>{struggling.map((s) => <li key={s.id}><b>{s.title}</b> (Year {s.year}): {Math.round((skills[s.id].correct / skills[s.id].seen) * 100)}% right over {skills[s.id].seen} questions. {s.teach[0]}</li>)}</ul>}
+          {struggling.length === 0 ? <p className="muted">Nothing stuck right now.</p> : <ul>{struggling.map((s) => <li key={s.id}><b>{s.title}</b> (Year {s.year}): {rightRate(skills[s.id].correct, skills[s.id].seen, skills[s.id].slow)} over {skills[s.id].seen} questions. {s.teach[0]}</li>)}</ul>}
         </div>
       </div>
       <div className="cols">
@@ -143,7 +143,7 @@ function MathsReport({ child, fam, store }: { child: Child; fam: Family; store: 
   const asked = SKILLS.filter((s) => prefs.set[s.id] !== 'hide'), yp = yearProgress(st, child.working_year, asked)
   const shown = SKILLS.filter((s) => s.year === yr)
   const count = (y: number) => SKILLS.filter((s) => s.year === y && prefs.set[s.id]).length
-  const progress = (k?: SkillState) => (!k?.seen && !k?.mastered ? <span className="muted">not started</span> : k.mastered ? 'Mastered' : `Stage ${k.tier} of 3 · ${Math.round(k.m * 100)}%${k.seen ? ` · ${Math.round((k.correct / k.seen) * 100)}% right` : ''}`)
+  const progress = (k?: SkillState) => (!k?.seen && !k?.mastered ? <span className="muted">not started</span> : k.mastered ? 'Mastered' : `Stage ${k.tier} of 3 · ${Math.round(k.m * 100)}%${k.seen ? ` · ${rightRate(k.correct, k.seen, k.slow)}` : ''}`)
   return (
     <div className="card">
       <h3>Maths</h3>
@@ -209,7 +209,7 @@ function GrammarReport({ child, fam, store, skills }: { child: Child; fam: Famil
         <thead><tr><th>Skill</th><th>Year</th><th>Progress</th></tr></thead>
         <tbody>{GRAMMAR.filter((s) => s.year <= en.wy + 1).map((s) => {
           const k = skills[s.id]
-          return <tr key={s.id}><td>{s.title} <span className="muted small">{s.blurb}</span></td><td>{s.year}</td><td>{!k?.seen ? <span className="muted">not started</span> : k.mastered ? 'Mastered' : `Stage ${k.tier} of 3 · ${Math.round(k.m * 100)}% · ${Math.round((k.correct / k.seen) * 100)}% right`}</td></tr>
+          return <tr key={s.id}><td>{s.title} <span className="muted small">{s.blurb}</span></td><td>{s.year}</td><td>{!k?.seen ? <span className="muted">not started</span> : k.mastered ? 'Mastered' : `Stage ${k.tier} of 3 · ${Math.round(k.m * 100)}% · ${rightRate(k.correct, k.seen, k.slow)}`}</td></tr>
         })}</tbody>
       </table>
     </div>

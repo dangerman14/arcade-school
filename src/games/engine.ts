@@ -264,7 +264,8 @@ export interface GameCtx {
   word(): WordProblem
   /** support level for word problems: 4 = most help */
   support: number
-  report(skill: string, correct: boolean, tier: Tier): void
+  /** `slow`: the question ran out of time (reported as not correct, and counted apart in the reports) */
+  report(skill: string, correct: boolean, tier: Tier, slow?: boolean): void
   reportWord(clean: boolean): void
   skins: GameSkins
   /** gentle mode: no time pressure */

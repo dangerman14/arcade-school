@@ -108,7 +108,7 @@ function Reports({ fam, store }: { fam: Family; store: Store }) {
         <div className="card"><h3>Mastered</h3>{mastered.length ? <ul>{mastered.map((s) => <li key={s.id}>{s.title} <span className="muted small">Y{s.year}</span></li>)}</ul> : <p className="muted">None yet. A skill is mastered after reaching the hardest stage with high accuracy. It then comes back for spaced review.</p>}</div>
       </div>
       <MathsReport key={'m' + c.id} child={c} fam={fam} store={store} />
-      <GrammarReport key={'g' + c.id} child={c} fam={fam} store={store} skills={skills} />
+      <GrammarReport key={'g' + c.id} child={c} fam={fam} store={store} />
       <SpellReport key={c.id} child={c} fam={fam} store={store} />
     </div>
   )
@@ -201,9 +201,10 @@ function MathsReport({ child, fam, store }: { child: Child; fam: Family; store: 
 }
 
 /** Grammar and punctuation: the English level, and a parent's say over each skill, as for maths. */
-function GrammarReport({ child, fam, store, skills }: { child: Child; fam: Family; store: Store; skills: Record<string, SkillState> }) {
+function GrammarReport({ child, fam, store }: { child: Child; fam: Family; store: Store }) {
   const [, bump] = useState(0)
-  const all = (fam.states[child.id] ??= {})
+  // read the states fresh each time: marking a skill as known changes them
+  const all = (fam.states[child.id] ??= {}), skills = all as Record<string, SkillState>
   const en = (all[EN_KEY] as EnState | undefined) ?? newEn(child.year_level), set = en.set ?? {}
   const put = (ne: EnState, states: Record<string, SkillState> = {}) => {
     const patch: Record<string, AnyState> = { ...states, [EN_KEY]: ne }

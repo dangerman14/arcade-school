@@ -71,3 +71,13 @@ describe('speed rounds', () => {
     expect(p.speed().best['y2-add']).toBe(25_000)
   })
 })
+
+describe('written methods in Bridge Builders', () => {
+  it('count how often each one has been finished, so the first goes can be guided', () => {
+    const p = new Progress(store([]), family(), 'k'), g = p.gameCtx('bridge', () => {})
+    expect(g.methodSeen!('div')).toBe(0)
+    g.methodDone!('div'); g.methodDone!('div'); g.methodDone!('mul2')
+    expect([g.methodSeen!('div'), g.methodSeen!('mul2'), g.methodSeen!('add')]).toEqual([2, 1, 0])
+    expect(Object.keys(p.states)).not.toContain('methods')
+  })
+})

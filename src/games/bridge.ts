@@ -5,6 +5,8 @@ import {
 import { Sheet, readDigit, loadDigits, digitsReady, gridNumbers, struck, lent, type Cell, type Kind, type Mode, type Fixed as GridFixed } from '../learn/gridpaper'
 
 const ROUNDS = 3
+/** A written method is guided box by box for its first goes, whatever the level. */
+export const GUIDED_GOES = 2
 /** Where the grid paper starts: with the whole canyon showing, and at most this high up while writing */
 const PAPER_FULL = 204, PAPER_MIN = 124
 /** The biggest box on the paper */
@@ -56,6 +58,14 @@ class Bridge implements Game {
   get d() { return lv(this.c) }
   /** Low levels guide box by box; then each box is checked as you go; at the top, you check at the end. */
   get mode(): Mode { return this.c.relaxed || this.d <= 1 ? 'guided' : this.d <= 3 ? 'live' : 'end' }
+  /** Each written method is new at first: it is guided box by box until it has been done GUIDED_GOES times. */
+  method(k: Kind, t: number) {
+    if (k === 'div') return t === 1 ? 'div' : 'div-r'
+    if (k === 'mul') return t <= 2 ? 'mul1' : 'mul2'
+    if (k === 'add') return t >= 4 ? 'dec-add' : 'add'
+    return t >= 5 ? 'dec-sub' : t === 4 ? 'sub-zeros' : 'sub'
+  }
+  fresh(k: Kind, t: number) { return (this.c.methodSeen?.(this.method(k, t)) ?? GUIDED_GOES) < GUIDED_GOES }
 
   /**
    * Three bridges, chosen by working year; the level adds digits, then the harder written methods:
@@ -88,7 +98,8 @@ class Bridge implements Game {
     this.kind = step.k; this.tier = step.t
     const [a, b, dp] = gridNumbers(this.kind, this.tier)
     this.dp = dp
-    this.sheet = new Sheet(this.mode)
+    const fresh = this.fresh(this.kind, this.tier)
+    this.sheet = new Sheet(fresh ? 'guided' : this.mode)
     this.sheet.solved = (f) => this.solved(f)
     this.sheet.set(this.kind, a, b, dp)
     this.layout()
@@ -98,7 +109,8 @@ class Bridge implements Game {
     this.ph = 'write'; this.pt = 0
     const how = this.kind === 'mul' ? 'Multiply' : this.kind === 'add' ? 'Add' : this.kind === 'div' ? 'Divide' : 'Take away'
     const sum = this.sheet.title.split(' = ')[0]
-    this.note = this.kind === 'div' ? { t: `Bridge ${this.round}: ${sum}. Short division works from the left: answers go on top, and what's left over is carried to the next digit.`, c: NAVY, life: 5 }
+    this.note = fresh && this.mode !== 'guided' ? { t: `Bridge ${this.round}: ${sum}. ${this.c.methodSeen?.(this.method(this.kind, this.tier)) ? 'One more guided go: I' : 'I'}'ll guide you one box at a time.`, c: NAVY, life: 4 }
+      : this.kind === 'div' ? { t: `Bridge ${this.round}: ${sum}. Short division works from the left: answers go on top, and what's left over is carried to the next digit.`, c: NAVY, life: 5 }
       : this.dp ? { t: `Bridge ${this.round}: ${sum}. The decimal points are lined up for you. Start with the hundredths!`, c: NAVY, life: 4 }
       : this.round === 1 ? { t: `${how} on the grid paper: write one digit in each box with your finger. Start with the ones!`, c: NAVY, life: 5 }
       : { t: `Bridge ${this.round}: ${sum}`, c: NAVY, life: 2.5 }
@@ -108,6 +120,7 @@ class Bridge implements Game {
     const s = fixes === 0 ? 3 : fixes <= 2 ? 2 : 1
     this.stars.push(s)
     this.c.report(this.skillFor(this.kind, this.tier), fixes === 0, Math.min(3, this.tier) as 1 | 2 | 3)
+    this.c.methodDone?.(this.method(this.kind, this.tier))
     this.ph = 'deck'; this.pt = 0; this.pen = null; this.pending = null
     SFX.win()
   }

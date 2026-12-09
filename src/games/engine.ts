@@ -267,6 +267,9 @@ export interface GameCtx {
   /** `slow`: the question ran out of time (reported as not correct, and counted apart in the reports) */
   report(skill: string, correct: boolean, tier: Tier, slow?: boolean): void
   reportWord(clean: boolean): void
+  /** How many times the child has finished a written method (Bridge Builders), so the first goes can be guided. */
+  methodSeen?(key: string): number
+  methodDone?(key: string): void
   skins: GameSkins
   /** gentle mode: no time pressure */
   relaxed: boolean

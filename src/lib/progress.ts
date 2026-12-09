@@ -1,6 +1,6 @@
 import { SKILL, SKILLS, bandFor, wordProblem, type Tier, type YearLevel } from '../curriculum'
 import {
-  record, newWordState, recordWord, questionFor, lineFor, classifyFor, divisorsFor, nextWorkingYear, yearProgress, MATHS_KEY, newMathsPrefs, pinned, SPEED_KEY, type MathsPrefs, type SpeedState,
+  record, newWordState, recordWord, questionFor, lineFor, classifyFor, divisorsFor, nextWorkingYear, yearProgress, MATHS_KEY, newMathsPrefs, pinned, SPEED_KEY, METHODS_KEY, type MathsPrefs, type SpeedState, type MethodsState,
   type States, type SkillState, type WordState, type LearnEvent,
 } from '../engine/adaptive'
 import { xpFor, coinsFor, levelOf, dailyQuests, TROPHIES, QUEST_BONUS, equippedItem, MAX_GAME_LEVEL, LEVEL_STARS, type Quest, type QuestKind, type GoalMetric } from '../engine/rewards'
@@ -28,7 +28,7 @@ export const BONUS_COINS = 3 + BONUS_EXTRA
 export interface Toast { id: number; kind: 'level' | 'mastered' | 'tier' | 'trophy' | 'quest' | 'goal' | 'year' | 'coins'; text: string; sub?: string }
 
 /** States that aren't skills: word-problem coaching, spelling and English settings. */
-const isWord = (k: string) => k.startsWith('words-') || k === SPELL_KEY || k === EN_KEY || k === MATHS_KEY || k === SPEED_KEY
+const isWord = (k: string) => k.startsWith('words-') || k === SPELL_KEY || k === EN_KEY || k === MATHS_KEY || k === SPEED_KEY || k === METHODS_KEY
 const yesterday = () => { const d = new Date(Date.now() - 86_400_000); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 
 /** Everything that happens while one child is playing. Mutates the family in place and saves in the background. */
@@ -253,6 +253,12 @@ export class Progress {
     this.lessonDone()
     return was
   }
+  /** Written methods finished in Bridge Builders, by method. */
+  methods(): MethodsState { return (this.fam.states[this.childId]?.[METHODS_KEY] as MethodsState | undefined) ?? { kind: 'methods', done: {} } }
+  methodDone(key: string) {
+    const m = this.methods(), ns: MethodsState = { kind: 'methods', done: { ...m.done, [key]: (m.done[key] ?? 0) + 1 } }
+    ;(this.fam.states[this.childId] ??= {})[METHODS_KEY] = ns; this.dirtyStates[METHODS_KEY] = ns; this.save()
+  }
   lessonDone() { this.child.stats = { ...this.child.stats, lessons: (this.child.stats.lessons ?? 0) + 1 }; this.questAdd('learn', 1); this.childDirty = true; this.save(); this.emit() }
 
   /** The highest level the child has unlocked in one game, from 1. */
@@ -399,6 +405,8 @@ export class Progress {
         if (spell) this.spellSeen(skill.slice(SPELL_Q.length), correct, game, slow && !correct)
         else this.answer(skill, correct, tier, game, slow && !correct)
       },
+      methodSeen: (key) => this.methods().done[key] ?? 0,
+      methodDone: (key) => this.methodDone(key),
       reportWord: (clean) => (enBoss ? this.enBoss(clean) : this.wordSolved(clean)),
       skins: {
         ship: skin(ship.sprite!, ship.hue, ship.sat), laser: equippedItem(eq, 'laser').colour!, archer: skin(archer.sprite!, archer.hue, archer.sat),

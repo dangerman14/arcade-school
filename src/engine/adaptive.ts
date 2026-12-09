@@ -106,6 +106,9 @@ export function slowSkills(st: States, all: Skill[] = SKILLS, min = 2): Skill[] 
 /** Best times in speed rounds, per skill, in ms for a whole round */
 export interface SpeedState { kind: 'speed'; best: Record<string, number> }
 export const SPEED_KEY = 'speed'
+/** How many times each written method (short division, long multiplication, ...) has been finished in Bridge Builders. */
+export interface MethodsState { kind: 'methods'; done: Record<string, number> }
+export const METHODS_KEY = 'methods'
 
 /**
  * The 3 skills the child is currently building at their working year. Skills a parent asked to practise

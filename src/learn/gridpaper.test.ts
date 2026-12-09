@@ -34,7 +34,9 @@ describe('Sheet (written methods without drawing)', () => {
         const last = s.rows[kind === 'div' ? 0 : s.rows.length - 1]
         if (last.type === 'line') throw new Error('no answer row')
         const got = last.cells.map((c) => (!c ? '' : c.kind === 'given' || c.kind === 'op' ? String(c.text) : (c as { exp: string }).exp)).join('')
-        expect(got).toBe(want)
+        // short division: when the divisor doesn't go into the first digit, a 0 goes on top of it
+        expect(kind === 'div' ? got.replace(/^0(?=\d)/, '') : got).toBe(want)
+        if (kind === 'div') expect(got.startsWith('0')).toBe(+String(a)[0] < b)
         expect(s.title.endsWith(`= ${kind === 'div' ? want.replace('r', ' r ') : +want}`)).toBe(true)
         if (dp) for (const r of s.rows) if (r.type === 'num') expect(r.cells[s.W - 1 - dp]).toEqual({ kind: 'given', text: '.' })
       }
@@ -139,20 +141,23 @@ describe('Sheet (written methods without drawing)', () => {
   })
   it('short division where the first digit is too small: 245 ÷ 7 = 35', () => {
     const s = new Sheet('guided'); s.set('div', 245, 7)
-    expect(s.order.map((c) => c.exp)).toEqual(['2', '3', '3', '5'])
-    expect(s.order[0].ask).toContain("7 doesn't go into 2")
+    expect(s.order.map((c) => c.exp)).toEqual(['0', '2', '3', '3', '5'])
+    expect(s.order[0].ask).toBe('How many 7s go into 2?')
+    expect(s.order[0].explain).toContain('so it goes 0 times')
+    expect(s.order[1].ask).toContain('7 went into 2 0 times')
     solve(s); expect(s.done).toBe(true)
   })
   it('checked as you go, each right division box says why: 515 ÷ 8 = 64 r 3', () => {
     const s = new Sheet('live'); s.set('div', 515, 8)
     const said = s.order.map((c) => { c.val = c.exp; s.judge(c); return s.msg })
-    expect(said.slice(0, 4)).toEqual([
-      "Right: 8 doesn't go into 5, so the 5 moves across to the 1, making 51.",
+    expect(said.slice(0, 5)).toEqual([
+      'Right: 5 ÷ 8 = 0 with 5 left over, which moves across to the next digit.',
+      'Right: all of the 5 is left over, so it moves across to the 1, making 51.',
       'Right: 51 ÷ 8 = 6 with 3 left over, which moves across to the next digit.',
       'Right: 8 × 6 = 48, and 51 − 48 = 3, so the 3 left over moves across to the 5, making 35.',
       'Right: 35 ÷ 8 = 4 with 3 left over, which is the remainder.',
     ])
-    expect(said[4]).toMatch(/^Solved/)
-    expect(s.order[4].why).toBe('8 × 4 = 32, and 35 − 32 = 3, and there are no digits left, so 3 is the remainder.')
+    expect(said[5]).toMatch(/^Solved/)
+    expect(s.order[5].why).toBe('8 × 4 = 32, and 35 − 32 = 3, and there are no digits left, so 3 is the remainder.')
   })
 })

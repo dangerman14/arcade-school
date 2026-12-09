@@ -337,21 +337,22 @@ export class Sheet {
     for (let i = 0; i < n; i++) {
       const d = ad[i], cur = carry * 10 + d, qd = Math.floor(cur / b), r = cur - qd * b
       if (i > 0) {
-        const first = !this.order.length // b didn't go into the first digit, so it is carried whole
+        const first = i === 1 && ad[0] < b // b didn't go into the first digit, so all of it is left over
         const k = this.cell('carry', {
           exp: carry ? String(carry) : '', label: `carry into the ${place(i)}`, lead: true,
-          ask: first ? `${b} doesn't go into ${ad[0]}, so the ${ad[0]} is carried. What small number goes next to the ${d}?` : `What is left over from ${last}? Carry it to the next digit.`,
-          explain: carry ? `${first ? `${b} doesn't go into ${ad[0]}, so carry the whole ${ad[0]}: w` : `${left(last)}. W`}rite a small ${carry} by the ${d}, so you now divide ${cur}.` : 'Nothing is left over, so nothing to carry here.',
-          why: first ? `${b} doesn't go into ${ad[0]}, so the ${ad[0]} moves across to the ${d}, making ${cur}.` : `${left(last)}, so the ${carry} left over moves across to the ${d}, making ${cur}.`,
+          ask: first ? `${b} went into ${ad[0]} 0 times, so all of the ${ad[0]} is left over. What small number goes next to the ${d}?` : `What is left over from ${last}? Carry it to the next digit.`,
+          explain: carry ? `${first ? `${b} doesn't go into ${ad[0]}, so all of the ${ad[0]} is left over: w` : `${left(last)}. W`}rite a small ${carry} by the ${d}, so you now divide ${cur}.` : 'Nothing is left over, so nothing to carry here.',
+          why: first ? `all of the ${ad[0]} is left over, so it moves across to the ${d}, making ${cur}.` : `${left(last)}, so the ${carry} left over moves across to the ${d}, making ${cur}.`,
         })
         cr.cells[1 + i] = k
         if (carry) this.order.push(k)
       }
       last = cur; carry = r
-      if (i === 0 && qd === 0) continue // b doesn't go into the first digit: nothing goes on top of it
       const t = this.cell('in', {
         exp: String(qd), label: `answer ${place(i)}`, ask: `How many ${b}s go into ${cur}?`,
-        explain: `${b} × ${qd} = ${b * qd}${r ? `, with ${r} left over` : ''}, and ${b} × ${qd + 1} = ${b * (qd + 1)} is too big. Write ${qd} on top.`,
+        explain: qd === 0 && i === 0
+          ? `${b} is bigger than ${cur}, so it goes 0 times. Write 0 on top (a 0 at the front doesn't change the answer), and all of the ${cur} is left over.`
+          : `${b} × ${qd} = ${b * qd}${r ? `, with ${r} left over` : ''}, and ${b} × ${qd + 1} = ${b * (qd + 1)} is too big. Write ${qd} on top.`,
         why: `${cur} ÷ ${b} = ${qd}${r ? ` with ${r} left over` : ''}${r ? (i < n - 1 ? ', which moves across to the next digit' : ', which is the remainder') : ''}.`,
       })
       an.cells[1 + i] = t

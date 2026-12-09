@@ -30,7 +30,17 @@ export interface Cell {
   timer?: ReturnType<typeof setTimeout>
 }
 /** A printed cell; bar draws the upright of the short-division bracket down its right edge. */
-export type Fixed = { kind: 'given' | 'op'; text: string | number; bar?: boolean }
+export type Fixed = {
+  kind: 'given' | 'op'; text: string | number; bar?: boolean
+  /** Subtraction: crossed out once this box (the digit's new value after it lends) is written */
+  by?: Cell
+  /** Subtraction: a small 1 written in front (it has been lent a ten) once this box is written */
+  ten?: Cell
+}
+/** A top digit crossed out because it lent 1, as on paper. */
+export const struck = (f: Fixed) => !!f.by && f.by.val !== null
+/** A top digit that has been lent a ten: written with a small 1 in front, so 1 reads as 11. */
+export const lent = (f: Fixed) => !!f.ten && f.ten.val !== null
 /** A line under a row of the sum; from/to (column indexes, to exclusive) default to the whole width. */
 export type Row = { type: 'carry' | 'num'; cells: (Cell | Fixed | null)[] } | { type: 'line'; from?: number; to?: number }
 
@@ -203,6 +213,8 @@ export class Sheet {
         })
         lenders.set(j, L)
         cr.cells[this.pc(j)] = L
+        ;(ar.cells[this.pc(j)] as Fixed).by = L
+        if (j === i + 1) (ar.cells[this.pc(i)] as Fixed).ten = L
         this.order.push(L)
         for (let k = j - 1; k > i; k--) {
           top[k] = 9
@@ -213,6 +225,8 @@ export class Sheet {
           })
           lenders.set(k, Z)
           cr.cells[this.pc(k)] = Z
+          ;(ar.cells[this.pc(k)] as Fixed).by = Z
+          if (k === i + 1) (ar.cells[this.pc(i)] as Fixed).ten = Z
           this.order.push(Z)
         }
         top[i] += 10
@@ -422,6 +436,8 @@ export class GridPaper extends Sheet {
   draw: { c: Cell; r: DOMRect; id: number } | null = null
   ro: ResizeObserver
 
+  /** Digits that get crossed out or a small 1, in the order rendered */
+  private marked: Fixed[] = []
   constructor(public root: HTMLElement, public ev: GridEvents, mode: Mode = 'guided') {
     super(mode)
     root.addEventListener('pointerdown', this.onDown)
@@ -448,9 +464,13 @@ export class GridPaper extends Sheet {
   render() {
     const g = this.root
     g.style.setProperty('--w', String(this.W))
+    this.marked = []
     g.innerHTML = this.rows.map((r) => r.type === 'line' ? `<div class="gl" style="grid-column: ${(r.from ?? 0) + 1} / ${r.to !== undefined ? r.to + 1 : -1}"></div>` : r.cells.map((c) => {
       if (!c) return `<div class="gc ${r.type}"></div>`
-      if (c.kind === 'given' || c.kind === 'op') return `<div class="gc ${r.type} gv${c.kind === 'op' ? ' op' : ''}${c.bar ? ' bstop' : ''}">${c.text}</div>`
+      if (c.kind === 'given' || c.kind === 'op') {
+        const g = c.by || c.ten ? ` data-g="${this.marked.push(c) - 1}"` : ''
+        return `<div class="gc ${r.type} gv${c.kind === 'op' ? ' op' : ''}${c.bar ? ' bstop' : ''}"${g}>${c.ten ? '<i class="ten">1</i>' : ''}<b>${c.text}</b></div>`
+      }
       const k = c as Cell
       return `<div class="gc ${r.type} in${k.kind === 'scratch' ? ' sc' : ''}" data-id="${k.id}" tabindex="0" role="textbox" aria-label="${k.label}"><canvas></canvas><span></span></div>`
     }).join('')).join('')
@@ -485,6 +505,14 @@ export class GridPaper extends Sheet {
     c.el.classList.toggle('xd', !!c.x)
     c.el.classList.toggle('ok', c.st === 'ok'); c.el.classList.toggle('bad', c.st === 'bad')
     c.el.classList.toggle('act', this.active === c || this.ask?.c === c); c.el.classList.toggle('unsure', c.val !== null && c.conf < 0.6)
+    this.marks()
+  }
+  /** Cross out the digits that lent 1, and put a small 1 in front of the ones they lent to. */
+  private marks() {
+    this.root.querySelectorAll<HTMLElement>('[data-g]').forEach((el) => {
+      const f = this.marked[+el.dataset.g!]
+      el.classList.toggle('xo', struck(f)); el.classList.toggle('tn', lent(f))
+    })
   }
   ui() {
     const status = MODEL ? '' : 'Loading the handwriting reader… you can tap a box and type meanwhile.'

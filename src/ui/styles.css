@@ -178,6 +178,12 @@ label.check input { width: 22px; min-height: 22px; }
 .paper { background: #f4ecd8; padding: 18px; display: flex; justify-content: center; border: 3px solid var(--ink); background-image: linear-gradient(#d9cfb5 1px, transparent 1px), linear-gradient(90deg, #d9cfb5 1px, transparent 1px); background-size: 24px 24px; }
 .gp { --w: 4; --s: min(64px, calc((100vw - 120px) / var(--w))); display: grid; grid-template-columns: repeat(var(--w), var(--s)); gap: 0; color: #141b2d; }
 .gc { width: var(--s); height: var(--s); display: grid; place-items: center; position: relative; font-family: var(--px); font-size: calc(var(--s) * .7); }
+.gc.gv .ten { display: none; position: absolute; left: 2%; top: 4%; font: calc(var(--s) * .36)/1 var(--px); color: #1d2a5f; font-style: normal; }
+.gc.gv.tn .ten { display: block; }
+.gc.gv.xo b { position: relative; }
+.gc.gv.xo b::after { content: ''; position: absolute; left: -45%; right: -45%; top: 50%; height: 3px; margin-top: -1px; background: #1d2a5f; transform: rotate(-55deg); }
+.gc.gv.xo .ten { top: -48%; left: -2%; }
+.gc.gv b { font-weight: inherit; }
 .gc.carry { height: calc(var(--s) * .55); font-size: calc(var(--s) * .4); }
 .gc.in { border: 2px solid #2f6f7a; background: #fffaf0; cursor: crosshair; touch-action: none; }
 .gc.carry.in { border-style: dashed; width: 70%; margin: 0 auto; height: calc(var(--s) * .5); }

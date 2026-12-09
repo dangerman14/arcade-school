@@ -2,20 +2,21 @@ import {
   X, lv, W, H, NAVY, SUN, CORAL, TEAL, WHITE, CREAM2, INK, spr, bg, TO, TP, pill, fit, burst, ring, SFX, button, inRect, pstar, shake,
   type Game, type GameCtx, type GameInfo,
 } from './engine'
-import { Sheet, readDigit, loadDigits, digitsReady, gridNumbers, type Cell, type Kind, type Mode } from '../learn/gridpaper'
+import { Sheet, readDigit, loadDigits, digitsReady, gridNumbers, struck, lent, type Cell, type Kind, type Mode, type Fixed as GridFixed } from '../learn/gridpaper'
 
-const ROUNDS = 3, DECK = 126, RIVER = 194, PAPER_Y = 204
+const ROUNDS = 3
+/** Where the grid paper starts: with the whole canyon showing, and at most this high up while writing */
+const PAPER_FULL = 204, PAPER_MIN = 124
+/** The biggest box on the paper */
+const BOX_MAX = 70
 const PAPER = '#f3ead6', GRIDLINE = '#e2d6bb', PEN = '#1d2a5f'
 const ROCK = '#7a4530', ROCK_DK = '#5a3122', ROCK_LT = '#b8693f', STONE = '#a2988a'
 const CHECK = { x: 516, y: 424, w: 112, h: 40 }
-/** "Did you write 5 or 8?" panel, over the canyon */
-const ASK = { x: 180, y: 44, w: 280, h: 150 }
-const askBtn = (i: number) => ({ x: 226 + i * 118, y: 84, w: 70, h: 66 })
-const AGAIN = { x: 230, y: 158, w: 180, h: 28 }
-const EXCUSE = { x: 200, y: 146, w: 240, h: 34 }
 
 interface Box { c: Cell; x: number; y: number; w: number; h: number; col: number; small: boolean }
-interface Fixed { x: number; y: number; text: string; op: boolean; h: number; bar?: boolean; w?: number }
+/** The colour of the child's own writing, for regrouping marks */
+const PENCIL = '#1d2a5f'
+interface Fixed { x: number; y: number; text: string; op: boolean; h: number; bar?: boolean; w?: number; f?: GridFixed }
 /** One bridge: which written method, and its tier in gridNumbers. */
 interface Step { k: Kind; t: number }
 interface Crate { x0: number; x1: number; t: number; label: string }
@@ -31,6 +32,20 @@ class Bridge implements Game {
   kind: Kind = 'add'; tier = 1; dp = 0; plan: Step[] = []
   round = 0; fixesAll = 0; perfect = 0; stars: number[] = []
   boxes: Box[] = []; fixed: Fixed[] = []; lines: { y: number; x0: number; x1: number }[] = []; cs = 50; x0 = 0; cols: number[] = []
+  /** The top of the paper while writing (from the layout), and where it is drawn now: it slides down to show the whole canyon once the sum is done. */
+  top = PAPER_FULL; P = PAPER_FULL
+  get deck() { return Math.round(30 + (this.P - 30) * 0.55) }
+  get river() { return this.P - 10 }
+  /** How far the paper is drawn below where it was laid out */
+  get dy() { return this.P - this.top }
+  /** "Did you write 5 or 8?": a panel above or below the box it asks about, so it never covers it */
+  askRect() {
+    const b = this.sheet.ask && this.boxOf(this.sheet.ask.c), low = !!b && b.y + b.h / 2 < (this.top + H) / 2
+    return { x: 180, y: low ? H - 162 : 44, w: 280, h: 150 }
+  }
+  askBtn(i: number) { const a = this.askRect(); return { x: 226 + i * 118, y: a.y + 40, w: 70, h: 66 } }
+  again() { const a = this.askRect(); return { x: 230, y: a.y + 114, w: 180, h: 28 } }
+  excuse() { return { x: 200, y: Math.max(40, this.top - 58), w: 240, h: 34 } }
   ph: 'write' | 'deck' | 'cross' | 'done' | 'over' = 'write'; pt = 0; t = 0
   pen: Box | null = null; pending: Box | null = null; pendT = 0; focus: Box | null = null
   okAt = new Map<number, number>(); crates: Crate[] = []; bad = false
@@ -109,9 +124,14 @@ class Bridge implements Game {
   /* ---------- layout: the sheet's rows become boxes on the paper ---------- */
   layout() {
     const s = this.sheet, U = s.rows.reduce((u, r) => u + (r.type === 'line' ? 0.2 : r.type === 'carry' ? 0.62 : 1), 0)
-    const cs = (this.cs = Math.floor(Math.min(58, (H - PAPER_Y - 26) / U, 520 / s.W)))
-    this.x0 = Math.round(W / 2 - (s.W * cs) / 2)
-    let y = PAPER_Y + 12 + Math.max(0, (H - PAPER_Y - 26 - U * cs) / 2)
+    // the canyon shrinks as far as it needs to (down to a strip) so the boxes can be big
+    // checking at the end: keep the sum clear of the Check button in the bottom right corner
+    const end = s.mode === 'end', room = end ? 450 : 520, mid = end ? 262 : W / 2
+    const want = Math.min(BOX_MAX, room / s.W)
+    this.top = Math.max(PAPER_MIN, Math.min(PAPER_FULL, Math.round(H - 26 - U * want)))
+    const cs = (this.cs = Math.floor(Math.min(BOX_MAX, (H - this.top - 26) / U, room / s.W)))
+    this.x0 = Math.round(mid - (s.W * cs) / 2)
+    let y = this.top + 12 + Math.max(0, (H - this.top - 26 - U * cs) / 2)
     this.boxes = []; this.fixed = []; this.lines = []
     for (const r of s.rows) {
       if (r.type === 'line') { this.lines.push({ y: y + cs * 0.1, x0: this.x0 + (r.from ? r.from * cs - 2 : 4), x1: this.x0 + (r.to ?? s.W) * cs - 4 }); y += cs * 0.2; continue }
@@ -119,7 +139,7 @@ class Bridge implements Game {
       r.cells.forEach((k, j) => {
         if (!k) return
         const cx = this.x0 + j * cs
-        if ('kind' in k && (k.kind === 'given' || k.kind === 'op')) { this.fixed.push({ x: cx + cs / 2, y: y + rh / 2, text: String(k.text), op: k.kind === 'op', h: rh, bar: k.bar, w: cs }); return }
+        if ('kind' in k && (k.kind === 'given' || k.kind === 'op')) { this.fixed.push({ x: cx + cs / 2, y: y + rh / 2, text: String(k.text), op: k.kind === 'op', h: rh, bar: k.bar, w: cs, f: k }); return }
         const c = k as Cell, w = small ? cs * 0.62 : cs - 6, h = rh - (small ? 4 : 6)
         this.boxes.push({ c, x: cx + (cs - w) / 2, y: y + (rh - h) / 2, w, h, col: j, small })
       })
@@ -167,7 +187,7 @@ class Bridge implements Game {
         if (b.c.kind === 'carry' && b.c.exp !== '') this.crate(b)
       } else if (now === 'bad') {
         this.bad = true; SFX.bad(); shake(4)
-        const x = this.colX(b.col); burst(x, DECK + 10, [STONE, '#6d655a', WHITE], 14, 160); ring(x, RIVER, TEAL, 30)
+        const x = this.colX(b.col); burst(x, this.deck + 10, [STONE, '#6d655a', WHITE], 14, 160); ring(x, this.river, TEAL, 30)
       }
     }
     if (this.sheet.mode === 'guided') this.focus = this.boxOf(this.sheet.active) ?? this.focus
@@ -190,10 +210,13 @@ class Bridge implements Game {
     if (this.note) { this.note.life -= dt; if (this.note.life <= 0) this.note = null }
     if (this.pending && !this.pen) { this.pendT -= dt; if (this.pendT <= 0) this.recog(this.pending) }
     this.crates = this.crates.filter((k) => (k.t += dt) < 1.1)
+    // the paper slides up to make room while writing, and down to show the canyon when the bridge goes down
+    const to = this.ph === 'write' ? this.top : PAPER_FULL
+    this.P += (to - this.P) * Math.min(1, dt * 7); if (Math.abs(to - this.P) < 0.5) this.P = to
     if (this.ph === 'deck') { this.pt += dt; if (this.pt > 1.1) { this.ph = 'cross'; this.pt = 0 } }
     else if (this.ph === 'cross') {
       this.pt += dt
-      for (const k of this.critters) if (!k.home && this.pt > k.delay) { k.x -= 150 * dt; if (k.x <= 52) { k.home = true; SFX.coin(); burst(52, DECK - 20, [SUN, WHITE], 8, 120) } }
+      for (const k of this.critters) if (!k.home && this.pt > k.delay) { k.x -= 150 * dt; if (k.x <= 52) { k.home = true; SFX.coin(); burst(52, this.deck - 20, [SUN, WHITE], 8, 120) } }
       if (this.critters.every((k) => k.home)) { this.ph = 'done'; this.pt = 0 }
     } else if (this.ph === 'done') { this.pt += dt; if (this.pt > 2.4) this.next() }
   }
@@ -220,30 +243,30 @@ class Bridge implements Game {
   drawCanyon() {
     const L = this.gapL(), R = this.gapR()
     // the gap, the river and both cliffs
-    X.fillStyle = '#3b2b30'; X.fillRect(L, DECK, R - L, PAPER_Y - DECK)
-    X.fillStyle = '#2f6f7a'; X.fillRect(L, RIVER - 6, R - L, PAPER_Y - RIVER + 6)
-    X.fillStyle = '#5fa6a8'; for (let i = 0; i < 4; i++) X.fillRect(L + ((i * 53 + this.t * 30) % Math.max(20, R - L - 16)), RIVER - 2 + (i % 2) * 5, 12, 2)
+    X.fillStyle = '#3b2b30'; X.fillRect(L, this.deck, R - L, this.P - this.deck)
+    X.fillStyle = '#2f6f7a'; X.fillRect(L, this.river - 6, R - L, this.P - this.river + 6)
+    X.fillStyle = '#5fa6a8'; for (let i = 0; i < 4; i++) X.fillRect(L + ((i * 53 + this.t * 30) % Math.max(20, R - L - 16)), this.river - 2 + (i % 2) * 5, 12, 2)
     const cliff = (x0: number, x1: number) => {
-      X.fillStyle = ROCK; X.fillRect(x0, DECK, x1 - x0, PAPER_Y - DECK)
-      X.fillStyle = ROCK_DK; for (let y = DECK + 18; y < PAPER_Y; y += 16) X.fillRect(x0, y, x1 - x0, 3)
-      X.fillStyle = ROCK_LT; X.fillRect(x0, DECK, x1 - x0, 5)
-      X.fillStyle = '#6f8a4a'; X.fillRect(x0, DECK - 3, x1 - x0, 4)
+      X.fillStyle = ROCK; X.fillRect(x0, this.deck, x1 - x0, this.P - this.deck)
+      X.fillStyle = ROCK_DK; for (let y = this.deck + 18; y < this.P; y += 16) X.fillRect(x0, y, x1 - x0, 3)
+      X.fillStyle = ROCK_LT; X.fillRect(x0, this.deck, x1 - x0, 5)
+      X.fillStyle = '#6f8a4a'; X.fillRect(x0, this.deck - 3, x1 - x0, 4)
     }
     cliff(0, L); cliff(R, W)
-    X.fillStyle = INK; X.fillRect(L - 2, DECK, 2, PAPER_Y - DECK); X.fillRect(R, DECK, 2, PAPER_Y - DECK)
-    spr('burrow', 52, DECK - 24, 0, { n: 0.66 })
-    spr('crane', W - 44, DECK - 34, 0, { n: 0.9 })
+    X.fillStyle = INK; X.fillRect(L - 2, this.deck, 2, this.P - this.deck); X.fillRect(R, this.deck, 2, this.P - this.deck)
+    spr('burrow', 52, this.deck - 24, 0, { n: 0.66 })
+    spr('crane', W - 44, this.deck - 34, 0, { n: 0.9 })
     // pillars: one per column of the sum, a stone for every box done right
-    const top = DECK + 8, orderIds = new Set(this.sheet.order.map((c) => c.id))
+    const top = this.deck + 8, orderIds = new Set(this.sheet.order.map((c) => c.id))
     for (const j of this.cols) {
       const x = this.colX(j), pw = Math.min(this.cs * 0.8, 46)
       const mine = this.boxes.filter((b) => b.col === j && orderIds.has(b.c.id))
-      const sh = (RIVER - top) / mine.length
-      X.globalAlpha = 0.28; X.strokeStyle = WHITE; X.lineWidth = 1; X.setLineDash([3, 3]); X.strokeRect(x - pw / 2, top, pw, RIVER - top); X.setLineDash([]); X.globalAlpha = 1
+      const sh = (this.river - top) / mine.length
+      X.globalAlpha = 0.28; X.strokeStyle = WHITE; X.lineWidth = 1; X.setLineDash([3, 3]); X.strokeRect(x - pw / 2, top, pw, this.river - top); X.setLineDash([]); X.globalAlpha = 1
       const done = mine.filter((b) => b.c.st === 'ok').sort((a, b) => (this.okAt.get(a.c.id) ?? 0) - (this.okAt.get(b.c.id) ?? 0))
       done.forEach((b, i) => {
         const age = this.t - (this.okAt.get(b.c.id) ?? -9), drop = age < 0.3 ? (1 - age / 0.3) * 70 : 0
-        const y = RIVER - (i + 1) * sh - drop
+        const y = this.river - (i + 1) * sh - drop
         X.fillStyle = INK; X.fillRect(x - pw / 2 - 1, y - 1, pw + 2, sh + 1)
         X.fillStyle = STONE; X.fillRect(x - pw / 2, y, pw, sh - 1)
         X.fillStyle = '#c4baa9'; X.fillRect(x - pw / 2, y, pw, 2)
@@ -253,16 +276,16 @@ class Bridge implements Game {
     // the deck goes down from the ones side when the sum is solved
     if (this.ph !== 'write') {
       const k = this.ph === 'deck' ? Math.min(1, this.pt / 0.9) : 1, x1 = R - (R - L) * k
-      X.fillStyle = INK; X.fillRect(x1, DECK - 1, R - x1, 10)
-      for (let x = R - 12; x >= x1; x -= 12) { X.fillStyle = '#8a5a33'; X.fillRect(x, DECK, 11, 8); X.fillStyle = '#a8743f'; X.fillRect(x, DECK, 11, 2) }
+      X.fillStyle = INK; X.fillRect(x1, this.deck - 1, R - x1, 10)
+      for (let x = R - 12; x >= x1; x -= 12) { X.fillStyle = '#8a5a33'; X.fillRect(x, this.deck, 11, 8); X.fillStyle = '#a8743f'; X.fillRect(x, this.deck, 11, 2) }
     }
     for (const k of this.crates) {
-      const u = Math.min(1, k.t / 0.9), x = k.x0 + (k.x1 - k.x0) * u, y = DECK - 34 - Math.sin(Math.PI * u) * 26
+      const u = Math.min(1, k.t / 0.9), x = k.x0 + (k.x1 - k.x0) * u, y = this.deck - 34 - Math.sin(Math.PI * u) * 26
       X.strokeStyle = NAVY; X.lineWidth = 2; X.beginPath(); X.moveTo(x, 32); X.lineTo(x, y - 10); X.stroke()
       X.fillStyle = INK; X.fillRect(x - 12, y - 10, 24, 20); X.fillStyle = SUN; X.fillRect(x - 10, y - 8, 20, 16)
       TP(k.label, x, y, k.label.length > 1 ? 11 : 14, NAVY)
     }
-    for (const k of this.critters) if (!k.home) spr('critter', k.x, DECK - 15 - (this.ph === 'cross' && this.pt > k.delay ? Math.abs(Math.sin(this.t * 14)) * 3 : 0), 0, { n: 1, sx: -1 })
+    for (const k of this.critters) if (!k.home) spr('critter', k.x, this.deck - 15 - (this.ph === 'cross' && this.pt > k.delay ? Math.abs(Math.sin(this.t * 14)) * 3 : 0), 0, { n: 1, sx: -1 })
   }
   drawHud() {
     X.fillStyle = 'rgba(20,27,45,.85)'; X.fillRect(0, 0, W, 30)
@@ -272,19 +295,26 @@ class Bridge implements Game {
     TO(mode, 630, 15, 14, CREAM2, 'right')
   }
   drawPaper() {
-    X.fillStyle = INK; X.fillRect(0, PAPER_Y - 4, W, H - PAPER_Y + 4)
-    X.fillStyle = PAPER; X.fillRect(8, PAPER_Y, W - 16, H - PAPER_Y - 6)
+    X.fillStyle = INK; X.fillRect(0, this.P - 4, W, H - this.P + 4)
+    X.fillStyle = PAPER; X.fillRect(8, this.P, W - 16, H - this.P - 6)
     X.fillStyle = GRIDLINE
-    for (let x = 8 + 16; x < W - 8; x += 16) X.fillRect(x, PAPER_Y, 1, H - PAPER_Y - 6)
-    for (let y = PAPER_Y + 16; y < H - 6; y += 16) X.fillRect(8, y, W - 16, 1)
+    for (let x = 8 + 16; x < W - 8; x += 16) X.fillRect(x, this.P, 1, H - this.P - 6)
+    for (let y = this.P + 16; y < H - 6; y += 16) X.fillRect(8, y, W - 16, 1)
+    // the sum moves with the paper
+    X.save(); X.beginPath(); X.rect(8, this.P, W - 16, H - this.P - 6); X.clip(); X.translate(0, this.dy)
     for (const f of this.fixed) {
       if (f.text) TP(f.text, f.x, f.y, Math.round(f.h * (f.op ? 0.5 : 0.56)), f.op ? TEAL : NAVY)
+      // regrouping, as on paper: the digit that lent 1 is crossed out, and the one it lent to gets a small 1 in front
+      // (a digit already crossed out gets its small 1 in front of its new small digit above)
+      if (f.f && struck(f.f)) { const r = f.h * 0.3; X.strokeStyle = PENCIL; X.lineWidth = 3; X.beginPath(); X.moveTo(f.x - r, f.y + r); X.lineTo(f.x + r, f.y - r); X.stroke() }
+      if (f.f && lent(f.f)) TP('1', f.x - f.h * (f.f.by ? 0.42 : 0.34), f.y - f.h * (f.f.by ? 0.8 : 0.12), Math.round(f.h * 0.34), PENCIL)
       // the upright of the short-division bracket
       if (f.bar) { const up = f.w! * 0.12; X.fillStyle = NAVY; X.fillRect(f.x + f.w! / 2 - 2, f.y - f.h / 2 - up, 3, f.h + up) }
     }
     for (const l of this.lines) { X.fillStyle = NAVY; X.fillRect(l.x0, l.y - 1, l.x1 - l.x0, 3) }
     const act = this.ph === 'write' ? (this.sheet.ask ? this.boxOf(this.sheet.ask.c) : this.sheet.mode === 'guided' ? this.boxOf(this.sheet.active) : this.focus) : null
     for (const b of this.boxes) this.drawBox(b, b === act)
+    X.restore()
     if (this.ph === 'write' && this.sheet.read) TP(this.sheet.read, 20, H - 18, 13, NAVY, 'left')
     if (this.ph === 'write' && this.sheet.mode === 'end') button('Check ✓', CHECK.x, CHECK.y, CHECK.w, CHECK.h, SUN, NAVY, 18)
   }
@@ -292,19 +322,21 @@ class Bridge implements Game {
   drawAsk() {
     const a = this.sheet.ask
     if (a) {
-      X.fillStyle = 'rgba(20,27,45,.92)'; X.fillRect(ASK.x - 3, ASK.y - 3, ASK.w + 6, ASK.h + 6)
-      X.fillStyle = CREAM2; X.fillRect(ASK.x, ASK.y, ASK.w, ASK.h)
-      TP('Did you write…', ASK.x + ASK.w / 2, ASK.y + 20, 17, NAVY)
-      a.opts.forEach((d, i) => { const r = askBtn(i); button(String(d), r.x, r.y, r.w, r.h, SUN, NAVY, 40) })
-      TP('or', ASK.x + ASK.w / 2, askBtn(0).y + 33, 15, NAVY)
-      button('✎ Write it again', AGAIN.x, AGAIN.y, AGAIN.w, AGAIN.h, WHITE, NAVY, 14)
+      const A = this.askRect(), G = this.again()
+      X.fillStyle = 'rgba(20,27,45,.92)'; X.fillRect(A.x - 3, A.y - 3, A.w + 6, A.h + 6)
+      X.fillStyle = CREAM2; X.fillRect(A.x, A.y, A.w, A.h)
+      TP('Did you write…', A.x + A.w / 2, A.y + 20, 17, NAVY)
+      a.opts.forEach((d, i) => { const r = this.askBtn(i); button(String(d), r.x, r.y, r.w, r.h, SUN, NAVY, 40) })
+      TP('or', A.x + A.w / 2, this.askBtn(0).y + 33, 15, NAVY)
+      button('✎ Write it again', G.x, G.y, G.w, G.h, WHITE, NAVY, 14)
       // point at the box being asked about
       const b = this.boxOf(a.c)
-      if (b) { X.strokeStyle = SUN; X.lineWidth = 3; X.setLineDash([6, 5]); X.beginPath(); X.moveTo(ASK.x + ASK.w / 2, ASK.y + ASK.h + 3); X.lineTo(b.x + b.w / 2, b.y - 4); X.stroke(); X.setLineDash([]) }
+      if (b) { const below = A.y > b.y; X.strokeStyle = SUN; X.lineWidth = 3; X.setLineDash([6, 5]); X.beginPath(); X.moveTo(A.x + A.w / 2, below ? A.y - 3 : A.y + A.h + 3); X.lineTo(b.x + b.w / 2, below ? b.y + b.h + 4 : b.y - 4); X.stroke(); X.setLineDash([]) }
       return
     }
     const c = this.sheet.excusable()
-    if (c) button(`I didn't write ${c.val}`, EXCUSE.x, EXCUSE.y, EXCUSE.w, EXCUSE.h, WHITE, NAVY, 15)
+    const E = this.excuse()
+    if (c) button(`I didn't write ${c.val}`, E.x, E.y, E.w, E.h, WHITE, NAVY, 15)
   }
   drawBox(b: Box, active: boolean) {
     const c = b.c, scratch = c.kind === 'scratch'
@@ -323,18 +355,20 @@ class Bridge implements Game {
 
   /* ---------- input ---------- */
   boxAt(x: number, y: number) { return this.boxes.find((b) => x >= b.x - 4 && x <= b.x + b.w + 4 && y >= b.y - 4 && y <= b.y + b.h + 4) }
-  tap(x: number, y: number) {
+  tap(x: number, y0: number) {
     if (this.ph !== 'write') return
+    // the buttons stay put; the boxes are where the paper is now
+    const y = y0 - this.dy
     const a = this.sheet.ask
     if (a) {
-      const i = a.opts.findIndex((_, k) => inRect(x, y, askBtn(k)))
+      const i = a.opts.findIndex((_, k) => inRect(x, y0, this.askBtn(k)))
       if (i >= 0) { SFX.click(); this.judge(() => this.sheet.choose(a.opts[i])); this.advance(a.c); return }
-      if (inRect(x, y, AGAIN) || inRect(x, y, ASK)) { if (inRect(x, y, AGAIN)) { SFX.click(); this.sheet.choose(null); this.focus = this.boxOf(a.c) } return }
+      if (inRect(x, y0, this.again()) || inRect(x, y0, this.askRect())) { if (inRect(x, y0, this.again())) { SFX.click(); this.sheet.choose(null); this.focus = this.boxOf(a.c) } return }
     } else {
       const ex = this.sheet.excusable()
-      if (ex && inRect(x, y, EXCUSE)) { SFX.click(); this.sheet.misread(ex); this.okAt.delete(ex.id); this.bad = false; this.focus = this.boxOf(ex); return }
+      if (ex && inRect(x, y0, this.excuse())) { SFX.click(); this.sheet.misread(ex); this.okAt.delete(ex.id); this.bad = false; this.focus = this.boxOf(ex); return }
     }
-    if (this.sheet.mode === 'end' && inRect(x, y, CHECK)) { if (this.pending) this.recog(this.pending); this.check(); return }
+    if (this.sheet.mode === 'end' && inRect(x, y0, CHECK)) { if (this.pending) this.recog(this.pending); this.check(); return }
     const b = this.boxAt(x, y)
     if (this.pending && this.pending !== b) this.recog(this.pending)
     if (!b) return
@@ -346,8 +380,9 @@ class Bridge implements Game {
     if (this.note && this.note.life < 4) this.note = null
     this.pen = b; this.focus = b; this.pending = null
   }
-  move(x: number, y: number, down: boolean) {
+  move(x: number, y0: number, down: boolean) {
     if (!this.pen || !down) return
+    const y = y0 - this.dy
     const s = this.pen.c.strokes[this.pen.c.strokes.length - 1], p = s[s.length - 1]
     if (Math.hypot(x - p[0], y - p[1]) >= 0.6) s.push([x, y])
   }

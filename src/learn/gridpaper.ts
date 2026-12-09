@@ -261,10 +261,20 @@ export class Sheet {
       const cl = this.cell('in', {
         exp: String(p % 10), cin: c, label: `${PL[i + shift]} of ${m} times`, ask: `${t} = ?`,
         explain: `${m} × ${d} = ${m * d}${hasC ? `, plus ${c} carried = ${p}` : ''}. Write ${p % 10} here${p >= 10 ? (last ? ` and the ${Math.floor(p / 10)} in the next box to the left` : ` and carry the ${Math.floor(p / 10)} (jot it small above the next digit)`) : ''}.`,
+        why: `${t} = ${p}${p >= 10 ? `: the ${p % 10} goes here${last ? '' : ` and the ${Math.floor(p / 10)} is carried`}` : ''}.`,
       })
       r.cells[this.pc(i + shift)] = cl; out.push(cl)
       c = Math.floor(p / 10)
-      if (last && c) { const e = this.cell('in', { exp: String(c), cin: 0, label: `${PL[i + shift + 1]} of ${m} times`, ask: `What is left over from ${p}?`, explain: `${p} has ${c} in its tens, so write ${c} here.` }); r.cells[this.pc(i + shift + 1)] = e; out.push(e) }
+      if (last && c) {
+        // nothing is left to multiply, so what's left over goes straight in the next box: no small carry box
+        const e = this.cell('in', {
+          exp: String(c), cin: 0, label: `${PL[i + shift + 1]} of ${m} times`,
+          ask: `You wrote the ${p % 10} of ${p}. There are no digits left to multiply, so the rest of ${p} goes straight in this box. What is it?`,
+          explain: `${p} is ${c} ten${c > 1 ? 's' : ''} and ${p % 10}. The ${p % 10} is written already, and with nothing left to multiply the ${c} doesn't need a small box: write it straight here.`,
+          why: `there are no digits left to multiply, so the ${c} from ${p} goes straight in this box.`,
+        })
+        r.cells[this.pc(i + shift + 1)] = e; out.push(e)
+      }
     })
     return out
   }

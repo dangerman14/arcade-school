@@ -79,6 +79,16 @@ describe('Sheet (written methods without drawing)', () => {
     solve(s)
     expect(s.done).toBe(true)
   })
+  it('what is left over after the last digit goes straight in the next box, and says so: 35 × 16', () => {
+    const s = new Sheet('live'); s.set('mul', 35, 16)
+    const said = s.order.slice(0, 3).map((c) => { c.val = c.exp; s.judge(c); return s.msg })
+    expect(said).toEqual([
+      'Right: 6 × 5 = 30: the 0 goes here and the 3 is carried.',
+      'Right: 6 × 3 + the 3 you carried = 21: the 1 goes here.',
+      'Right: there are no digits left to multiply, so the 2 from 21 goes straight in this box.',
+    ])
+    expect(s.order[2].ask).toContain('goes straight in this box')
+  })
   it('a single-digit multiplier has nothing to wait for', () => {
     const s = new Sheet('guided'); s.set('mul', 748, 6)
     expect(s.order.some((c) => s.locked(c))).toBe(false)

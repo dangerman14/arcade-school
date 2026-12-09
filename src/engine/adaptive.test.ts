@@ -27,10 +27,13 @@ describe('parent settings for maths skills', () => {
     expect(f.slice(1).every((s) => s.year === 3)).toBe(true)
   })
   it('a pinned skill is asked often, about 1 question in 5', () => {
+    // a fixed pseudo-random sequence, so the count is the same every run
+    let seed = 7
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 }
     let n = 0
-    for (let i = 0; i < 400; i++) if (pickSkill({}, 3, 'choice', Date.now(), Math.random, SKILLS, ['y5-frac-of']).skill.id === 'y5-frac-of') n++
-    expect(n).toBeGreaterThan(50)
-    expect(n).toBeLessThan(130)
+    for (let i = 0; i < 2000; i++) if (pickSkill({}, 3, 'choice', Date.now(), rnd, SKILLS, ['y5-frac-of']).skill.id === 'y5-frac-of') n++
+    expect(n / 2000).toBeGreaterThan(0.15)
+    expect(n / 2000).toBeLessThan(0.35)
   })
   it('a skill held back is never asked, and does not hold back moving up a year', () => {
     const asked = SKILLS.filter((s) => s.id !== y3[0].id)

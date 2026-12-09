@@ -22,6 +22,8 @@ export interface Cell {
   ask: string
   explain: string
   grp?: number
+  /** Short division: a carried digit, written small in front of the next digit so 2 and 5 read as 25 */
+  lead?: boolean
   x?: boolean
   /** Read from handwriting (not typed or chosen), so it may have been misread. */
   hand?: boolean
@@ -314,7 +316,7 @@ export class Sheet {
       if (i > 0) {
         const first = !this.order.length // b didn't go into the first digit, so it is carried whole
         const k = this.cell('carry', {
-          exp: carry ? String(carry) : '', label: `carry into the ${place(i)}`,
+          exp: carry ? String(carry) : '', label: `carry into the ${place(i)}`, lead: true,
           ask: first ? `${b} doesn't go into ${ad[0]}, so the ${ad[0]} is carried. What small number goes next to the ${d}?` : `What is left over from ${last}? Carry it to the next digit.`,
           explain: carry ? `${first ? '' : `${left(last)}. `}Write a small ${carry} by the ${d}, so you now divide ${cur}.` : 'Nothing is left over, so nothing to carry here.',
         })
@@ -472,7 +474,7 @@ export class GridPaper extends Sheet {
         return `<div class="gc ${r.type} gv${c.kind === 'op' ? ' op' : ''}${c.bar ? ' bstop' : ''}"${g}>${c.ten ? '<i class="ten">1</i>' : ''}<b>${c.text}</b></div>`
       }
       const k = c as Cell
-      return `<div class="gc ${r.type} in${k.kind === 'scratch' ? ' sc' : ''}" data-id="${k.id}" tabindex="0" role="textbox" aria-label="${k.label}"><canvas></canvas><span></span></div>`
+      return `<div class="gc ${r.type} in${k.kind === 'scratch' ? ' sc' : ''}${k.lead ? ' lead' : ''}" data-id="${k.id}" tabindex="0" role="textbox" aria-label="${k.label}"><canvas></canvas><span></span></div>`
     }).join('')).join('')
     g.querySelectorAll<HTMLElement>('.in').forEach((el) => {
       const c = this.cells[+el.dataset.id!]
@@ -500,7 +502,7 @@ export class GridPaper extends Sheet {
     x.lineCap = x.lineJoin = 'round'; x.lineWidth = c.kind === 'in' ? 3.2 : 2.4
     x.strokeStyle = c.x ? 'rgba(20,27,45,.18)' : c.val !== null ? 'rgba(47,111,122,.25)' : '#1d2a5f'
     for (const s of c.strokes) { x.beginPath(); s.forEach((p, i) => (i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1]))); if (s.length === 1) x.lineTo(s[0][0] + 0.1, s[0][1]); x.stroke() }
-    if (c.x) { const w = r.width, h = r.height; x.strokeStyle = '#d9573f'; x.lineWidth = 2.5; x.beginPath(); x.moveTo(w * 0.18, h * 0.82); x.lineTo(w * 0.82, h * 0.18); x.stroke() }
+    if (c.x) { const w = r.width, h = r.height; x.strokeStyle = '#1d2a5f'; x.lineWidth = 2.5; x.beginPath(); x.moveTo(w * 0.18, h * 0.82); x.lineTo(w * 0.82, h * 0.18); x.stroke() }
     ;(c.el.lastChild as HTMLElement).textContent = c.val ?? ''
     c.el.classList.toggle('xd', !!c.x)
     c.el.classList.toggle('ok', c.st === 'ok'); c.el.classList.toggle('bad', c.st === 'bad')

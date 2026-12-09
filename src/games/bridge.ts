@@ -140,8 +140,9 @@ class Bridge implements Game {
         if (!k) return
         const cx = this.x0 + j * cs
         if ('kind' in k && (k.kind === 'given' || k.kind === 'op')) { this.fixed.push({ x: cx + cs / 2, y: y + rh / 2, text: String(k.text), op: k.kind === 'op', h: rh, bar: k.bar, w: cs, f: k }); return }
-        const c = k as Cell, w = small ? cs * 0.62 : cs - 6, h = rh - (small ? 4 : 6)
-        this.boxes.push({ c, x: cx + (cs - w) / 2, y: y + (rh - h) / 2, w, h, col: j, small })
+        // a carried digit in short division sits up and in front of the next digit, as it is written on paper
+        const c = k as Cell, w = small ? cs * 0.62 : cs - 6, h = rh - (small ? 4 : 6), lead = c.lead ? cs * 0.36 : 0
+        this.boxes.push({ c, x: cx + (cs - w) / 2 - lead, y: y + (rh - h) / 2 + lead * 0.45, w, h, col: j, small })
       })
       y += rh
     }
@@ -350,7 +351,7 @@ class Bridge implements Game {
     for (const s of c.strokes) { X.beginPath(); s.forEach((p, i) => (i ? X.lineTo(p[0], p[1]) : X.moveTo(p[0], p[1]))); if (s.length === 1) X.lineTo(s[0][0] + 0.1, s[0][1]); X.stroke() }
     X.globalAlpha = 1; X.restore()
     if (c.val !== null) TP(c.val, b.x + b.w / 2, b.y + b.h / 2, Math.round(b.h * 0.62), c.x ? '#9a9080' : PEN)
-    if (c.x) { X.strokeStyle = CORAL; X.lineWidth = 2; X.beginPath(); X.moveTo(b.x + b.w * 0.2, b.y + b.h * 0.8); X.lineTo(b.x + b.w * 0.8, b.y + b.h * 0.2); X.stroke() }
+    if (c.x) { X.strokeStyle = PENCIL; X.lineWidth = 2; X.beginPath(); X.moveTo(b.x + b.w * 0.2, b.y + b.h * 0.8); X.lineTo(b.x + b.w * 0.8, b.y + b.h * 0.2); X.stroke() }
   }
 
   /* ---------- input ---------- */

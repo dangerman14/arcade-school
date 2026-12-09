@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { sha256, today, type Family, type Store, type Child, type Goal, type Attempt } from '../lib/store'
+import { sha256, today, type Family, type Store, type Child, type Goal, type Attempt, type AnyState } from '../lib/store'
 import { SKILL, SKILLS } from '../curriculum'
-import { yearProgress, type SkillState, type WordState } from '../engine/adaptive'
+import { yearProgress, MATHS_KEY, newMathsPrefs, markedKnown, unmarkKnown, type SkillState, type WordState, type MathsPrefs, type SkillSetting } from '../engine/adaptive'
 import { GOAL_METRICS, levelOf, type GoalMetric } from '../engine/rewards'
 import { ChildForm } from './ChildForm'
 import { Avatar } from '../ui/Px'
@@ -68,6 +68,7 @@ function Reports({ fam, store }: { fam: Family; store: Store }) {
   for (const a of att ?? []) { const k = 6 - keyOf(a.created_at); if (k >= 0 && k < 7) { days[k].n++; if (a.correct) days[k].ok++; days[k].mins.add(a.created_at.slice(0, 16)) } }
   const words = Object.entries(st).filter(([k]) => k.startsWith('words-')).map(([k, v]) => ({ band: k.slice(7), ...(v as WordState) }))
   const lvl = levelOf(c.xp)
+  const hidden = ((fam.states[c.id]?.[MATHS_KEY] as MathsPrefs | undefined) ?? newMathsPrefs()).set, yp = yearProgress(skills, c.working_year, SKILLS.filter((s) => hidden[s.id] !== 'hide'))
 
   return (
     <div className="reports">
@@ -76,7 +77,7 @@ function Reports({ fam, store }: { fam: Family; store: Store }) {
         <Avatar id={c.avatar} size={64} />
         <div className="statrow">
           <div><b>Year {c.working_year}</b><span>working level (school Year {c.year_level})</span></div>
-          <div><b>{yearProgress(skills, c.working_year).mastered}/{yearProgress(skills, c.working_year).total}</b><span>Year {c.working_year} skills mastered</span></div>
+          <div><b>{yp.mastered}/{yp.total}</b><span>Year {c.working_year} skills mastered</span></div>
           <div><b>{c.stats.questions ? Math.round(((c.stats.correct ?? 0) / c.stats.questions) * 100) : 0}%</b><span>answers right, all time</span></div>
           <div><b>{c.streak}</b><span>day streak (best {c.best_streak})</span></div>
           <div><b>Lv {lvl.level}</b><span>{c.coins} coins</span></div>
@@ -105,8 +106,77 @@ function Reports({ fam, store }: { fam: Family; store: Store }) {
         <div className="card"><h3>Learning now</h3>{learning.length ? <ul>{learning.map((s) => <li key={s.id}>{s.title} <span className="muted small">Y{s.year} · stage {skills[s.id].tier} of 3 · {Math.round(skills[s.id].m * 100)}%</span></li>)}</ul> : <p className="muted">Nothing started yet.</p>}</div>
         <div className="card"><h3>Mastered</h3>{mastered.length ? <ul>{mastered.map((s) => <li key={s.id}>{s.title} <span className="muted small">Y{s.year}</span></li>)}</ul> : <p className="muted">None yet. A skill is mastered after reaching the hardest stage with high accuracy. It then comes back for spaced review.</p>}</div>
       </div>
+      <MathsReport key={'m' + c.id} child={c} fam={fam} store={store} />
       <GrammarReport key={'g' + c.id} child={c} fam={fam} store={store} skills={skills} />
       <SpellReport key={c.id} child={c} fam={fam} store={store} />
+    </div>
+  )
+}
+
+const STRAND: Record<string, string> = { number: 'Number', algebra: 'Algebra', measurement: 'Measurement', space: 'Shape', statistics: 'Data', probability: 'Chance' }
+const SETTINGS: [SkillSetting | 'auto', string, string][] = [
+  ['auto', 'Auto', 'The app decides when it comes up.'],
+  ['known', 'Knows it', 'Counted as mastered and skipped, with the odd quick check. A wrong answer brings it back.'],
+  ['focus', 'Practise ★', 'Comes up often, from any year.'],
+  ['hide', 'Not yet', 'Never asked for now, and it does not hold back moving up a year.'],
+]
+
+/** Maths: the working level, and a parent's say over each skill (knows it, practise more, not yet). */
+function MathsReport({ child, fam, store }: { child: Child; fam: Family; store: Store }) {
+  const [, bump] = useState(0)
+  const [yr, setYr] = useState(child.working_year)
+  const all = (fam.states[child.id] ??= {})
+  const st = all as Record<string, SkillState>
+  const prefs = (all[MATHS_KEY] as MathsPrefs | undefined) ?? newMathsPrefs()
+  const save = (patch: Record<string, AnyState>) => { Object.assign(all, patch); void store.saveStates(child.id, patch); bump((n) => n + 1) }
+  const setTo = (ids: string[], v: SkillSetting | 'auto') => {
+    const set = { ...prefs.set }, patch: Record<string, AnyState> = {}
+    for (const id of ids) {
+      const was = set[id]
+      if (v === 'auto') delete set[id]; else set[id] = v
+      if (v === 'known' && was !== 'known') patch[id] = markedKnown(st[id])
+      else if (was === 'known' && v !== 'known') patch[id] = unmarkKnown(st[id])
+    }
+    save({ ...patch, [MATHS_KEY]: { set } })
+  }
+  const setLevel = (wy: number) => { child.working_year = wy; void store.updateChild(child.id, { working_year: wy }); setYr(wy); bump((n) => n + 1) }
+  const asked = SKILLS.filter((s) => prefs.set[s.id] !== 'hide'), yp = yearProgress(st, child.working_year, asked)
+  const shown = SKILLS.filter((s) => s.year === yr)
+  const count = (y: number) => SKILLS.filter((s) => s.year === y && prefs.set[s.id]).length
+  const progress = (k?: SkillState) => (!k?.seen && !k?.mastered ? <span className="muted">not started</span> : k.mastered ? 'Mastered' : `Stage ${k.tier} of 3 · ${Math.round(k.m * 100)}%${k.seen ? ` · ${Math.round((k.correct / k.seen) * 100)}% right` : ''}`)
+  return (
+    <div className="card">
+      <h3>Maths</h3>
+      <div className="row sp-level">
+        <label>Maths level{' '}
+          <select value={child.working_year} onChange={(e) => setLevel(+e.target.value)} style={{ width: 'auto' }}>
+            {[1, 2, 3, 4, 5, 6, 7, 8].map((y) => <option key={y} value={y}>Year {y}</option>)}
+          </select>
+        </label>
+        <span>{yp.mastered} of {yp.total} Year {child.working_year} skills mastered</span>
+      </div>
+      <p className="muted small">Games and lessons ask mostly about this year's skills, with some review of earlier ones. It moves up by itself once about 70% of the year is mastered. Ahead in some areas and not others? Set skills one by one below: mark what {child.name} already knows, pick skills from any year to practise, and hold back anything not taught at school yet. (School year is under Children, Edit.)</p>
+      <div className="seg wrap mset-years">
+        {[1, 2, 3, 4, 5, 6, 7, 8].map((y) => <button key={y} className={y === yr ? 'on' : ''} onClick={() => setYr(y)}>Year {y}{y === child.working_year ? ' ◀' : ''}{count(y) ? ` (${count(y)} set)` : ''}</button>)}
+      </div>
+      <table className="tbl mset">
+        <thead><tr><th>Year {yr} skill</th><th>Progress</th><th>Setting</th></tr></thead>
+        <tbody>{shown.map((s) => {
+          const v = prefs.set[s.id] ?? 'auto'
+          return (
+            <tr key={s.id}>
+              <td>{s.title} <span className="muted small">{STRAND[s.strand] ?? s.strand} · {s.blurb}</span></td>
+              <td>{progress(st[s.id])}</td>
+              <td><div className="seg mini">{SETTINGS.map(([k, label, tip]) => <button key={k} className={v === k ? 'on' : ''} title={tip} onClick={() => setTo([s.id], k)}>{label}</button>)}</div></td>
+            </tr>
+          )
+        })}</tbody>
+      </table>
+      <div className="row">
+        <button className="btn small ghost" onClick={() => setTo(shown.filter((s) => !st[s.id]?.mastered || prefs.set[s.id]).map((s) => s.id), 'known')}>Mark all Year {yr} as known</button>
+        <button className="btn small ghost" disabled={!count(yr)} onClick={() => setTo(shown.map((s) => s.id), 'auto')}>Set all Year {yr} back to Auto</button>
+      </div>
+      <p className="muted small">{SETTINGS.slice(1).map(([, label, tip]) => <span key={label}><b>{label}:</b> {tip} </span>)}</p>
     </div>
   )
 }

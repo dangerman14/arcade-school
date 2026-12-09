@@ -59,6 +59,7 @@ Spelling and music are planned as further subjects.
 
 - **Rewards:** XP, levels and ranks, coins, daily quests and trophies. A locker of skins: avatars, ships, lasers, heroes, serpents, archers and themes.
 - **Parent area:** Protected by a PIN. It has a progress report, child profiles, and family or per-child goals with a real-world reward.
+  - Maths control, in the Progress tab: the maths level (working year), and a setting for every maths skill in Years 1 to 8. **Knows it** counts the skill as mastered so it is skipped, with spaced checks (the first after 3 days); a wrong answer on a check brings it back. **Practise ★** puts a skill from any year into the focus mix on top of the working year's own skills (about 1 question in 4 or 5 at first). **Not yet** means it is never asked, and it is left out when deciding whether to move up a year. A whole year can be marked as known at once. The settings are stored with the child's progress (`maths` state).
 
 ## Run it locally
 

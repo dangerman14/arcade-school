@@ -26,6 +26,19 @@ const REVIEW_DAYS = [1, 3, 7, 21, 60]
 
 export const newState = (tier: Tier = 1): SkillState => ({ m: 0, tier, seen: 0, correct: 0, streak: 0, miss: 0, mastered: false, stage: 0, due: null, last: 0 })
 
+/** A parent's say over each maths skill: known already (skipped, with the odd check), practise more (from any year), or not yet (never asked). */
+export type SkillSetting = 'known' | 'focus' | 'hide'
+export interface MathsPrefs { set: Record<string, SkillSetting> }
+export const MATHS_KEY = 'maths'
+export const newMathsPrefs = (): MathsPrefs => ({ set: {} })
+export const pinned = (p: MathsPrefs) => Object.keys(p.set).filter((k) => p.set[k] === 'focus')
+/** A skill a parent marked as known: counted as mastered, with its first check in a few days. A wrong answer then brings it back to practise. */
+export const markedKnown = (prev: SkillState | undefined, now = Date.now()): SkillState =>
+  ({ ...(prev ?? newState()), m: Math.max(prev?.m ?? 0, 0.9), tier: 3, mastered: true, stage: 1, due: now + 3 * DAY, streak: 0, miss: 0 })
+/** Undo "known": back to where the child had got to, or a fresh start if they had never tried it. */
+export const unmarkKnown = (prev: SkillState | undefined): SkillState =>
+  !prev || !prev.seen ? newState() : { ...prev, mastered: false, due: null, m: Math.min(prev.m, 0.6), tier: (Math.min(prev.tier, 2) as Tier) }
+
 export type LearnEvent = 'tierUp' | 'tierDown' | 'mastered' | 'reviewed' | 'slipped'
 
 /** Update a skill state after one answer. Returns the new state and anything worth celebrating. */
@@ -68,20 +81,24 @@ const prereqsOk = (sk: Skill, st: States, wy: number) =>
 
 export interface Pick { skill: Skill; tier: Tier; why: 'focus' | 'review' | 'warmup' | 'fix' }
 
-/** The 3 skills the child is currently building at their working year. */
-export function focusSkills(st: States, wy: number, need: Need = 'choice', all: Skill[] = SKILLS): Skill[] {
-  const yearSkills = all.filter((s) => s.year === wy && !st[s.id]?.mastered && fits(s, need) && prereqsOk(s, st, wy))
+/**
+ * The 3 skills the child is currently building at their working year. Skills a parent asked to practise
+ * (`pin`, from any year) come first, on top of the working year's own 3.
+ */
+export function focusSkills(st: States, wy: number, need: Need = 'choice', all: Skill[] = SKILLS, pin: string[] = []): Skill[] {
+  const mine = all.filter((s) => pin.includes(s.id) && fits(s, need)).slice(0, 3)
+  const yearSkills = all.filter((s) => s.year === wy && !mine.includes(s) && !st[s.id]?.mastered && fits(s, need) && prereqsOk(s, st, wy))
   yearSkills.sort((a, b) => Number(!!st[b.id]?.seen) - Number(!!st[a.id]?.seen))
-  return yearSkills.slice(0, 3)
+  return [...mine, ...yearSkills.slice(0, 3)]
 }
 
 /**
  * Choose the next skill to practise: 60% focus, 25% due review / fixing gaps, 15% warm-up.
  * `all` is the subject's skills: maths by default, or the English grammar skills.
  */
-export function pickSkill(st: States, wy: number, need: Need = 'choice', now = Date.now(), rnd = Math.random, all: Skill[] = SKILLS): Pick {
+export function pickSkill(st: States, wy: number, need: Need = 'choice', now = Date.now(), rnd = Math.random, all: Skill[] = SKILLS, pin: string[] = []): Pick {
   const pool = all.filter((s) => fits(s, need))
-  const focus = focusSkills(st, wy, need, all)
+  const focus = focusSkills(st, wy, need, all, pin)
   const due = pool.filter((s) => st[s.id]?.mastered && st[s.id].due !== null && st[s.id].due! <= now)
   const gaps = pool.filter((s) => s.year < wy && !st[s.id]?.mastered && st[s.id] && st[s.id].seen >= 4 && st[s.id].m < 0.5)
   const easy = pool.filter((s) => s.year <= wy && (st[s.id]?.mastered || s.year < wy))
@@ -94,7 +111,7 @@ export function pickSkill(st: States, wy: number, need: Need = 'choice', now = D
   if (r >= 0.85 && easy.length) { const s = any(easy); return { skill: s, tier: st[s.id]?.mastered ? 3 : 2, why: 'warmup' } }
   if (focus.length) {
     // weight toward the weakest of the focus skills
-    const w = focus.map((s) => 1.2 - (st[s.id]?.m ?? 0))
+    const w = focus.map((s) => (1.2 - (st[s.id]?.m ?? 0)) * (pin.includes(s.id) ? 1.5 : 1))
     let x = rnd() * w.reduce((a, b) => a + b, 0), i = 0
     while (i < focus.length - 1 && (x -= w[i]) > 0) i++
     const s = focus[i]
@@ -106,9 +123,9 @@ export function pickSkill(st: States, wy: number, need: Need = 'choice', now = D
   return { skill: s, tier: st[s.id]?.tier ?? 2, why: 'warmup' }
 }
 
-export function questionFor(st: States, wy: number, need: 'choice' | 'numeric' = 'choice', rnd = Math.random, all: Skill[] = SKILLS): Question & { tier: Tier } {
+export function questionFor(st: States, wy: number, need: 'choice' | 'numeric' = 'choice', rnd = Math.random, all: Skill[] = SKILLS, pin: string[] = []): Question & { tier: Tier } {
   for (let i = 0; i < 25; i++) {
-    const p = pickSkill(st, wy, 'choice', Date.now(), rnd, all)
+    const p = pickSkill(st, wy, 'choice', Date.now(), rnd, all, pin)
     const q = p.skill.q(p.tier)
     if (need !== 'numeric' || q.numeric) return { ...q, tier: p.tier }
   }
@@ -116,14 +133,14 @@ export function questionFor(st: States, wy: number, need: 'choice' | 'numeric' =
   const a = 2 + Math.floor(rnd() * 10), b = 2 + Math.floor(rnd() * 10)
   return { skill: 'y3-times', prompt: `${a} × ${b}`, answer: String(a * b), choices: [String(a * b)], hint: '', numeric: true, tier: 2 }
 }
-export function lineFor(st: States, wy: number): NumberLineQ & { tier: Tier } {
-  const p = pickSkill(st, wy, 'line'); return { ...p.skill.line!(p.tier), tier: p.tier }
+export function lineFor(st: States, wy: number, all: Skill[] = SKILLS, pin: string[] = []): NumberLineQ & { tier: Tier } {
+  const p = pickSkill(st, wy, 'line', Date.now(), Math.random, all, pin); return { ...p.skill.line!(p.tier), tier: p.tier }
 }
-export function classifyFor(st: States, wy: number, all: Skill[] = SKILLS): ClassifyRound & { tier: Tier } {
-  const p = pickSkill(st, wy, 'classify', Date.now(), Math.random, all); return { ...p.skill.classify!(p.tier), tier: p.tier }
+export function classifyFor(st: States, wy: number, all: Skill[] = SKILLS, pin: string[] = []): ClassifyRound & { tier: Tier } {
+  const p = pickSkill(st, wy, 'classify', Date.now(), Math.random, all, pin); return { ...p.skill.classify!(p.tier), tier: p.tier }
 }
-export function divisorsFor(st: States, wy: number): { skill: string; divisors: number[]; tier: Tier } {
-  const p = pickSkill(st, wy, 'divide'); return { skill: p.skill.id, divisors: padDivisors(p.skill.divisors!), tier: p.tier }
+export function divisorsFor(st: States, wy: number, all: Skill[] = SKILLS, pin: string[] = []): { skill: string; divisors: number[]; tier: Tier } {
+  const p = pickSkill(st, wy, 'divide', Date.now(), Math.random, all, pin); return { skill: p.skill.id, divisors: padDivisors(p.skill.divisors!), tier: p.tier }
 }
 
 /**

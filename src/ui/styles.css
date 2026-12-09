@@ -395,3 +395,8 @@ label.check input { width: 22px; min-height: 22px; }
   .bonus .sp-feedback { margin-top: 6px; padding: 8px; }
   .bonus .sp-word { font-size: 30px; margin: 0 0 2px; }
 }
+
+/* parent area: a setting for each maths skill */
+.seg.mini button { padding: 4px 8px; font-size: 13px; min-height: 0; }
+.mset td { vertical-align: middle; }
+.mset-years { margin: 8px 0; }

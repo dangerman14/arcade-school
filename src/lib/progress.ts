@@ -1,6 +1,6 @@
 import { SKILL, SKILLS, bandFor, wordProblem, type Tier, type YearLevel } from '../curriculum'
 import {
-  record, newWordState, recordWord, questionFor, lineFor, classifyFor, divisorsFor, nextWorkingYear, yearProgress,
+  record, newWordState, recordWord, questionFor, lineFor, classifyFor, divisorsFor, nextWorkingYear, yearProgress, MATHS_KEY, newMathsPrefs, pinned, type MathsPrefs,
   type States, type SkillState, type WordState, type LearnEvent,
 } from '../engine/adaptive'
 import { xpFor, coinsFor, levelOf, dailyQuests, TROPHIES, QUEST_BONUS, equippedItem, MAX_GAME_LEVEL, LEVEL_STARS, type Quest, type QuestKind, type GoalMetric } from '../engine/rewards'
@@ -26,7 +26,7 @@ export const BONUS_COINS = 3 + BONUS_EXTRA
 export interface Toast { id: number; kind: 'level' | 'mastered' | 'tier' | 'trophy' | 'quest' | 'goal' | 'year' | 'coins'; text: string; sub?: string }
 
 /** States that aren't skills: word-problem coaching, spelling and English settings. */
-const isWord = (k: string) => k.startsWith('words-') || k === SPELL_KEY || k === EN_KEY
+const isWord = (k: string) => k.startsWith('words-') || k === SPELL_KEY || k === EN_KEY || k === MATHS_KEY
 const yesterday = () => { const d = new Date(Date.now() - 86_400_000); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 
 /** Everything that happens while one child is playing. Mutates the family in place and saves in the background. */
@@ -54,6 +54,12 @@ export class Progress {
   get quests(): Quest[] { return this.fam.quests[this.childId]?.quests ?? [] }
   get goals(): Goal[] { return this.fam.goals.filter((g) => !g.achieved_at && (g.child_id === null || g.child_id === this.childId)) }
   get band() { return bandFor(this.wy) }
+  /** What a parent set for each maths skill */
+  mathsPrefs(): MathsPrefs { return (this.fam.states[this.childId]?.[MATHS_KEY] as MathsPrefs | undefined) ?? newMathsPrefs() }
+  /** The maths skills that can be asked: all but those a parent set to "not yet" */
+  mathsSkills() { const set = this.mathsPrefs().set; return SKILLS.filter((s) => set[s.id] !== 'hide') }
+  /** Maths skills a parent asked to practise more */
+  mathsPins() { return pinned(this.mathsPrefs()) }
   word(): WordState { return (this.fam.states[this.childId]?.[`words-b${this.band}`] as WordState) ?? newWordState() }
 
   on(f: () => void) { this.listeners.add(f); return () => this.listeners.delete(f) }
@@ -124,7 +130,7 @@ export class Progress {
         const e = this.en(), ny = nextWorkingYear(this.states, e.wy, GRAMMAR, EN_TOP)
         if (ny !== e.wy) { this.setEn({ ...e, wy: ny }); this.toast('year', `Welcome to Year ${ny} English!`, 'You have mastered most of the last level') }
       } else {
-        const ny = nextWorkingYear(this.states, this.wy)
+        const ny = nextWorkingYear(this.states, this.wy, this.mathsSkills())
         if (ny !== this.wy) { this.child.working_year = ny; this.toast('year', `Welcome to Year ${ny} skills!`, 'You have mastered most of the last level') }
       }
       this.checkTrophies()
@@ -361,11 +367,11 @@ export class Progress {
     // the first bonus word can come 45 seconds in
     this.bonus = { right: 0, at: Date.now() - BONUS_GAP_MS + 45_000 }
     return {
-      q: () => (this.english(game) ? (Math.random() < SPELL_SHARE ? this.spellQ() : this.enQ()) : questionFor(this.states, this.wy)),
-      qNumeric: () => questionFor(this.states, this.wy, 'numeric'),
-      line: () => lineFor(this.states, this.wy),
-      classify: () => (this.english(game) ? classifyFor(this.states, this.en().wy, GRAMMAR) : classifyFor(this.states, this.wy)),
-      divisors: () => divisorsFor(this.states, this.wy),
+      q: () => (this.english(game) ? (Math.random() < SPELL_SHARE ? this.spellQ() : this.enQ()) : questionFor(this.states, this.wy, 'choice', Math.random, this.mathsSkills(), this.mathsPins())),
+      qNumeric: () => questionFor(this.states, this.wy, 'numeric', Math.random, this.mathsSkills(), this.mathsPins()),
+      line: () => lineFor(this.states, this.wy, this.mathsSkills(), this.mathsPins()),
+      classify: () => (this.english(game) ? classifyFor(this.states, this.en().wy, GRAMMAR) : classifyFor(this.states, this.wy, this.mathsSkills(), this.mathsPins())),
+      divisors: () => divisorsFor(this.states, this.wy, this.mathsSkills(), this.mathsPins()),
       word: () => { enBoss = this.english(game); return enBoss ? grammarBoss(this.en().wy) : wordProblem(this.band) },
       support: this.word().support,
       report: (skill, correct, tier) => {

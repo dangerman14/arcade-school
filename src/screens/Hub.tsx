@@ -27,8 +27,8 @@ export function TopBar({ p, go, back }: { p: Progress; go: (s: Screen) => void; 
 }
 
 export function Hub({ p, go, onSwitch }: { p: Progress; go: (s: Screen) => void; onSwitch: () => void }) {
-  const focus = focusSkills(p.states, p.wy)
-  const yp = yearProgress(p.states, p.wy)
+  const focus = focusSkills(p.states, p.wy, 'choice', p.mathsSkills(), p.mathsPins())
+  const yp = yearProgress(p.states, p.wy, p.mathsSkills())
   const quests = p.quests
   const allClaimed = quests.length > 0 && quests.every((q) => q.claimed)
   const played = p.child.stats.gamesPlayed ?? {}

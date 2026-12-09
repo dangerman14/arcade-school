@@ -35,8 +35,8 @@ const LESSON_LEN = 6
 
 /** A short lesson on one skill: maths, or English grammar and punctuation. */
 function Lesson({ p, skillId, onGrid, english }: { p: Progress; skillId?: string; onGrid: () => void; english?: boolean }) {
-  const LOOK = english ? GRAMMAR_SKILL : SKILL, ALL = english ? GRAMMAR : SKILLS, wy = english ? p.en().wy : p.wy
-  const [sid, setSid] = useState(() => (skillId && LOOK[skillId] ? skillId : focusSkills(p.states, wy, 'choice', ALL)[0]?.id ?? ALL.find((s) => s.year === wy)!.id))
+  const LOOK = english ? GRAMMAR_SKILL : SKILL, ALL = english ? GRAMMAR : p.mathsSkills(), pin = english ? [] : p.mathsPins(), wy = english ? p.en().wy : p.wy
+  const [sid, setSid] = useState(() => (skillId && LOOK[skillId] ? skillId : focusSkills(p.states, wy, 'choice', ALL, pin)[0]?.id ?? ALL.find((s) => s.year === wy)!.id))
   const skill = LOOK[sid]
   const [phase, setPhase] = useState<'teach' | 'practice' | 'done'>(() => (p.states[sid]?.seen ? 'practice' : 'teach'))
   const [n, setN] = useState(0)
@@ -45,7 +45,7 @@ function Lesson({ p, skillId, onGrid, english }: { p: Progress; skillId?: string
   const [q, setQ] = useState<Question>(() => skill.q(tier()))
   const [picked, setPicked] = useState<string[]>([])
   const [solved, setSolved] = useState(false)
-  const others = focusSkills(p.states, wy, 'choice', ALL).filter((s) => s.id !== sid)
+  const others = focusSkills(p.states, wy, 'choice', ALL, pin).filter((s) => s.id !== sid)
 
   const restart = (id: string) => { setSid(id); setPhase(p.states[id]?.seen ? 'practice' : 'teach'); setN(0); setRight(0); setQ(LOOK[id].q(p.states[id]?.tier ?? 1)); setPicked([]); setSolved(false) }
   const choose = (c: string) => {

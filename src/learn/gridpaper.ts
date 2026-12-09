@@ -22,6 +22,11 @@ export interface Cell {
   ask: string
   explain: string
   grp?: number
+  /**
+   * Long multiplication: which part of the sum the box belongs to (1: first row, 2: the tens row, 3: adding them).
+   * A later part's boxes are greyed out until the part before is done; its scratch boxes appear only then.
+   */
+  stage?: number
   /** Short division: a carried digit, written small in front of the next digit so 2 and 5 read as 25 */
   lead?: boolean
   x?: boolean
@@ -278,10 +283,15 @@ export class Sheet {
     }
     const b0 = bdg[0], b1 = bdg[1]
     const p2 = this.row('num'), sm = this.row('num')
-    const z = this.cell('in', { exp: '0', label: 'placeholder zero', ask: `Now multiply by the ${b1} in the tens place. The old carries are crossed out, so the small boxes are free again. What goes in the ones box first?`, explain: `The ${b1} is really ${b1 * 10}, so write 0 here first as a placeholder. The carries from the first row are crossed out, ready for new ones.` })
+    const z = this.cell('in', { exp: '0', label: 'placeholder zero', ask: `Now multiply by the ${b1} in the tens place. The old carries are crossed out, and new small boxes are on top for this row's carries. What goes in the ones box first?`, explain: `The ${b1} is really ${b1 * 10}, so write 0 here first as a placeholder. The carries from the first row are crossed out; this row's carries go in the new small boxes on top.` })
     p2.cells[this.pc(0)] = z
     const o2 = this.partial(p2, b1, ad, 1)
     ;[z, ...o2].forEach((c) => (c.grp = 2))
+    // this row's carries get their own scratch boxes, on top of the first row's; they appear when the row starts
+    const sr2 = this.row('carry')
+    for (let i = 1; i < ad.length; i++) sr2.cells[this.pc(i)] = this.cell('scratch', { label: 'scratch box for the tens row\'s carries', stage: 2 })
+    for (const c of [...o1, ...sr.cells]) if (c && 'id' in c) c.stage = 1
+    ;[z, ...o2].forEach((c) => (c.stage = 2))
     p2.cells[0] = { kind: 'op', text: '+' }
     const x1 = digs(a * b0), x2 = digs(a * b1 * 10), n = String(a * b).length
     // adding the two rows: small carry boxes just above the total, as for column addition
@@ -292,19 +302,19 @@ export class Sheet {
       const x = x1[i] || 0, y = x2[i] || 0, s = x + y + c, t = `${x} + ${y}${c ? ' + 1 carried' : ''}`
       if (i) {
         const k = this.cell('carry', {
-          exp: c ? '1' : '', label: `carry into the total ${PL[i]}`,
+          exp: c ? '1' : '', label: `carry into the total ${PL[i]}`, stage: 3,
           ask: `The ${PL[i - 1]} added up to ${was}. Is there anything to carry to the ${PL[i]}?`,
           explain: c ? `${was} ${PL[i - 1]} is 1 ${PL[i].replace(/s$/, '')} and ${was % 10} ${PL[i - 1]}, so write a small 1 here.` : `Nothing to carry here: the ${PL[i - 1]} added up to less than 10.`,
         })
         cr.cells[this.pc(i)] = k
         if (c) o3.push(k)
       }
-      const cl = this.cell('in', { exp: String(s % 10), cin: c, label: `total ${PL[i]}`, ask: `Add the ${PL[i]}: ${t} = ?`, explain: `${t} = ${s}. Write ${s % 10} here${s >= 10 ? ` and carry the 1 to the small box above the ${PL[i + 1]}` : ''}.` })
+      const cl = this.cell('in', { exp: String(s % 10), cin: c, label: `total ${PL[i]}`, ask: `Add the ${PL[i]}: ${t} = ?`, explain: `${t} = ${s}. Write ${s % 10} here${s >= 10 ? ` and carry the 1 to the small box above the ${PL[i + 1]}` : ''}.`, stage: 3 })
       sm.cells[this.pc(i)] = cl; o3.push(cl)
       c = s >= 10 ? 1 : 0; was = s
     }
     this.order = [...o1, z, ...o2, ...o3]
-    this.rows = [sr, ar, br, { type: 'line' }, p1, p2, { type: 'line' }, cr, sm]
+    this.rows = [sr2, sr, ar, br, { type: 'line' }, p1, p2, { type: 'line' }, cr, sm]
     this.title = `${a} × ${b} = ${a * b}`
   }
 
@@ -352,6 +362,21 @@ export class Sheet {
     this.rows = [an, { type: 'line', from: 1, to: n + 1 }, cr, dv]
     this.title = `${a} ÷ ${b} = ${q}${rem ? ` r ${rem}` : ''}`
   }
+
+  /**
+   * Which part of a long multiplication is being worked on: the part of the first box still to do (in guided mode,
+   * the first not yet right). Sums without parts are always on part 0.
+   */
+  stageNow(): number {
+    const c = this.order.find((o) => (this.mode === 'guided' ? !this.okv(o) : o.val === null))
+    return c?.stage ?? Math.max(0, ...this.order.map((o) => o.stage ?? 0))
+  }
+  /** A box of a later part, greyed out and not written in yet */
+  locked(c: Cell) { return c.stage !== undefined && c.stage > this.stageNow() }
+  /** A scratch box for a part not started yet: not shown */
+  hidden(c: Cell) { return c.kind === 'scratch' && this.locked(c) }
+  /** What to say when a child taps a box of a later part */
+  lockedMsg(c: Cell) { return c.stage === 3 ? 'Finish both multiplication rows first, then add them up.' : 'Finish the first row first: multiply by the ones digit.' }
 
   /* ---------- checking ---------- */
   okv(c: Cell) { return c.kind === 'carry' && c.exp === '' ? c.val === null || c.val === '0' : c.val === c.exp }
@@ -519,6 +544,11 @@ export class GridPaper extends Sheet {
     c.el.classList.toggle('ok', c.st === 'ok'); c.el.classList.toggle('bad', c.st === 'bad')
     c.el.classList.toggle('act', this.active === c || this.ask?.c === c); c.el.classList.toggle('unsure', c.val !== null && c.conf < 0.6)
     this.marks()
+    this.stages()
+  }
+  /** Grey out the boxes of later parts, and hide their scratch boxes */
+  private stages() {
+    for (const k of this.cells) if (k.el && k.stage !== undefined) { k.el.classList.toggle('later', this.locked(k)); k.el.classList.toggle('unseen', this.hidden(k)) }
   }
   /** Cross out the digits that lent 1, and put a small 1 in front of the ones they lent to. */
   private marks() {
@@ -548,6 +578,7 @@ export class GridPaper extends Sheet {
     if (!el) return
     e.preventDefault()
     const c = this.cells[+el.dataset.id!]
+    if (this.locked(c)) { this.msg = this.lockedMsg(c); this.ui(); return }
     if (this.pending && this.pending !== c) this.recog(this.pending)
     // writing over a box that asked "5 or 8?" means "I'll write it again"
     if (this.ask?.c === c) this.choose(null)
@@ -578,6 +609,7 @@ export class GridPaper extends Sheet {
     const el = (e.target as HTMLElement).closest<HTMLElement>('.in')
     if (!el) return
     const c = this.cells[+el.dataset.id!]
+    if (this.locked(c)) { this.msg = this.lockedMsg(c); this.ui(); return }
     if (/^[0-9]$/.test(e.key)) { if (this.ask?.c === c) this.ask = null; c.x = false; c.hand = false; c.val = e.key; c.conf = 1; c.strokes = []; this.read = `Typed ${e.key}.`; this.judge(c); e.preventDefault() }
     else if (e.key === 'Backspace' || e.key === 'Delete') { c.x = false; c.val = null; c.strokes = []; c.st = ''; this.paint(c); e.preventDefault() }
   }

@@ -191,6 +191,9 @@ label.check input { width: 22px; min-height: 22px; }
 .gc.in canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .gc.in span { position: relative; pointer-events: none; color: #1d2a5f; }
 .gc.in.act { box-shadow: 0 0 0 4px var(--sun); z-index: 1; }
+/* long multiplication: a later part is greyed out, and its scratch boxes appear when it starts */
+.gc.in.later { opacity: .3; cursor: not-allowed; }
+.gc.in.unseen { visibility: hidden; }
 .gc.in.ok { background: #d8f2ec; border-color: var(--teal); }
 .gc.in.bad { background: #ffe0d8; border-color: var(--coral); }
 .gc.in.unsure span { color: #b0662a; }

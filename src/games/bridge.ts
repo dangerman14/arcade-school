@@ -314,7 +314,14 @@ class Bridge implements Game {
     }
     for (const l of this.lines) { X.fillStyle = NAVY; X.fillRect(l.x0, l.y - 1, l.x1 - l.x0, 3) }
     const act = this.ph === 'write' ? (this.sheet.ask ? this.boxOf(this.sheet.ask.c) : this.sheet.mode === 'guided' ? this.boxOf(this.sheet.active) : this.focus) : null
-    for (const b of this.boxes) this.drawBox(b, b === act)
+    for (const b of this.boxes) {
+      if (this.sheet.hidden(b.c)) continue
+      // a later part of a long multiplication is greyed out until the part before is done
+      const later = this.sheet.locked(b.c)
+      if (later) X.globalAlpha = 0.3
+      this.drawBox(b, b === act && !later)
+      X.globalAlpha = 1
+    }
     X.restore()
     if (this.ph === 'write' && this.sheet.read) TP(this.sheet.read, 20, H - 18, 13, NAVY, 'left')
     if (this.ph === 'write' && this.sheet.mode === 'end') button('Check ✓', CHECK.x, CHECK.y, CHECK.w, CHECK.h, SUN, NAVY, 18)
@@ -372,8 +379,9 @@ class Bridge implements Game {
     if (this.sheet.mode === 'end' && inRect(x, y0, CHECK)) { if (this.pending) this.recog(this.pending); this.check(); return }
     const b = this.boxAt(x, y)
     if (this.pending && this.pending !== b) this.recog(this.pending)
-    if (!b) return
+    if (!b || this.sheet.hidden(b.c)) return
     const c = b.c
+    if (this.sheet.locked(c)) { SFX.bad(); this.note = { t: this.sheet.lockedMsg(c), c: CORAL, life: 2.5 }; return }
     // writing over the box that asked "5 or 8?" means "I'll write it again"
     if (this.sheet.ask?.c === c) this.sheet.choose(null)
     if (c.val !== null || c.x) { c.val = null; c.strokes = []; c.st = ''; c.x = false; c.hand = false; this.okAt.delete(c.id) }
@@ -394,6 +402,7 @@ class Bridge implements Game {
   key(k: string) {
     if (this.ph !== 'write') return
     const b = this.focus ?? this.boxOf(this.sheet.active) ?? this.boxOf(this.sheet.order.find((o) => o.val === null))
+    if (b && this.sheet.locked(b.c)) { this.note = { t: this.sheet.lockedMsg(b.c), c: CORAL, life: 2.5 }; return }
     if (/^[0-9]$/.test(k) && b) {
       const c = b.c
       if (this.sheet.ask?.c === c) this.sheet.ask = null

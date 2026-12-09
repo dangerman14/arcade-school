@@ -62,6 +62,25 @@ describe('Sheet (written methods without drawing)', () => {
     solve(s)
     expect(s.done).toBe(true)
   })
+  it('long multiplication goes in order: the tens row and the adding wait, and the tens row gets its own carry boxes', () => {
+    const s = new Sheet('guided'); s.set('mul', 99, 99)
+    const scratch2 = s.cells.filter((c) => c.kind === 'scratch' && c.stage === 2)
+    expect(scratch2.length).toBe(1)
+    expect(scratch2.every((c) => s.hidden(c))).toBe(true)
+    const zero = s.order.find((c) => c.label === 'placeholder zero')!, total = s.order.find((c) => c.label === 'total ones')!
+    expect(s.locked(zero) && s.locked(total)).toBe(true)
+    expect(s.lockedMsg(zero)).toMatch(/first row/)
+    for (const c of s.order.filter((o) => o.stage === 1)) { c.val = c.exp; s.judge(c) }
+    expect(s.stageNow()).toBe(2)
+    expect(s.locked(zero) || scratch2.some((c) => s.hidden(c))).toBe(false)
+    expect(s.locked(total)).toBe(true)
+    solve(s)
+    expect(s.done).toBe(true)
+  })
+  it('a single-digit multiplier has nothing to wait for', () => {
+    const s = new Sheet('guided'); s.set('mul', 748, 6)
+    expect(s.order.some((c) => s.locked(c))).toBe(false)
+  })
   it('a wrong box counts as a fix and explains itself', () => {
     const s = new Sheet('guided'); s.set('add', 47, 38)
     solve(s, true)

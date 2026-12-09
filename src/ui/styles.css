@@ -425,6 +425,25 @@ label.check input { width: 22px; min-height: 22px; }
 .speed-best b { font-family: var(--px); color: var(--sun); font-size: 26px; }
 .speed .choice { position: relative; }
 .speed .choice .key { position: absolute; top: 4px; left: 8px; font-size: 13px; opacity: .55; font-family: var(--body, inherit); }
+/* today's plan */
+.plan { border-color: var(--sun); margin-bottom: 18px; }
+.plan h2 { margin: 0 0 2px; }
+.plan.done { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.plan.done b { color: var(--teal); font-size: 18px; }
+.psteps { display: grid; gap: 4px; margin-top: 8px; }
+.pstep { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 2px solid var(--ink); }
+.pstep:last-child { border-bottom: 0; }
+.pstep .pi { width: 44px; height: 44px; display: grid; place-items: center; background: var(--panel2); font-family: var(--px); font-size: 22px; color: var(--sun); flex: none; }
+.pstep.done .pi { background: var(--teal); color: #0b1020; }
+.pstep .ptext { flex: 1; display: grid; gap: 3px; }
+.pstep .pgo { display: flex; align-items: center; gap: 10px; }
+.pstep.done .ptext { opacity: .7; }
+.game.locked { opacity: .45; filter: grayscale(.7); cursor: not-allowed; position: relative; }
+.game .lock { position: absolute; top: 8px; right: 10px; font-size: 22px; }
+.game { position: relative; }
+.badge.plan { background: var(--sun); color: #0b1020; }
+.planline { display: block; margin-top: 2px; }
+.plan-why { background: rgba(240, 168, 64, .15); border: 2px dashed var(--sun); padding: 8px 12px; margin: 0 0 10px; }
 .speed-tip { display: flex; gap: 12px; align-items: center; width: 100%; margin-top: 12px; padding: 10px 14px; text-align: left; background: rgba(240, 168, 64, .12); border: 2px dashed var(--sun); color: var(--cream); cursor: pointer; font-size: 15px; }
 .speed-tip > span:first-child { font-size: 26px; }
 .speed-tip b { display: block; color: var(--sun); }

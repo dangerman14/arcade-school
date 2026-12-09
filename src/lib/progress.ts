@@ -1,6 +1,6 @@
 import { SKILL, SKILLS, bandFor, wordProblem, type Tier, type YearLevel } from '../curriculum'
 import {
-  record, newWordState, recordWord, questionFor, lineFor, classifyFor, divisorsFor, nextWorkingYear, yearProgress, MATHS_KEY, newMathsPrefs, pinned, SPEED_KEY, METHODS_KEY, type MathsPrefs, type SpeedState, type MethodsState,
+  record, newWordState, recordWord, questionFor, lineFor, classifyFor, divisorsFor, nextWorkingYear, yearProgress, slowSkills, padDivisors, MATHS_KEY, newMathsPrefs, pinned, SPEED_KEY, METHODS_KEY, type MathsPrefs, type SpeedState, type MethodsState,
   type States, type SkillState, type WordState, type LearnEvent,
 } from '../engine/adaptive'
 import { xpFor, coinsFor, levelOf, dailyQuests, TROPHIES, QUEST_BONUS, equippedItem, MAX_GAME_LEVEL, LEVEL_STARS, type Quest, type QuestKind, type GoalMetric } from '../engine/rewards'
@@ -11,6 +11,9 @@ import { SPELL_KEY, newSpell, record as spellRecord, setStar, passList, seenInGa
 import { SPELL_Q, GAME_WORD_MAX, pickWord, spellQuestion } from '../english/spellQ'
 import { PATTERN, type SpellWord } from '../english/words'
 import { GRAMMAR, GRAMMAR_SKILL, grammarBoss, EN_KEY, EN_TOP, newEn, type EnState, type Subject } from '../english/grammar'
+import { PLAN_KEY, PLAN_COINS, PLAN_XP, makePlan, count as planCount, planDone, gameCounts, stepFor, canAsk, type PlanState, type PlanEvent } from '../engine/plan'
+import type { Need } from '../engine/adaptive'
+import type { Skill } from '../curriculum/types'
 import { today, type Child, type Family, type Goal, type Store, type Attempt, type AnyState } from './store'
 
 /** Share of a game's English questions that are "which spelling is right?", about the child's own spelling words */
@@ -28,7 +31,7 @@ export const BONUS_COINS = 3 + BONUS_EXTRA
 export interface Toast { id: number; kind: 'level' | 'mastered' | 'tier' | 'trophy' | 'quest' | 'goal' | 'year' | 'coins'; text: string; sub?: string }
 
 /** States that aren't skills: word-problem coaching, spelling and English settings. */
-const isWord = (k: string) => k.startsWith('words-') || k === SPELL_KEY || k === EN_KEY || k === MATHS_KEY || k === SPEED_KEY || k === METHODS_KEY
+const isWord = (k: string) => k.startsWith('words-') || k === SPELL_KEY || k === EN_KEY || k === MATHS_KEY || k === SPEED_KEY || k === METHODS_KEY || k === PLAN_KEY
 const yesterday = () => { const d = new Date(Date.now() - 86_400_000); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 
 /** Everything that happens while one child is playing. Mutates the family in place and saves in the background. */
@@ -99,6 +102,7 @@ export class Progress {
     this.attempts.push({ child_id: this.childId, skill_id: skill, game, correct, tier, slow })
     this.tally(correct, tier, slow)
     this.events(skill, events)
+    this.planTick({ t: 'answer', skill, correct, game })
     if (this.attempts.length >= 12) this.save()
     this.emit()
   }
@@ -148,6 +152,7 @@ export class Progress {
     c.stats = { ...c.stats, words: (c.stats.words ?? 0) + 1 }
     c.xp += 30; c.coins += 10
     this.questAdd('words', 1); this.goalAdd('words', 1)
+    this.planTick({ t: 'word' })
     this.childDirty = true
     this.checkTrophies()
     this.emit()
@@ -213,6 +218,7 @@ export class Progress {
     } else this.combo = 0
     c.stats = st
     this.childDirty = true
+    this.planTick({ t: 'spell' })
     this.emit()
   }
   /** English answers right in this game run, and when the last bonus word came up. */
@@ -242,12 +248,75 @@ export class Progress {
     this.save(); this.emit()
   }
 
+  /* -------- today's plan -------- */
+  /** A parent can turn the daily plan off for a child */
+  planOn() { return this.child.settings.plan !== false }
+  /** Today's plan (made the first time it's asked for each day), or null when it's turned off. */
+  plan(): PlanState | null {
+    if (!this.planOn()) return null
+    const all = (this.fam.states[this.childId] ??= {}), have = all[PLAN_KEY] as PlanState | undefined, d = today()
+    if (have?.day === d) return have
+    const st = this.states, en = this.en()
+    const p = makePlan({
+      day: d, dayNum: dayNum(), st,
+      maths: { wy: this.wy, all: this.mathsSkills(), pin: this.mathsPins() },
+      english: { wy: en.wy, all: this.enSkills(), pin: this.enPins() },
+      slow: slowSkills(st, this.mathsSkills())[0], bridge: this.wy >= (GAME.bridge?.minYear ?? 2),
+    })
+    all[PLAN_KEY] = p; this.dirtyStates[PLAN_KEY] = p; this.save()
+    return p
+  }
+  /** Is the plan still to do today? (games that don't help with it wait until then) */
+  planOpen() { const p = this.plan(); return !!p && !planDone(p) }
+  /** Does this game wait until today's plan is done? */
+  planLocked(game: string) {
+    const p = this.plan()
+    return !!p && !planDone(p) && !gameCounts(p, game, !!GAME[game]?.english, skillById)
+  }
+  private planTick(e: PlanEvent) {
+    const p = this.plan()
+    if (!p || planDone(p)) return
+    const np = planCount(p, e)
+    if (np === p) return
+    if (planDone(np)) {
+      np.rewarded = true
+      const c = this.child
+      c.xp += PLAN_XP; c.coins += PLAN_COINS
+      c.stats = { ...c.stats, plans: (c.stats.plans ?? 0) + 1, coinsEarned: (c.stats.coinsEarned ?? 0) + PLAN_COINS }
+      this.childDirty = true
+      this.toast('quest', "Today's plan done!", `+${PLAN_COINS} coins · every game is open now`)
+    }
+    ;(this.fam.states[this.childId] ??= {})[PLAN_KEY] = np; this.dirtyStates[PLAN_KEY] = np
+    if (planDone(np)) this.save()
+  }
+  /** While a plan step is open, a game that can ask its skill asks only that. */
+  private planSkill(game: string, need: Need): Skill | null {
+    const p = this.plan()
+    if (!p || planDone(p)) return null
+    const step = stepFor(p, game, !!GAME[game]?.english, skillById)
+    const sk = step?.skill ? skillById(step.skill) : undefined
+    return sk && canAsk(sk, need) ? sk : null
+  }
+  private tierOf(sk: Skill) { return (this.states[sk.id]?.tier ?? 1) as Tier }
+  private planQ(game: string, need: 'choice' | 'numeric'): TQ | null {
+    const sk = this.planSkill(game, need)
+    if (!sk) return null
+    for (let i = 0; i < 25; i++) {
+      const q = sk.q(this.tierOf(sk))
+      if (need === 'numeric' && !q.numeric) continue
+      if (q.fixed) fixedFor(q.prompt, q.fixed)
+      return { ...q, tier: this.tierOf(sk) }
+    }
+    return null
+  }
+
   /** Best speed-round times, per skill */
   speed(): SpeedState { return (this.fam.states[this.childId]?.[SPEED_KEY] as SpeedState | undefined) ?? { kind: 'speed', best: {} } }
   /** A speed round finished: coins, more for a new best time. Returns the best time before this round. */
   speedDone(skill: string, ms: number): number | undefined {
     const sp = this.speed(), was = sp.best[skill], best = was === undefined || ms < was
     if (best) { const ns: SpeedState = { kind: 'speed', best: { ...sp.best, [skill]: ms } }; (this.fam.states[this.childId] ??= {})[SPEED_KEY] = ns; this.dirtyStates[SPEED_KEY] = ns }
+    this.planTick({ t: 'speed', skill })
     const c = this.child, coins = SPEED_COINS + (best && was !== undefined ? SPEED_COINS : 0)
     c.xp += 20; c.coins += coins; c.stats = { ...c.stats, coinsEarned: (c.stats.coinsEarned ?? 0) + coins }
     this.lessonDone()
@@ -392,11 +461,11 @@ export class Progress {
     // the first bonus word can come 45 seconds in
     this.bonus = { right: 0, at: Date.now() - BONUS_GAP_MS + 45_000 }
     return {
-      q: () => (this.english(game) ? (Math.random() < SPELL_SHARE ? this.spellQ() : this.enQ()) : questionFor(this.states, this.wy, 'choice', Math.random, this.mathsSkills(), this.mathsPins())),
-      qNumeric: () => questionFor(this.states, this.wy, 'numeric', Math.random, this.mathsSkills(), this.mathsPins()),
-      line: () => lineFor(this.states, this.wy, this.mathsSkills(), this.mathsPins()),
-      classify: () => (this.english(game) ? classifyFor(this.states, this.en().wy, this.enSkills(), this.enPins()) : classifyFor(this.states, this.wy, this.mathsSkills(), this.mathsPins())),
-      divisors: () => divisorsFor(this.states, this.wy, this.mathsSkills(), this.mathsPins()),
+      q: () => this.planQ(game, 'choice') ?? (this.english(game) ? (Math.random() < SPELL_SHARE ? this.spellQ() : this.enQ()) : questionFor(this.states, this.wy, 'choice', Math.random, this.mathsSkills(), this.mathsPins())),
+      qNumeric: () => this.planQ(game, 'numeric') ?? questionFor(this.states, this.wy, 'numeric', Math.random, this.mathsSkills(), this.mathsPins()),
+      line: () => { const sk = this.planSkill(game, 'line'); return sk ? { ...sk.line!(this.tierOf(sk)), tier: this.tierOf(sk) } : lineFor(this.states, this.wy, this.mathsSkills(), this.mathsPins()) },
+      classify: () => { const sk = this.planSkill(game, 'classify'); return sk ? { ...sk.classify!(this.tierOf(sk)), tier: this.tierOf(sk) } : (this.english(game) ? classifyFor(this.states, this.en().wy, this.enSkills(), this.enPins()) : classifyFor(this.states, this.wy, this.mathsSkills(), this.mathsPins())) },
+      divisors: () => { const sk = this.planSkill(game, 'divide'); return sk ? { skill: sk.id, divisors: padDivisors(sk.divisors!), tier: this.tierOf(sk) } : divisorsFor(this.states, this.wy, this.mathsSkills(), this.mathsPins()) },
       word: () => { enBoss = this.english(game); return enBoss ? grammarBoss(this.en().wy) : wordProblem(this.band) },
       support: this.word().support,
       report: (skill, correct, tier, slow = false) => {
@@ -419,6 +488,8 @@ export class Progress {
     }
   }
 }
+
+const skillById = (id: string): Skill | undefined => SKILL[id] ?? GRAMMAR_SKILL[id]
 
 const newBlank = (tier: Tier): SkillState => ({ m: 0, tier, seen: 0, correct: 0, streak: 0, miss: 0, mastered: false, stage: 0, due: null, last: 0 })
 

@@ -11,6 +11,11 @@ Spelling and music are planned as further subjects.
   - The tier goes up after a run of correct answers and down after misses. An answer that ran out of time counts half a miss and costs half as much mastery as a wrong one (the child may know it, just not quickly yet).
   - Mastered skills come back for spaced review after 1, 3, 7, 21 and 60 days.
   - Each child works at a "working year" that starts one year below their school year. It moves up once 70% of that year is mastered.
+- **Today's plan:** Each day a child gets three short steps on what needs work most, before the other games open (a parent can turn it off per child):
+  - **Maths:** 10 right answers in the skill most needed: one a parent asked to practise, an older-year gap, this year's weakest skill, or the next new one. The child still picks the game. Any game that can ask that skill asks only that skill until the step is done. Games that can't wait, locked, until the plan is done.
+  - **Spelling:** 8 words.
+  - **One more, changing daily:** grammar (8 right), 2 bridges in Bridge Builders, 2 word problems, or a speed round for a skill they're often too slow on.
+  - Finishing it gives coins and XP, and the parent area shows today's steps and how many days the plan was finished.
 - **Word problems:** Questions are broken into steps: plan which sum to do, then work it out. Support fades over four levels, from Guided to Solo, as the child solves problems cleanly.
 - **Grid paper:** Column addition, subtraction (with regrouping) and long multiplication. Kids write digits with a finger or stylus and the app recognises them. On a computer (or after a mouse click) a number pad appears beside the paper, in Learn and in Bridge Builders: click a box, then click a number or type it.
 - **Spelling, Years 1–6:** 547 words in 53 pattern lists that follow the Australian Curriculum's phonics and spelling progression. Each word and its example sentence is recorded with Inworld TTS.

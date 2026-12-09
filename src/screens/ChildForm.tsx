@@ -13,6 +13,7 @@ export function ChildForm({ initial, onSave, onCancel }: { initial?: Child; onSa
   const [wy, setWy] = useState<number | null>(initial ? initial.working_year : null)
   const [av, setAv] = useState(initial?.avatar ?? 'av_fox')
   const [relaxed, setRelaxed] = useState(initial?.settings.relaxed ?? false)
+  const [plan, setPlan] = useState(initial?.settings.plan ?? true)
   const [levels, setLevels] = useState<Record<string, number>>(() => ({ ...(initial?.stats.gameLevel ?? {}) }))
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
@@ -27,7 +28,7 @@ export function ChildForm({ initial, onSave, onCancel }: { initial?: Child; onSa
         await onSave({
           name: name.trim(), year_level: year, working_year: wy ?? startingYear(year), avatar: av,
           coins: initial?.coins ?? 0, xp: initial?.xp ?? 0, streak: initial?.streak ?? 0, best_streak: initial?.best_streak ?? 0, last_active: initial?.last_active ?? null,
-          equipped: initial?.equipped ?? { ...DEFAULT_EQUIPPED, avatar: av }, settings: { ...(initial?.settings ?? {}), relaxed }, stats: withLevels(initial?.stats ?? {}, levels),
+          equipped: initial?.equipped ?? { ...DEFAULT_EQUIPPED, avatar: av }, settings: { ...(initial?.settings ?? {}), relaxed, plan }, stats: withLevels(initial?.stats ?? {}, levels),
         })
       } catch (e) { setErr((e as Error).message) }
       setBusy(false)
@@ -68,6 +69,7 @@ export function ChildForm({ initial, onSave, onCancel }: { initial?: Child; onSa
         </div>
       )}
       <label className="check"><input type="checkbox" checked={relaxed} onChange={(e) => setRelaxed(e.target.checked)} /> Relaxed mode: slower games and no countdowns</label>
+      <label className="check"><input type="checkbox" checked={plan} onChange={(e) => setPlan(e.target.checked)} /> Daily plan: three short steps on what needs work most (maths, spelling, and one more), before the other games open</label>
       {err && <p className="err">{err}</p>}
       <div className="row">
         <button className="btn" disabled={busy || !name.trim()}>{initial ? 'Save' : 'Add child'}</button>

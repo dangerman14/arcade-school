@@ -5,6 +5,7 @@ import type { Skill } from '../curriculum/types'
 import { yearProgress, rightRate, MATHS_KEY, newMathsPrefs, markedKnown, unmarkKnown, type SkillState, type WordState, type MathsPrefs, type SkillSetting } from '../engine/adaptive'
 import { GOAL_METRICS, levelOf, type GoalMetric } from '../engine/rewards'
 import { ChildForm } from './ChildForm'
+import { PLAN_KEY, stepDone, type PlanState } from '../engine/plan'
 import { Avatar } from '../ui/Px'
 import { SPELL_KEY, newSpell, setStar, summary, currentList, passList, type SpellState } from '../english/spelling'
 import { WORD, WORDS, PATTERN, SPELL_TOP } from '../english/words'
@@ -303,7 +304,7 @@ function Children({ fam, store, onChanged }: { fam: Family; store: Store; onChan
       {fam.children.map((c) => (
         <div key={c.id} className="kidrow">
           <Avatar id={c.avatar} size={48} />
-          <div className="grow"><b>{c.name}</b><span className="muted small"> School Year {c.year_level} · working at Year {c.working_year}{c.settings.relaxed ? ' · relaxed mode' : ''}</span></div>
+          <div className="grow"><b>{c.name}</b><span className="muted small"> School Year {c.year_level} · working at Year {c.working_year}{c.settings.relaxed ? ' · relaxed mode' : ''}{c.settings.plan === false ? ' · daily plan off' : ` · daily plan finished ${c.stats.plans ?? 0} time${c.stats.plans === 1 ? '' : 's'}`}</span><PlanLine plan={fam.states[c.id]?.[PLAN_KEY] as PlanState | undefined} /></div>
           <button className="btn small ghost" onClick={() => setEdit(c)}>Edit</button>
           {confirm === c.id
             ? <><button className="btn small danger" onClick={async () => { await store.deleteChild(c.id); await onChanged(); setConfirm(null) }}>Delete all progress</button><button className="link" onClick={() => setConfirm(null)}>Keep</button></>
@@ -312,6 +313,17 @@ function Children({ fam, store, onChanged }: { fam: Family; store: Store; onChan
       ))}
       <button className="btn" onClick={() => setEdit('new')}>Add a child</button>
     </div>
+  )
+}
+
+/** Today's plan for a child, as the parent sees it */
+function PlanLine({ plan }: { plan?: PlanState }) {
+  if (!plan || plan.day !== today()) return null
+  const name = { maths: 'Maths', grammar: 'English', spell: 'Spelling', bridge: 'Bridge Builders', word: 'Word problems', speed: 'Speed round' }
+  return (
+    <span className="muted small planline">
+      Today: {plan.steps.map((s) => `${name[s.kind]}${s.skill ? ` (${s.title})` : ''} ${stepDone(s) ? '✓' : `${s.n}/${s.target}`}`).join(' · ')}
+    </span>
   )
 }
 

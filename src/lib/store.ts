@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import type { SkillState, WordState, MathsPrefs, SpeedState, MethodsState } from '../engine/adaptive'
+import type { PlanState } from '../engine/plan'
 import type { ChildStats, Quest, GoalMetric } from '../engine/rewards'
 import type { SpellState } from '../english/spelling'
 import type { EnState } from '../english/grammar'
@@ -16,7 +17,7 @@ export interface Child {
   best_streak: number
   last_active: string | null
   equipped: Record<string, string>
-  settings: { sound?: boolean; music?: boolean; dyslexicFont?: boolean; readAloud?: boolean; relaxed?: boolean }
+  settings: { sound?: boolean; music?: boolean; dyslexicFont?: boolean; readAloud?: boolean; relaxed?: boolean; /** daily plan before free play (on unless false) */ plan?: boolean }
   stats: ChildStats
 }
 export interface Goal {
@@ -33,7 +34,7 @@ export interface Goal {
 }
 /** One answer. `slow`: it ran out of time in a timed game (and so is not correct either). */
 export interface Attempt { child_id: string; skill_id: string; game: string; correct: boolean; tier: number; ms?: number; slow?: boolean }
-export type AnyState = SkillState | WordState | SpellState | EnState | MathsPrefs | SpeedState | MethodsState
+export type AnyState = SkillState | WordState | SpellState | EnState | MathsPrefs | SpeedState | MethodsState | PlanState
 export interface Family {
   parent: { name: string; pin_hash: string | null }
   children: Child[]

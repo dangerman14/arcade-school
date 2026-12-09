@@ -4,6 +4,8 @@ import { GAMES, levelName } from '../games'
 import { levelOf, rankOf, GOAL_METRICS, QUEST_BONUS } from '../engine/rewards'
 import { focusSkills, yearProgress, slowSkills } from '../engine/adaptive'
 import { Avatar, Px } from '../ui/Px'
+import { useState } from 'react'
+import { stepDone, type PlanStep } from '../engine/plan'
 
 export function TopBar({ p, go, back }: { p: Progress; go: (s: Screen) => void; back?: boolean }) {
   const c = p.child, L = levelOf(c.xp)
@@ -35,14 +37,27 @@ export function Hub({ p, go, onSwitch }: { p: Progress; go: (s: Screen) => void;
   const en = p.en()
   const enFocus = en.subject === 'english' ? focusSkills(p.states, en.wy, 'choice', p.enSkills(), p.enPins())[0] : undefined
   const slow = [...slowSkills(p.states, p.mathsSkills()), ...slowSkills(p.states, p.enSkills())][0]
+  const plan = p.plan(), open = p.planOpen()
+  const [why, setWhy] = useState<string | null>(null)
+  const daily = GAMES[Math.floor(Date.now() / 86_400_000) % GAMES.length]
+  const playable = p.planLocked(daily.id) ? GAMES.find((g) => !p.planLocked(g.id)) ?? daily : daily
 
   return (
     <div className="page hub">
       <TopBar p={p} go={go} />
+      {plan && (open ? (
+        <section className="plan card">
+          <h2>Today's plan</h2>
+          <p className="muted">Do these first, then every game opens. Games marked ★ help with it.</p>
+          <div className="psteps">{plan.steps.map((s, i) => <Step key={i} s={s} go={go} />)}</div>
+        </section>
+      ) : (
+        <section className="plan card done"><b>✓ Today's plan is done!</b> <span className="muted">Every game is open. Play whatever you like.</span></section>
+      ))}
       <section className="mission card">
         <div className="mhead">
           <div>
-            <h2>Today's mission</h2>
+            <h2>{plan ? 'Learn and practise' : "Today's mission"}</h2>
             <p className="muted">Year {p.wy} skills · {yp.mastered} of {yp.total} mastered</p>
           </div>
           <span className="yearbar"><i style={{ width: `${Math.round(yp.pct * 100)}%` }} /></span>
@@ -57,7 +72,7 @@ export function Hub({ p, go, onSwitch }: { p: Progress; go: (s: Screen) => void;
           <button className="mbtn spell" onClick={() => go({ s: 'spell' })}>
             <span className="mi">Aa</span><b>Spelling</b><span>{p.spell().w && Object.values(p.spell().w).some((w) => w.star) ? '★ Your words are waiting' : 'Hear it, spell it'}</span>
           </button>
-          <button className="mbtn play" onClick={() => go({ s: 'play', game: GAMES[Math.floor(Date.now() / 86_400_000) % GAMES.length].id })}>
+          <button className="mbtn play" onClick={() => go({ s: 'play', game: playable.id })}>
             <span className="mi">▶</span><b>Play</b><span>Game of the day</span>
           </button>
         </div>
@@ -81,18 +96,25 @@ export function Hub({ p, go, onSwitch }: { p: Progress; go: (s: Screen) => void;
             {en.subject !== 'maths' && <span className="muted small">Grammar and punctuation, Year {en.wy}</span>}
           </div>
         </div>
+        {why && <p className="plan-why" role="status">{why}</p>}
         <div className="games">
-          {GAMES.map((g) => (
-            <button key={g.id} className={`game ${en.subject === 'english' && !g.english ? 'mathsonly' : ''}`} onClick={() => go({ s: 'play', game: g.id })}>
+          {GAMES.map((g) => {
+            const locked = p.planLocked(g.id), helps = open && !locked
+            return (
+            <button key={g.id} className={`game ${en.subject === 'english' && !g.english ? 'mathsonly' : ''}${locked ? ' locked' : ''}`} aria-disabled={locked}
+              onClick={() => (locked ? setWhy(`${g.name} opens when today's plan is done. Try a game marked ★ — it helps with the plan.`) : go({ s: 'play', game: g.id }))}>
               <span className="thumb" style={{ backgroundImage: `url(./art/${g.bg}.png)` }}>
                 {g.hero !== 'serpent' ? <Px k={g.id === 'blaster' ? 'ship' : g.id === 'hopper' ? 'hero_robot' : g.hero} h={g.id === 'vault' ? 64 : 72} /> : <span className="mini-snake"><i /><i /><i /><i /></span>}
               </span>
               <b>{g.name}</b>
               {en.subject !== 'maths' && <span className={`badge ${g.english ? 'en' : ''}`}>{g.english ? (en.subject === 'mix' ? 'Maths + English' : 'English') : 'Maths only'}</span>}
+              {locked && <span className="lock" aria-label="Locked until today's plan is done">🔒</span>}
+              {helps && <span className="badge plan">★ Helps with today's plan</span>}
               <span className="muted small">{g.blurb}</span>
               {played[g.id] ? <span className="badge">{levelName(g, p.gameLevel(g.id))} · played {played[g.id]}×</span> : p.gameLevel(g.id) > 1 ? <span className="badge">{levelName(g, p.gameLevel(g.id))}</span> : <span className="badge new">New</span>}
             </button>
-          ))}
+            )
+          })}
         </div>
       </section>
 
@@ -129,6 +151,31 @@ export function Hub({ p, go, onSwitch }: { p: Progress; go: (s: Screen) => void;
         <button onClick={() => go({ s: 'trophies' })}><span>♛</span>Trophies</button>
         <button onClick={onSwitch}><span>⇄</span>Switch player</button>
       </nav>
+    </div>
+  )
+}
+
+/** One step of today's plan, with where to go to do it. */
+function Step({ s, go }: { s: PlanStep; go: (s: Screen) => void }) {
+  const done = stepDone(s)
+  const what: Record<PlanStep['kind'], { icon: string; head: string; how: string; to: Screen; label: string }> = {
+    maths: { icon: '±', head: `Maths: ${s.title}`, how: `Get ${s.target} right. Play any game marked ★ (it asks about this), or learn it first.`, to: { s: 'learn', mode: 'lesson', skill: s.skill }, label: 'Learn it' },
+    grammar: { icon: 'Aa', head: `English: ${s.title}`, how: `Get ${s.target} right, in a lesson or a game marked ★.`, to: { s: 'learn', mode: 'lesson', skill: s.skill }, label: 'Learn it' },
+    spell: { icon: '✎', head: 'Spelling', how: `Spell ${s.target} words.`, to: { s: 'spell' }, label: 'Spell' },
+    bridge: { icon: '⊞', head: 'Written maths', how: `Build ${s.target} bridges in Bridge Builders.`, to: { s: 'play', game: 'bridge' }, label: 'Build' },
+    word: { icon: '?!', head: 'Word problems', how: `Solve ${s.target} word problems.`, to: { s: 'learn', mode: 'words' }, label: 'Solve' },
+    speed: { icon: '⚡', head: `Speed round: ${s.title}`, how: 'Finish a speed round.', to: { s: 'learn', mode: 'speed', skill: s.skill }, label: 'Go' },
+  }
+  const w = what[s.kind]
+  return (
+    <div className={`pstep ${done ? 'done' : ''}`}>
+      <span className="pi">{done ? '✓' : w.icon}</span>
+      <div className="ptext">
+        <b>{w.head}</b>
+        <span className="muted small">{w.how}</span>
+        <span className="bar"><i style={{ width: `${Math.min(1, s.n / s.target) * 100}%` }} /></span>
+      </div>
+      {done ? <span className="done">Done</span> : <span className="pgo"><span className="muted small">{s.n}/{s.target}</span><button className="btn small" onClick={() => go(w.to)}>{w.label}</button></span>}
     </div>
   )
 }

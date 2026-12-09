@@ -21,6 +21,8 @@ interface Props {
   pick: (level: number) => void
   /** Another game to suggest on the results screen. */
   other: GameInfo
+  /** This game now waits until today's plan is done (its part of the plan is finished): no replay. */
+  locked?: () => boolean
   onSwitch: (id: string) => void
   onExit: () => void
   muted: boolean
@@ -37,15 +39,15 @@ type St = 'menu' | 'play' | 'spell' | 'over'
 type Res = GameResult & { t: number; lv: LevelInfo }
 type Btn = { id: 'again' | 'other' | 'all' | 'down' | 'up'; x: number; y: number; w: number; h: number }
 
-export function GameHost({ info, makeCtx, onResult, level, top, pick, other, onSwitch, onExit, muted, setMuted, serpent, who, bonus }: Props) {
+export function GameHost({ info, makeCtx, onResult, level, top, pick, other, locked, onSwitch, onExit, muted, setMuted, serpent, who, bonus }: Props) {
   const cv = useRef<HTMLCanvasElement>(null)
   const box = useRef<HTMLDivElement>(null)
   const S = useRef<{ st: St; g: Game | null; res: Res | null; raf: number; t0: number; btns: Btn[]; pending: Btn['id'] | null; ask: number }>({ st: 'menu', g: null, res: null, raf: 0, t0: 0, btns: [], pending: null, ask: 0 })
   const [full, setFull] = useState(false)
   const [word, setWord] = useState<SpellWord | null>(null)
   const resume = useRef(() => {})
-  const props = useRef({ makeCtx, onResult, info, serpent, level, top, pick, other, onSwitch, onExit, bonus, setWord })
-  props.current = { makeCtx, onResult, info, serpent, level, top, pick, other, onSwitch, onExit, bonus, setWord }
+  const props = useRef({ makeCtx, onResult, info, serpent, level, top, pick, other, locked, onSwitch, onExit, bonus, setWord })
+  props.current = { makeCtx, onResult, info, serpent, level, top, pick, other, locked, onSwitch, onExit, bonus, setWord }
   audio.muted = muted
 
   useEffect(() => {
@@ -119,7 +121,7 @@ export function GameHost({ info, makeCtx, onResult, level, top, pick, other, onS
         TP(r.stars >= 2 ? `${n - lv.have} more star${n - lv.have === 1 ? '' : 's'} to level ${lv.level + 1}` : lv.level > 1 ? 'Too tricky? Pick an easier level with ◀ before you play.' : 'Runs with 2 or 3 stars fill the level bar', 320, ly + 36, 15, CREAM2)
       }
       // Buttons: play again (or the next level), try another game, back to all games
-      pulse(r.lv.up ? `Play level ${r.lv.up} ▶` : 'Play again', 352, 280)
+      pulse(props.current.locked?.() ? "Next: today's plan ▶" : r.lv.up ? `Play level ${r.lv.up} ▶` : 'Play again', 352, 280)
       const o = props.current.other
       s.btns = [
         { id: 'again', x: 180, y: 318, w: 280, h: 60 },
@@ -169,7 +171,7 @@ export function GameHost({ info, makeCtx, onResult, level, top, pick, other, onS
       if (s.st === 'over') {
         if (!s.res || clock.t - s.res.t < 0.8) return
         const b = s.btns.find((r) => inRect(x, y, r))
-        if (b?.id === 'again') start()
+        if (b?.id === 'again') { if (props.current.locked?.()) props.current.onExit(); else start() }
         // Leaving the game waits for the click, so the same tap can't land on the next screen.
         else if (b) s.pending = b.id
         return
@@ -193,7 +195,7 @@ export function GameHost({ info, makeCtx, onResult, level, top, pick, other, onS
         if (s.st === 'over' && s.res && clock.t - s.res.t < 0.8) return
         if (s.st === 'menu' && e.key === 'ArrowLeft') props.current.pick(props.current.level() - 1)
         else if (s.st === 'menu' && e.key === 'ArrowRight') props.current.pick(props.current.level() + 1)
-        else if (e.key === ' ' || e.key === 'Enter') start()
+        else if (e.key === ' ' || e.key === 'Enter') { if (s.st === 'over' && props.current.locked?.()) props.current.onExit(); else start() }
         else if (e.key === 'Escape' && s.st === 'over') props.current.onExit()
         return
       }

@@ -123,8 +123,9 @@ export default function App() {
         level={() => prog.playLevel(screen.game)}
         top={() => prog.gameLevel(screen.game)}
         pick={(l) => prog.setPlayLevel(screen.game, l)}
-        other={suggestGame(prog.child.stats.gamesPlayed ?? {}, screen.game)}
-        onSwitch={(id) => { void prog.flush(); go({ s: 'play', game: id }) }}
+        other={suggestGame(prog.child.stats.gamesPlayed ?? {}, screen.game, (id) => !prog.planLocked(id))}
+        locked={() => prog.planLocked(screen.game)}
+        onSwitch={(id) => { void prog.flush(); go(prog.planLocked(id) ? { s: 'hub' } : { s: 'play', game: id }) }}
         onExit={() => { void prog.flush(); go({ s: 'hub' }) }}
         muted={muted}
         setMuted={setMuted}

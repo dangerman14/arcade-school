@@ -3,6 +3,7 @@ import { Progress } from './progress'
 import { rightRate, slowSkills } from '../engine/adaptive'
 import { SKILLS } from '../curriculum'
 import { speedSkills } from '../screens/Speed'
+import { PLAN_COINS, planDone } from '../engine/plan'
 import { EN_KEY, GRAMMAR, newEn } from '../english/grammar'
 import type { Attempt, Family, Store } from './store'
 
@@ -39,6 +40,7 @@ describe('a parent\'s settings for English skills', () => {
   it('hold back "not yet" skills and favour "practise" ones in the games', () => {
     const fam = family(), y2 = GRAMMAR.filter((s) => s.year === 2), pin = GRAMMAR.find((s) => s.year === 4)!
     fam.states.k = { [EN_KEY]: { ...newEn(3), wy: 2, subject: 'english', set: { [y2[0].id]: 'hide', [pin.id]: 'focus' } } }
+    fam.children[0].settings.plan = false // free play, not today's plan
     const p = new Progress(store([]), fam, 'k')
     expect(p.enSkills().some((s) => s.id === y2[0].id)).toBe(false)
     expect(p.enPins()).toEqual([pin.id])
@@ -79,5 +81,39 @@ describe('written methods in Bridge Builders', () => {
     g.methodDone!('div'); g.methodDone!('div'); g.methodDone!('mul2')
     expect([g.methodSeen!('div'), g.methodSeen!('mul2'), g.methodSeen!('add')]).toEqual([2, 1, 0])
     expect(Object.keys(p.states)).not.toContain('methods')
+  })
+})
+
+describe("today's plan", () => {
+  it('asks only the plan skill in a game that can ask it, locks games that can\'t help, and opens everything when done', () => {
+    const p = new Progress(store([]), family(), 'k'), plan = p.plan()!
+    expect(plan.steps.map((s) => s.kind).slice(0, 2)).toEqual(['maths', 'spell'])
+    const maths = plan.steps[0], g = p.gameCtx('brawl', () => {})
+    for (let i = 0; i < 30; i++) expect(g.q().skill).toBe(maths.skill)
+    expect(p.planLocked('brawl')).toBe(false)
+    // nothing in this plan needs Splitter (unless the maths skill is about dividing)
+    const splitterHelps = plan.steps.some((s) => s.kind === 'maths' && p.planLocked('splitter') === false)
+    if (!splitterHelps) expect(p.planLocked('splitter')).toBe(true)
+    // ten right answers finish the maths step; after that brawl asks the usual mix again (or the grammar step)
+    for (let i = 0; i < 10; i++) g.report(maths.skill!, true, 1)
+    expect(p.plan()!.steps[0].n).toBe(10)
+    const coins = p.child.coins
+    for (let i = 0; i < 8; i++) p.spellWord('cat', true)
+    const third = p.plan()!.steps[2]
+    if (third.kind === 'word') { p.wordSolved(true); p.wordSolved(true) }
+    else if (third.kind === 'bridge') { p.answer('y2-add', true, 1, 'bridge'); p.answer('y2-add', false, 1, 'bridge') }
+    else if (third.kind === 'grammar') for (let i = 0; i < 8; i++) p.answer(third.skill!, true, 1, 'learn')
+    else p.speedDone(third.skill!, 30_000)
+    expect(planDone(p.plan()!)).toBe(true)
+    expect(p.child.coins - coins).toBeGreaterThanOrEqual(PLAN_COINS)
+    expect(p.child.stats.plans).toBe(1)
+    expect(p.planLocked('splitter')).toBe(false)
+    expect(p.takeToasts().some((t) => t.text === "Today's plan done!")).toBe(true)
+  })
+  it('is off when a parent turns it off', () => {
+    const fam = family(); fam.children[0].settings.plan = false
+    const p = new Progress(store([]), fam, 'k')
+    expect(p.plan()).toBeNull()
+    expect(p.planLocked('splitter')).toBe(false)
   })
 })

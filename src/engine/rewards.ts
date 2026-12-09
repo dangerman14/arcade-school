@@ -47,7 +47,7 @@ export function dailyQuests(seed: string): Quest[] {
 
 /* ---------------- Trophies ---------------- */
 
-export interface ChildStats { questions?: number; correct?: number; /** answers that ran out of time */ slow?: number; bosses?: number; stars?: number; bestCombo?: number; days?: number; words?: number; /** words spelt right first time */ spelled?: number; lessons?: number; mastered?: number; coinsEarned?: number; gamesPlayed?: Record<string, number>; gameLevel?: Record<string, number>; gameStars?: Record<string, number>; gamePlay?: Record<string, number> }
+export interface ChildStats { questions?: number; correct?: number; /** answers that ran out of time */ slow?: number; bosses?: number; stars?: number; bestCombo?: number; days?: number; words?: number; /** words spelt right first time */ spelled?: number; lessons?: number; mastered?: number; coinsEarned?: number; gamesPlayed?: Record<string, number>; gameLevel?: Record<string, number>; gameStars?: Record<string, number>; gamePlay?: Record<string, number>; /** days the daily plan was finished */ plans?: number }
 
 /**
  * Each game has its own level, 1 to MAX_GAME_LEVEL. A level bar fills with the stars from

@@ -13,6 +13,7 @@ import { SkillMap } from './screens/SkillMap'
 import { Trophies } from './screens/Trophies'
 import { Parent } from './screens/Parent'
 import { Spelling } from './screens/Spelling'
+import { startPen } from './screens/SpellInput'
 import { Toasts } from './ui/Toasts'
 
 export type Screen =
@@ -129,6 +130,7 @@ export default function App() {
         setMuted={setMuted}
         serpent={equippedItem(prog.child.equipped, 'serpent').colours!}
         who={{ name: prog.child.name, avatar: prog.child.avatar }}
+        bonus={{ word: () => prog.bonusWord(), done: (w, right) => { if (right !== null) prog.bonusDone(w, right, screen.game) }, pen: () => startPen(prog.spell()), setPen: (v) => prog.setSpellPen(v) }}
       />
     )
   } else if (screen.s === 'learn') body = <Learn p={prog} mode={screen.mode} skillId={screen.skill} go={go} />

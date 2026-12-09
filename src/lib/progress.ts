@@ -9,12 +9,19 @@ import { skin, fixedFor, type TQ } from '../games/engine'
 import { GAME } from '../games'
 import { SPELL_KEY, newSpell, record as spellRecord, setStar, passList, seenInGame, type SpellState, type Pen } from '../english/spelling'
 import { SPELL_Q, pickWord, spellQuestion } from '../english/spellQ'
-import { PATTERN } from '../english/words'
+import { PATTERN, type SpellWord } from '../english/words'
 import { GRAMMAR, GRAMMAR_SKILL, grammarBoss, EN_KEY, EN_TOP, newEn, type EnState, type Subject } from '../english/grammar'
 import { today, type Child, type Family, type Goal, type Store, type Attempt, type AnyState } from './store'
 
 /** Share of a game's English questions that are "which spelling is right?", about the child's own spelling words */
 const SPELL_SHARE = 0.3
+/** A bonus word to write comes up in a game after this many English answers right, */
+export const BONUS_EVERY = 4
+/** and at most once a minute. */
+const BONUS_GAP_MS = 60_000
+/** Coins for writing a bonus word right: 3 as in practice, and these on top. */
+const BONUS_EXTRA = 5
+export const BONUS_COINS = 3 + BONUS_EXTRA
 
 export interface Toast { id: number; kind: 'level' | 'mastered' | 'tier' | 'trophy' | 'quest' | 'goal' | 'year' | 'coins'; text: string; sub?: string }
 
@@ -177,16 +184,16 @@ export class Progress {
   /* -------- spelling -------- */
   spell(): SpellState { return (this.fam.states[this.childId]?.[SPELL_KEY] as SpellState) ?? newSpell() }
   private setSpell(s: SpellState) { (this.fam.states[this.childId] ??= {})[SPELL_KEY] = s; this.dirtyStates[SPELL_KEY] = s; this.save(); this.emit() }
-  /** A word spelt in a practice session; only the first try counts for progress and rewards. */
-  spellWord(word: string, right: boolean) {
+  /** A word spelt in a practice session or as a bonus word in a game; only the first try counts for progress and rewards. */
+  spellWord(word: string, right: boolean, game = 'spelling', extra = 0) {
     this.setSpell(spellRecord(this.spell(), word, right))
-    this.attempts.push({ child_id: this.childId, skill_id: `spell:${word}`, game: 'spelling', correct: right, tier: 1 })
+    this.attempts.push({ child_id: this.childId, skill_id: `spell:${word}`, game, correct: right, tier: 1 })
     const c = this.child, st = { ...c.stats }
     st.spelled = (st.spelled ?? 0) + (right ? 1 : 0)
     if (right) {
       this.combo++
       const lvl = levelOf(c.xp).level
-      c.xp += 10; c.coins += 3; st.coinsEarned = (st.coinsEarned ?? 0) + 3
+      c.xp += 10; c.coins += 3 + extra; st.coinsEarned = (st.coinsEarned ?? 0) + 3 + extra
       if (levelOf(c.xp).level > lvl) this.toast('level', `Level ${levelOf(c.xp).level}!`, 'New items may be unlocked in the shop')
       this.questAdd('answer', 1); this.questMax('combo', this.combo); this.goalAdd('questions', 1)
     } else this.combo = 0
@@ -194,6 +201,17 @@ export class Progress {
     this.childDirty = true
     this.emit()
   }
+  /** English answers right in this game run, and when the last bonus word came up. */
+  private bonus = { right: 0, at: 0 }
+  /** A word to write in the middle of a game, when one is due: after some English answers right, at most once a minute. */
+  bonusWord(): SpellWord | null {
+    const b = this.bonus
+    if (b.right < BONUS_EVERY || Date.now() - b.at < BONUS_GAP_MS) return null
+    b.right = 0; b.at = Date.now()
+    return pickWord(this.spell(), this.child.year_level)
+  }
+  /** A bonus word written in a game: spelling practice, with extra coins when it's right. */
+  bonusDone(word: string, right: boolean, game: string) { this.spellWord(word, right, game, BONUS_EXTRA); this.save() }
   starWord(word: string, star: boolean) { this.setSpell(setStar(this.spell(), word, star)) }
   setSpellList(id: string | undefined) { this.setSpell({ ...this.spell(), list: id }) }
   setSpellVoice(voice: string) { this.setSpell({ ...this.spell(), voice }) }
@@ -340,6 +358,8 @@ export class Progress {
     const c = this.child, eq = c.equipped
     const ship = equippedItem(eq, 'ship'), hero = equippedItem(eq, 'hero'), archer = equippedItem(eq, 'archer')
     let enBoss = false
+    // the first bonus word can come 45 seconds in
+    this.bonus = { right: 0, at: Date.now() - BONUS_GAP_MS + 45_000 }
     return {
       q: () => (this.english(game) ? (Math.random() < SPELL_SHARE ? this.spellQ() : this.enQ()) : questionFor(this.states, this.wy)),
       qNumeric: () => questionFor(this.states, this.wy, 'numeric'),
@@ -348,7 +368,12 @@ export class Progress {
       divisors: () => divisorsFor(this.states, this.wy),
       word: () => { enBoss = this.english(game); return enBoss ? grammarBoss(this.en().wy) : wordProblem(this.band) },
       support: this.word().support,
-      report: (skill, correct, tier) => (skill.startsWith(SPELL_Q) ? this.spellSeen(skill.slice(SPELL_Q.length), correct, game) : this.answer(skill, correct, tier, game)),
+      report: (skill, correct, tier) => {
+        const spell = skill.startsWith(SPELL_Q)
+        if (correct && (spell || GRAMMAR_SKILL[skill])) this.bonus.right++
+        if (spell) this.spellSeen(skill.slice(SPELL_Q.length), correct, game)
+        else this.answer(skill, correct, tier, game)
+      },
       reportWord: (clean) => (enBoss ? this.enBoss(clean) : this.wordSolved(clean)),
       skins: {
         ship: skin(ship.sprite!, ship.hue, ship.sat), laser: equippedItem(eq, 'laser').colour!, archer: skin(archer.sprite!, archer.hue, archer.sat),

@@ -2,13 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Progress } from '../lib/progress'
 import type { Screen } from '../App'
 import { TopBar } from './Hub'
-import { WORDS, PATTERN, PATTERNS, focusRange, type SpellWord } from '../english/words'
+import { WORDS, PATTERN, PATTERNS, type SpellWord } from '../english/words'
 import { pickSession, currentList, compare, summary, spellYear, testPassed, testMisses, MASTERED, TEST_SIZE, type Mode, type Pen } from '../english/spelling'
 import { sayTest, sayWord, saySentence, stop, setVoice, VOICES } from '../english/audio'
-import { WritePad, WordPad } from './WritePad'
-
-/** A touch screen: write words by hand unless the child chose to type */
-const touch = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
+import { SpellInput, Spelt, startPen, typed } from './SpellInput'
 
 type View = { v: 'home' } | { v: 'practice'; words: SpellWord[]; label: string; test?: string } | { v: 'bank' }
 
@@ -88,7 +85,6 @@ function Home({ p, year, start, bank }: { p: Progress; year: number; start: (m: 
 
 /* ---------------- Practice ---------------- */
 type Phase = 'write' | 'right' | 'wrong' | 'again' | 'got' | 'missed'
-const ROWS = ['qwertyuiop', 'asdfghjkl\'', 'zxcvbnm']
 
 function Practice({ p, year, words, label, test, done, again }: { p: Progress; year: number; words: SpellWord[]; label: string; test?: string; done: () => void; again: () => void }) {
   const [i, setI] = useState(0)
@@ -96,7 +92,7 @@ function Practice({ p, year, words, label, test, done, again }: { p: Progress; y
   const [first, setFirst] = useState('')
   const [phase, setPhase] = useState<Phase>('write')
   const [results, setResults] = useState<{ w: string; right: boolean }[]>([])
-  const [pen, setPenS] = useState<Pen>(() => { const s = p.spell(); return s.pen ?? (s.hand === false || !touch() ? 'keys' : 'word') })
+  const [pen, setPenS] = useState<Pen>(() => startPen(p.spell()))
   const setPen = (v: Pen) => { setPenS(v); p.setSpellPen(v); setInput('') }
   const x = words[i], finished = i >= words.length
   const passed = !!test && finished && testPassed(results)
@@ -112,8 +108,7 @@ function Practice({ p, year, words, label, test, done, again }: { p: Progress; y
   const typing = phase === 'write' || phase === 'again'
   const press = useCallback((k: string) => {
     if (!x || !typing) return
-    if (k === 'back') setInput((v) => v.slice(0, -1))
-    else setInput((v) => (v.length < x.w.length ? v + k : v))
+    setInput((v) => typed(v, k, x.w.length))
   }, [x, typing])
 
   const check = useCallback(() => {
@@ -194,33 +189,7 @@ function Practice({ p, year, words, label, test, done, again }: { p: Progress; y
       {typing && (
         <>
           <p className="sp-ask">{phase === 'again' ? 'Now cover it up and write it again.' : 'Spell the word you hear.'}</p>
-          <div className="seg sp-mode">
-            {([['word', '✍️ Word'], ['letter', '🔤 Letter'], ['keys', '⌨️ Type']] as const).map(([v, t]) => <button key={v} className={pen === v ? 'on' : ''} onClick={() => setPen(v)}>{t}</button>)}
-          </div>
-          <div className="sp-boxes" aria-label="Your spelling">
-            {Array.from({ length: Math.max(x.w.length, input.length) }, (_, k) => <span key={k} className={`sp-box ${k === input.length && pen !== 'word' ? 'cur' : ''} ${k >= x.w.length ? 'extra' : ''}`}>{input[k] ?? ''}</span>)}
-          </div>
-          {pen === 'word' ? (
-            <div className="sp-write col">
-              <WordPad key={`${i}-${phase}`} word={x.w} onRead={setInput} />
-              <button className="btn big" disabled={!input} onClick={check}>Check ✓</button>
-            </div>
-          ) : pen === 'letter' ? (
-            <div className="sp-write">
-              <WritePad expect={x.w[input.length]} full={input.length >= x.w.length} onLetter={press} />
-              <div className="sp-write-side">
-                <button className="sp-key wide" onClick={() => press('back')} aria-label="rub out the last letter">⌫</button>
-                <button className="sp-key" onClick={() => press('\'')} aria-label="apostrophe">'</button>
-                <button className="btn big" disabled={!input} onClick={check}>Check ✓</button>
-              </div>
-            </div>
-          ) : <div className="sp-keys">
-            {ROWS.map((r) => <div key={r}>{[...r].map((k) => <button key={k} className="sp-key" onClick={() => press(k)} aria-label={k === '\'' ? 'apostrophe' : k}>{k}</button>)}</div>)}
-            <div>
-              <button className="sp-key wide" onClick={() => press('back')} aria-label="delete">⌫</button>
-              <button className="btn big" disabled={!input} onClick={check}>Check ✓</button>
-            </div>
-          </div>}
+          <SpellInput word={x.w} pen={pen} setPen={setPen} input={input} setInput={setInput} check={check} padKey={`${i}-${phase}`} />
         </>
       )}
 
@@ -248,13 +217,6 @@ function Practice({ p, year, words, label, test, done, again }: { p: Progress; y
       )}
     </section>
   )
-}
-
-/** The correct spelling, with the tricky part highlighted. */
-function Spelt({ x }: { x: SpellWord }) {
-  const r = focusRange(x)
-  if (!r) return <div className="sp-word">{x.w}</div>
-  return <div className="sp-word">{x.w.slice(0, r[0])}<mark>{x.w.slice(r[0], r[1])}</mark>{x.w.slice(r[1])}</div>
 }
 
 function Star({ p, w, big }: { p: Progress; w: string; big?: boolean }) {

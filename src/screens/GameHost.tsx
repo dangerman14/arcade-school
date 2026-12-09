@@ -5,6 +5,9 @@ import {
 } from '../games/engine'
 import type { LevelInfo } from '../lib/progress'
 import { Avatar } from '../ui/Px'
+import type { SpellWord } from '../english/words'
+import type { Pen } from '../english/spelling'
+import { BonusWord } from './BonusWord'
 
 interface Props {
   info: GameInfo
@@ -25,20 +28,24 @@ interface Props {
   serpent: string[]
   /** Who is playing, shown in the bar so a child can see they are in their own profile. */
   who: { name: string; avatar: string }
+  /** Bonus words to write mid-game: one when due (checked just after an answer), and how it went (null: skipped). */
+  bonus?: { word: () => SpellWord | null; done: (word: string, right: boolean | null) => void; pen: () => Pen; setPen: (p: Pen) => void }
 }
 
-type St = 'menu' | 'play' | 'over'
+type St = 'menu' | 'play' | 'spell' | 'over'
 
 type Res = GameResult & { t: number; lv: LevelInfo }
 type Btn = { id: 'again' | 'other' | 'all' | 'down' | 'up'; x: number; y: number; w: number; h: number }
 
-export function GameHost({ info, makeCtx, onResult, level, top, pick, other, onSwitch, onExit, muted, setMuted, serpent, who }: Props) {
+export function GameHost({ info, makeCtx, onResult, level, top, pick, other, onSwitch, onExit, muted, setMuted, serpent, who, bonus }: Props) {
   const cv = useRef<HTMLCanvasElement>(null)
   const box = useRef<HTMLDivElement>(null)
-  const S = useRef<{ st: St; g: Game | null; res: Res | null; raf: number; t0: number; btns: Btn[]; pending: Btn['id'] | null }>({ st: 'menu', g: null, res: null, raf: 0, t0: 0, btns: [], pending: null })
+  const S = useRef<{ st: St; g: Game | null; res: Res | null; raf: number; t0: number; btns: Btn[]; pending: Btn['id'] | null; ask: number }>({ st: 'menu', g: null, res: null, raf: 0, t0: 0, btns: [], pending: null, ask: 0 })
   const [full, setFull] = useState(false)
-  const props = useRef({ makeCtx, onResult, info, serpent, level, top, pick, other, onSwitch, onExit })
-  props.current = { makeCtx, onResult, info, serpent, level, top, pick, other, onSwitch, onExit }
+  const [word, setWord] = useState<SpellWord | null>(null)
+  const resume = useRef(() => {})
+  const props = useRef({ makeCtx, onResult, info, serpent, level, top, pick, other, onSwitch, onExit, bonus, setWord })
+  props.current = { makeCtx, onResult, info, serpent, level, top, pick, other, onSwitch, onExit, bonus, setWord }
   audio.muted = muted
 
   useEffect(() => {
@@ -52,11 +59,15 @@ export function GameHost({ info, makeCtx, onResult, level, top, pick, other, onS
     const start = () => {
       clearFx()
       const g = props.current.info.make()
-      s.g = g; s.res = null; s.st = 'play'
-      g.init(props.current.makeCtx((r) => {
+      s.g = g; s.res = null; s.st = 'play'; s.ask = 0
+      const gc = props.current.makeCtx((r) => {
         if (s.st !== 'play' || s.g !== g) return
         s.st = 'over'; s.res = { ...r, t: clock.t, lv: props.current.onResult(r) }
-      }))
+      })
+      // just after an answer, a moment later so the hit can play out, see whether a bonus word is due
+      const report = gc.report
+      gc.report = (...a) => { report(...a); if (a[1]) s.ask = clock.t + 0.7 }
+      g.init(gc)
       SFX.whoosh()
       c.focus({ preventScroll: true })
     }
@@ -129,10 +140,16 @@ export function GameHost({ info, makeCtx, onResult, level, top, pick, other, onS
     }
     const loop = (t: number) => {
       const dt = s.t0 ? Math.min(0.05, (t - s.t0) / 1000) : 0
-      s.t0 = t; clock.t += dt; clock.shake = Math.max(0, clock.shake - dt * 40)
+      s.t0 = t
       setCtx(ctx)
+      // the game stands still while a bonus word is written
+      if (s.st !== 'spell') { clock.t += dt; clock.shake = Math.max(0, clock.shake - dt * 40); fxUpdate(dt) }
       if (s.st === 'play' && s.g) s.g.update(dt)
-      fxUpdate(dt)
+      if (s.st === 'play' && s.ask && clock.t >= s.ask) {
+        s.ask = 0
+        const w = props.current.bonus?.word()
+        if (w) { s.st = 'spell'; props.current.setWord(w) }
+      }
       draw()
       s.raf = requestAnimationFrame(loop)
     }
@@ -170,6 +187,7 @@ export function GameHost({ info, makeCtx, onResult, level, top, pick, other, onS
     const up = (e: PointerEvent) => { if (s.st === 'play' && s.g?.up) { const [x, y] = pos(e); s.g.up(x, y) } }
     const move = (e: PointerEvent) => { if (s.st === 'play' && s.g?.move && (e.pointerType === 'mouse' || e.buttons > 0)) { const [x, y] = pos(e); s.g.move(x, y, e.buttons > 0) } }
     const key = (e: KeyboardEvent) => {
+      if (s.st === 'spell') return
       if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' ', 'Enter', 'Backspace'].includes(e.key)) e.preventDefault()
       if (s.st !== 'play') {
         if (s.st === 'over' && s.res && clock.t - s.res.t < 0.8) return
@@ -181,6 +199,8 @@ export function GameHost({ info, makeCtx, onResult, level, top, pick, other, onS
       }
       s.g?.key(e.key, e.shiftKey)
     }
+    // a bonus word written (or skipped): back to the game
+    resume.current = () => { if (s.st === 'spell') { s.st = 'play'; s.t0 = 0 } c.focus({ preventScroll: true }) }
     c.addEventListener('pointerdown', down)
     c.addEventListener('pointerup', up)
     c.addEventListener('pointercancel', up)
@@ -226,6 +246,7 @@ export function GameHost({ info, makeCtx, onResult, level, top, pick, other, onS
         <button className="chip" onClick={toggleFull}>{full ? 'Exit full' : 'Full screen'}</button>
       </div>
       <div className="stage"><canvas ref={cv} className="arcade" tabIndex={0} aria-label={`${info.name} game`} /></div>
+      {word && bonus && <BonusWord x={word} pen={bonus.pen()} setPen={bonus.setPen} done={(right) => { bonus.done(word.w, right); setWord(null); resume.current() }} />}
     </div>
   )
 }

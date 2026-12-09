@@ -24,6 +24,7 @@ Spelling and music are planned as further subjects.
   - Two voices: Maisie (British, the default) and Matilda (Australian). Each voice's clips are in `public/audio/<voice>/`.
   - Kids can star words to put them in "My words". Parents can add any listed word from the report.
   - The games ask about spelling too: when they play English, about 3 in 10 questions show one of the child's own words in its sentence with a gap ("Which spelling is right?"). Starred and still-learning words come up most. The wrong answers are typical mistakes, such as `jumpt`, `freind`, `becuase` and their / there / they're. Picking the wrong one brings the word back to practise in Spelling that day.
+  - Bonus words: after 4 English answers right in a game (at most once a minute, the first no sooner than 45 seconds in), the game stops and a bonus word comes up. The child hears it and writes it the way they chose in Spelling (whole word, a letter at a time, or typed). Right first time gives the practice reward plus 5 coins (+8 in all). Either way it counts as spelling practice for that word, and a miss brings it back soon. Skip goes straight back to the game with nothing recorded. The game is frozen while the card is up.
 - **Grammar and punctuation, Years 1–4:** 22 skills from the Australian Curriculum Language strand. They cover:
   - capital letters and end marks
   - nouns, verbs, adjectives, adverbs and prepositions

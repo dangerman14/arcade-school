@@ -181,6 +181,7 @@ function Coach({ p }: { p: Progress }) {
           {cur.k === 'plan' && (
             <>
               <h4><em>Plan</em>{step.planPrompt}</h4>
+              <p className="pick">Which sum works this out?</p>
               <div className="choices small">
                 {[step.plan, ...step.planWrong].sort().map((o) => (
                   <button key={o} className={`choice ${bad.includes(o) ? 'bad' : ''}`} disabled={bad.includes(o)} onClick={() => { if (o === step.plan) advance(); else { setBad([...bad, o]); setUsed(true); setErr('Not that one. Read the question again.') } }}>{o}</button>

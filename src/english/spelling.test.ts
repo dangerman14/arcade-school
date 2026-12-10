@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { newSpell, record, setStar, pickSession, currentList, compare, summary, passList, testPassed, MASTERED, KNEW, TEST_SIZE } from './spelling'
+import { newSpell, record, setStar, pickSession, currentList, compare, summary, passList, testPassed, MASTERED, KNEW, TEST_SIZE, SESSION } from './spelling'
 import { WORDS, PATTERNS } from './words'
 
 const D = 1000
@@ -8,7 +8,7 @@ describe('spelling progress', () => {
     const s = newSpell()
     expect(currentList(s, 2)).toBe('y2-blends')
     const ws = pickSession(s, 2, { kind: 'auto' }, D)
-    expect(ws).toHaveLength(10)
+    expect(ws).toHaveLength(SESSION)
     expect(ws.every((w) => w.year === 2)).toBe(true)
   })
   it('right first time climbs the boxes to mastered; a miss goes back to box 1, due tomorrow', () => {
@@ -73,7 +73,7 @@ describe('spelling progress', () => {
     expect(pickSession(s, 4, { kind: 'starred' }, D).map((w) => w.w).sort()).toEqual(['their', 'there', 'they\'re'])
     const list = pickSession(s, 4, { kind: 'list', id: 'y4-ough' }, D)
     expect(list.every((w) => w.pattern === 'y4-ough')).toBe(true)
-    expect(list).toHaveLength(8)
+    expect(list).toHaveLength(SESSION)
   })
   it('marks wrong letters, and shows a gap for a missing one', () => {
     const show = (a: string, w: string) => compare(a, w).map((c) => (c.m === 'ok' ? c.ch : c.m === 'wrong' ? c.ch.toUpperCase() : '_')).join('')

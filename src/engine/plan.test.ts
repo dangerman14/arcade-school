@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { SKILLS, SKILL } from '../curriculum'
 import { GRAMMAR } from '../english/grammar'
-import { lagging, makePlan, count, planDone, gameCounts, canAsk, type PlanState } from './plan'
+import { lagging, makePlan, count, planDone, gameCounts, canAsk, TARGET, type PlanState } from './plan'
 import type { SkillState } from './adaptive'
 
 const st = (m: number, seen: number, mastered = false): SkillState => ({ m, tier: 1, seen, correct: 0, streak: 0, miss: 0, mastered, stage: 0, due: null, last: 0 })
@@ -35,7 +35,7 @@ describe("a day's plan", () => {
     expect(p.steps[0].n).toBe(0)
     for (let i = 0; i < 12; i++) p = count(p, { t: 'answer', skill: sk, correct: true, game: 'brawl' })
     expect(p.steps[0].n).toBe(10)
-    for (let i = 0; i < 8; i++) p = count(p, { t: 'spell' })
+    for (let i = 0; i < TARGET.spell; i++) p = count(p, { t: 'spell' })
     expect(p.steps[2].kind).toBe('bridge')
     expect(planDone(p)).toBe(false)
     p = count(p, { t: 'answer', skill: 'y3-add', correct: false, game: 'bridge' })
@@ -43,7 +43,7 @@ describe("a day's plan", () => {
     expect(planDone(p)).toBe(true)
   })
   it('lets in only the games that can ask the skill', () => {
-    const p: PlanState = { kind: 'plan', day: base.day, steps: [{ kind: 'maths', skill: 'y2-add', title: '', target: 10, n: 0 }, { kind: 'spell', title: '', target: 8, n: 0 }] }
+    const p: PlanState = { kind: 'plan', day: base.day, steps: [{ kind: 'maths', skill: 'y2-add', title: '', target: 10, n: 0 }, { kind: 'spell', title: '', target: TARGET.spell, n: 0 }] }
     const find = (id: string) => SKILL[id]
     expect(gameCounts(p, 'brawl', true, find)).toBe(true)
     expect(gameCounts(p, 'bridge', false, find)).toBe(false)

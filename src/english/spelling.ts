@@ -36,7 +36,7 @@ export const MASTERED = 5
 export const KNEW = 4
 /** days until a word in box b comes back */
 const GAP = [0, 1, 2, 4, 8, 16]
-export const SESSION = 10
+export const SESSION = 6
 /** Words in a list test, and how many may be missed and still pass */
 export const TEST_SIZE = 8
 export const testMisses = (n: number) => (n >= 6 ? 1 : 0)
@@ -134,8 +134,8 @@ export function pickSession(s: SpellState, year: number, mode: Mode = { kind: 'a
   const due = WORDS.filter((w) => !isNew(prog(w)) && prog(w)!.due <= day && !prog(w)!.star).sort(byDue)
   const start = PATTERNS.findIndex((p) => p.id === currentList(s, year))
   const fresh = PATTERNS.slice(start).flatMap((p) => listWords(p.id).filter((w) => isNew(prog(w))))
-  add(starred, 3)
-  add(due, 3)
+  add(starred, 2)
+  add(due, 2)
   add(fresh, size)
   add(due, size)
   add(starred, size)

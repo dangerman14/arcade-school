@@ -3,7 +3,7 @@ import type { Progress } from '../lib/progress'
 import type { Screen } from '../App'
 import { TopBar } from './Hub'
 import { WORDS, PATTERN, PATTERNS, SPELL_TOP, type SpellWord } from '../english/words'
-import { pickSession, currentList, compare, summary, spellYear, testPassed, testMisses, MASTERED, TEST_SIZE, type Mode, type Pen } from '../english/spelling'
+import { pickSession, currentList, compare, summary, spellYear, testPassed, testMisses, MASTERED, TEST_SIZE, SESSION, type Mode, type Pen } from '../english/spelling'
 import { sayTest, sayWord, saySentence, stop, setVoice, VOICES } from '../english/audio'
 import { SpellInput, Spelt, startPen, typed } from './SpellInput'
 
@@ -41,7 +41,7 @@ function Home({ p, year, start, bank }: { p: Progress; year: number; start: (m: 
         <h2>Now learning: {list.title}</h2>
         <p className="muted">{list.tip}</p>
         <div className="row">
-          <button className="btn big" onClick={() => start({ kind: 'auto' }, 'Practice')}>▶ Practise 10 words</button>
+          <button className="btn big" onClick={() => start({ kind: 'auto' }, 'Practice')}>▶ Practise {SESSION} words</button>
           <button className="btn big ghost" disabled={!sum.starred} onClick={() => start({ kind: 'starred' }, 'My words')}>★ My words ({sum.starred})</button>
           <button className="btn big ghost" onClick={bank}>Word bank</button>
         </div>

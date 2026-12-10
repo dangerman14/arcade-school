@@ -98,7 +98,7 @@ describe("today's plan", () => {
     for (let i = 0; i < 10; i++) g.report(maths.skill!, true, 1)
     expect(p.plan()!.steps[0].n).toBe(10)
     const coins = p.child.coins
-    for (let i = 0; i < 8; i++) p.spellWord('cat', true)
+    for (let i = 0; i < 6; i++) p.spellWord('cat', true)
     const third = p.plan()!.steps[2]
     if (third.kind === 'word') { p.wordSolved(true); p.wordSolved(true) }
     else if (third.kind === 'bridge') { p.answer('y2-add', true, 1, 'bridge'); p.answer('y2-add', false, 1, 'bridge') }

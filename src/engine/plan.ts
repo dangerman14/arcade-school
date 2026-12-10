@@ -13,7 +13,7 @@ export const PLAN_KEY = 'plan'
 export const PLAN_COINS = 25, PLAN_XP = 50
 
 /** Right answers needed in a skill step, words to spell, bridges to build, word problems to solve */
-export const TARGET: Record<StepKind, number> = { maths: 10, grammar: 8, spell: 8, bridge: 2, word: 2, speed: 1 }
+export const TARGET: Record<StepKind, number> = { maths: 10, grammar: 8, spell: 6, bridge: 2, word: 2, speed: 1 }
 
 /**
  * The skill the child most needs: one a parent asked to practise, then an older-year gap,

@@ -13,7 +13,7 @@ Spelling and music are planned as further subjects.
   - Each child works at a "working year" that starts one year below their school year. It moves up once 70% of that year is mastered.
 - **Today's plan:** Each day a child gets three short steps on what needs work most, before the other games open (a parent can turn it off per child):
   - **Maths:** 10 right answers in the skill most needed: one a parent asked to practise, an older-year gap, this year's weakest skill, or the next new one. The child still picks the game. Any game that can ask that skill asks only that skill until the step is done. Games that can't wait, locked, until the plan is done.
-  - **Spelling:** 8 words.
+  - **Spelling:** 6 words (one practice session).
   - **One more, changing daily:** grammar (8 right), 2 bridges in Bridge Builders, 2 word problems, or a speed round for a skill they're often too slow on.
   - Finishing it gives coins and XP, and the parent area shows today's steps and how many days the plan was finished.
 - **Word problems:** Questions are broken into steps: plan which sum to do, then work it out. Support fades over four levels, from Guided to Solo, as the child solves problems cleanly.

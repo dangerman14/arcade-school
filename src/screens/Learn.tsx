@@ -173,13 +173,14 @@ function Coach({ p }: { p: Progress }) {
       </div>
       {flow.slice(0, i + (done ? 1 : 0)).map((f, k) => {
         const s = P.steps[f.s]
-        return <div key={k} className="step done"><em>{f.k === 'plan' ? 'Plan' : f.k === 'calc' ? 'Solve' : 'Answer'}</em> {f.k === 'plan' ? s.plan : f.k === 'calc' ? `${s.expr} = ${s.answer}` : finalAns}</div>
+        // each step done says what it found out: "First: how many did Sam score? 58 + 32", then "58 + 32 = 90"
+        return <div key={k} className="step done"><em>{f.k === 'plan' ? 'Plan' : f.k === 'calc' ? 'Solve' : 'Answer'}</em> {f.k === 'plan' ? <><span className="sq">{s.planPrompt}</span> {s.plan}</> : f.k === 'calc' ? `${s.expr} = ${s.answer}` : finalAns}</div>
       })}
       {!done && cur && step && (
         <div className="step">
           {cur.k === 'plan' && (
             <>
-              <h4><em>Plan</em>{P.steps.length > 1 ? (cur.s === 0 ? 'What do you need to work out first?' : 'Which sum finishes the problem?') : 'Which sum solves it?'}</h4>
+              <h4><em>Plan</em>{step.planPrompt}</h4>
               <div className="choices small">
                 {[step.plan, ...step.planWrong].sort().map((o) => (
                   <button key={o} className={`choice ${bad.includes(o) ? 'bad' : ''}`} disabled={bad.includes(o)} onClick={() => { if (o === step.plan) advance(); else { setBad([...bad, o]); setUsed(true); setErr('Not that one. Read the question again.') } }}>{o}</button>

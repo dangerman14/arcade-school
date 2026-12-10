@@ -88,7 +88,7 @@ const T2: Template[] = [
     return { skill, text: `${n} scored ${a} points in a game. ${m} scored ${more} more than ${n}. How many points did they score together?`,
       steps: [
         step(`First: how many did ${m} score?`, `${a} + ${more}`, `"${more} more than" means add ${more}.`, `${a} + ${more}`, b, [a - more, b + 10], plain, [`${a} − ${more}`, `${a} × ${more}`]),
-        step('Then: the total for both?', `${a} + ${b}`, 'Together means add both scores.', `${a} + ${b}`, a + b, [b - a, a + b + 10], plain, [`${b} − ${a}`, `${b} + ${more}`]),
+        step(`Then: how many did ${n} and ${m} score together?`, `${a} + ${b}`, `Together means add both scores: ${n}'s ${a} and ${m}'s ${b}.`, `${a} + ${b}`, a + b, [b - a, a + b + 10], plain, [`${b} − ${a}`, `${b} + ${more}`]),
       ], final: `${a + b} points` }
   },
   (skill) => {
@@ -142,7 +142,7 @@ const T4: Template[] = [
     return { skill, text: `${n} and a friend share $${tot} prize money in the ratio ${a}:${b}. How much does ${n} get?`,
       steps: [
         step('First: what is one part worth?', `$${tot} ÷ ${a + b}`, `Ratio ${a}:${b} has ${a + b} parts in total.`, `${tot} ÷ ${a + b}`, k, [tot / a, tot / b, tot - a - b], (v) => `$${num(round(v, 2))}`, [`$${tot} ÷ ${a}`, `$${tot} × ${a}`]),
-        step(`Then: ${n}'s ${a} parts?`, `${a} × $${k}`, `${n} gets ${a} parts.`, `${a} × ${k}`, a * k, [b * k, k], (v) => `$${v}`, [`${b} × $${k}`, `$${k} + ${a}`]),
+        step(`Then: how much are ${n}'s ${a} parts worth?`, `${a} × $${k}`, `${n} gets ${a} parts.`, `${a} × ${k}`, a * k, [b * k, k], (v) => `$${v}`, [`${b} × $${k}`, `$${k} + ${a}`]),
       ], final: `$${a * k}` }
   },
   (skill) => {
@@ -158,7 +158,7 @@ const T4: Template[] = [
     const n = pick(NAMES), cost = R(3, 9), fee = R(5, 20), x = R(4, 12), tot = fee + cost * x
     return { skill, text: `Hiring a kayak costs $${fee} plus $${cost} per hour. ${n} paid $${tot}. For how many hours did ${n} hire the kayak?`,
       steps: [
-        step('First: remove the fixed fee.', `$${tot} − $${fee}`, `The $${fee} is paid once. The rest is for the hours.`, `${tot} − ${fee}`, tot - fee, [tot + fee, tot / cost], (v) => `$${num(round(v, 2))}`, [`$${tot} ÷ $${fee}`, `$${tot} + $${fee}`]),
+        step('First: how much was paid for the hours, without the fixed fee?', `$${tot} − $${fee}`, `The $${fee} is paid once. The rest is for the hours.`, `${tot} − ${fee}`, tot - fee, [tot + fee, tot / cost], (v) => `$${num(round(v, 2))}`, [`$${tot} ÷ $${fee}`, `$${tot} + $${fee}`]),
         step('Then: how many hours?', `$${tot - fee} ÷ $${cost}`, `Each hour costs $${cost}.`, `${tot - fee} ÷ ${cost}`, x, [x + 1, (tot - fee) * cost, tot / cost], (v) => `${num(round(v, 2))} h`, [`$${tot - fee} × $${cost}`, `$${tot - fee} − $${cost}`]),
       ], final: `${x} hours` }
   },
@@ -168,7 +168,7 @@ const T4: Template[] = [
     return { skill, text: `A game console cost $${old} last year. This year the price went ${up ? 'up' : 'down'} by ${pc}%. What is the new price?`,
       steps: [
         step(`First: find ${pc}% of $${old}.`, `${pc}% of $${old}`, `Find the change first: ${pc}/100 × ${old}.`, `${pc}% of ${old}`, ch, [old / pc, old - ch], money, [`$${old} − ${pc}`, `$${old} ÷ ${pc}`]),
-        step(`Then: the price ${up ? 'up' : 'down'}?`, `$${old} ${up ? '+' : '−'} ${money(ch)}`, `The price went ${up ? 'up, so add' : 'down, so subtract'}.`, `${old} ${up ? '+' : '−'} ${num(ch)}`, nw, [up ? old - ch : old + ch, ch], money, [`$${old} ${up ? '−' : '+'} ${money(ch)}`, `${money(ch)} × ${pc}`]),
+        step(`Then: what is the new price, ${up ? 'after it went up' : 'after it went down'}?`, `$${old} ${up ? '+' : '−'} ${money(ch)}`, `The price went ${up ? 'up, so add' : 'down, so subtract'}.`, `${old} ${up ? '+' : '−'} ${num(ch)}`, nw, [up ? old - ch : old + ch, ch], money, [`$${old} ${up ? '−' : '+'} ${money(ch)}`, `${money(ch)} × ${pc}`]),
       ], final: money(nw) }
   },
 ]

@@ -44,7 +44,7 @@ class Hopper implements Game {
     const k = this.rows.length - this.ROWS, s = this.word.steps[Math.floor(k / 2)], en = !!this.word.english
     const plan = k % 2 === 0
     const opts = plan ? shuffle([s.plan, ...s.planWrong]) : shuffle([s.answer, ...s.wrong])
-    return { prompt: plan ? (en ? s.planPrompt : 'Which sum next?') : ask(s.expr), hint: en ? s.planHint : plan ? s.planHint : `Work out ${s.expr}.`, plan, opts: opts.map((o, i) => ({ label: o, ok: o === (plan ? s.plan : s.answer), broken: 0, x: XS[i] })) }
+    return { prompt: plan ? s.planPrompt : ask(s.expr), hint: en ? s.planHint : plan ? s.planHint : `Work out ${s.expr}.`, plan, opts: opts.map((o, i) => ({ label: o, ok: o === (plan ? s.plan : s.answer), broken: 0, x: XS[i] })) }
   }
   get total() { return this.ROWS + (this.word ? this.word.steps.length * 2 : 2) }
   jump(i: number) {

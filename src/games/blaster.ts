@@ -20,8 +20,7 @@ export function bossSteps(P: WordProblem): BQ[] {
   const out: BQ[] = []
   P.steps.forEach((s, i) => {
     const last = i === P.steps.length - 1
-    const ask = P.english ? s.planPrompt : P.steps.length > 1 ? (i === 0 ? 'Which sum do you need first?' : 'Which sum finishes it?') : 'Which sum solves it?'
-    out.push({ plan: true, en: P.english, q: ask, a: s.plan, opts: shuffle([s.plan, ...s.planWrong]), h: s.planHint })
+    out.push({ plan: true, en: P.english, q: s.planPrompt, a: s.plan, opts: shuffle([s.plan, ...s.planWrong]), h: s.planHint })
     out.push({ plan: false, en: P.english, l: P.english ? 'Fix it' : last ? 'Finish it' : 'Work it out', q: s.expr, a: s.answer, opts: shuffle([s.answer, ...s.wrong]), h: P.english ? s.planHint : undefined })
   })
   return out

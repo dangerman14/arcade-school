@@ -441,6 +441,7 @@ label.check input { width: 22px; min-height: 22px; }
 .game { position: relative; }
 .badge.plan { background: var(--sun); color: #0b1020; }
 .planline { display: block; margin-top: 2px; }
+.step.done .sq { color: var(--cream); opacity: .75; margin-right: 6px; }
 .plan-why { background: rgba(240, 168, 64, .15); border: 2px dashed var(--sun); padding: 8px 12px; margin: 0 0 10px; }
 .speed-tip { display: flex; gap: 12px; align-items: center; width: 100%; margin-top: 12px; padding: 10px 14px; text-align: left; background: rgba(240, 168, 64, .12); border: 2px dashed var(--sun); color: var(--cream); cursor: pointer; font-size: 15px; }
 .speed-tip > span:first-child { font-size: 26px; }

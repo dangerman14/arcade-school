@@ -7,6 +7,7 @@ import type { LevelInfo } from '../lib/progress'
 import { Avatar } from '../ui/Px'
 import type { SpellWord } from '../english/words'
 import type { Pen } from '../english/spelling'
+import { FullButton } from '../lib/fullscreen'
 import { BonusWord } from './BonusWord'
 
 interface Props {
@@ -41,9 +42,7 @@ type Btn = { id: 'again' | 'other' | 'all' | 'down' | 'up'; x: number; y: number
 
 export function GameHost({ info, makeCtx, onResult, level, top, pick, other, locked, onSwitch, onExit, muted, setMuted, serpent, who, bonus }: Props) {
   const cv = useRef<HTMLCanvasElement>(null)
-  const box = useRef<HTMLDivElement>(null)
   const S = useRef<{ st: St; g: Game | null; res: Res | null; raf: number; t0: number; btns: Btn[]; pending: Btn['id'] | null; ask: number }>({ st: 'menu', g: null, res: null, raf: 0, t0: 0, btns: [], pending: null, ask: 0 })
-  const [full, setFull] = useState(false)
   const [word, setWord] = useState<SpellWord | null>(null)
   const resume = useRef(() => {})
   const props = useRef({ makeCtx, onResult, info, serpent, level, top, pick, other, locked, onSwitch, onExit, bonus, setWord })
@@ -225,27 +224,16 @@ export function GameHost({ info, makeCtx, onResult, level, top, pick, other, loc
     }
   }, [])
 
-  useEffect(() => {
-    const f = () => setFull(!!document.fullscreenElement)
-    document.addEventListener('fullscreenchange', f)
-    return () => document.removeEventListener('fullscreenchange', f)
-  }, [])
-  const toggleFull = () => {
-    try {
-      if (document.fullscreenElement) void document.exitFullscreen()
-      else void box.current?.requestFullscreen?.().catch(() => {})
-    } catch { /* not allowed */ }
-  }
 
   return (
-    <div className="gamewrap" ref={box}>
+    <div className="gamewrap">
       <div className="gamebar">
         <button className="chip" onClick={onExit}>← Back</button>
         <b className="gtitle">{info.name}</b>
         <span className="grow" />
         <span className="gwho" title={`Playing as ${who.name}`}><Avatar id={who.avatar} size={36} /><b>{who.name}</b></span>
         <button className="chip" onClick={() => setMuted(!muted)} aria-pressed={!muted}>{muted ? '🔇 Off' : '🔊 On'}</button>
-        <button className="chip" onClick={toggleFull}>{full ? 'Exit full' : 'Full screen'}</button>
+        <FullButton />
       </div>
       <div className="stage"><canvas ref={cv} className="arcade" tabIndex={0} aria-label={`${info.name} game`} /></div>
       {word && bonus && <BonusWord x={word} pen={bonus.pen()} setPen={bonus.setPen} done={(right) => { bonus.done(word.w, right); setWord(null); resume.current() }} />}

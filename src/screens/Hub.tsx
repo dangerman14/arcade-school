@@ -4,6 +4,7 @@ import { GAMES, levelName } from '../games'
 import { levelOf, rankOf, GOAL_METRICS, QUEST_BONUS } from '../engine/rewards'
 import { focusSkills, yearProgress, slowSkills } from '../engine/adaptive'
 import { Avatar, Px } from '../ui/Px'
+import { FullButton } from '../lib/fullscreen'
 import { useState } from 'react'
 import { stepDone, type PlanStep } from '../engine/plan'
 
@@ -21,6 +22,7 @@ export function TopBar({ p, go, back }: { p: Progress; go: (s: Screen) => void; 
         </div>
       </button>
       <span className="grow" />
+      <FullButton short />
       <span className="stat" title="Day streak">🔥 {c.streak}</span>
       <span className="stat coins" title="Coins"><Px k="coin" h={22} /> {c.coins}</span>
     </header>

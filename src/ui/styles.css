@@ -140,8 +140,6 @@ label.check input { width: 22px; min-height: 22px; }
 .gwho b { font-size: 17px; max-width: 160px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .stage { flex: 1; display: grid; place-items: center; padding: 0 6px 8px; }
 .arcade { display: block; width: min(100%, calc((100dvh - 76px) * 4 / 3)); aspect-ratio: 4 / 3; image-rendering: pixelated; background: #1c2540; border: 3px solid var(--ink); box-shadow: 0 0 0 3px var(--line); touch-action: none; user-select: none; -webkit-user-select: none; }
-.gamewrap:fullscreen .gamebar { position: absolute; top: 0; left: 0; right: 0; opacity: .7; }
-.gamewrap:fullscreen .arcade { width: min(100vw, calc(100vh * 4 / 3)); border: 0; box-shadow: none; }
 
 /* learn */
 .lesson .lhead { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: start; }

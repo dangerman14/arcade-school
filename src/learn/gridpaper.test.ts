@@ -89,6 +89,14 @@ describe('Sheet (written methods without drawing)', () => {
     ])
     expect(s.order[2].ask).toContain('goes straight in this box')
   })
+  it('the tens row\'s carry boxes sit above the column they are added into: 33 × 42', () => {
+    const s = new Sheet('guided'); s.set('mul', 33, 42)
+    const col = (label: string) => { for (const r of s.rows) if (r.type !== 'line') { const j = r.cells.findIndex((c) => c && 'label' in c && c.label === label); if (j >= 0) return j } return -1 }
+    const top = s.rows[0]
+    if (top.type === 'line') throw new Error('no carry row')
+    const box = top.cells.findIndex((c) => c && 'kind' in c && c.kind === 'scratch')
+    expect(box).toBe(col('hundreds of 4 times'))
+  })
   it('a single-digit multiplier has nothing to wait for', () => {
     const s = new Sheet('guided'); s.set('mul', 748, 6)
     expect(s.order.some((c) => s.locked(c))).toBe(false)

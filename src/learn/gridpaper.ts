@@ -261,7 +261,7 @@ export class Sheet {
       const t = `${m} × ${d}${hasC ? ` + the ${c} you carried` : ''}`
       const cl = this.cell('in', {
         exp: String(p % 10), cin: c, label: `${PL[i + shift]} of ${m} times`, ask: `${t} = ?`,
-        explain: `${m} × ${d} = ${m * d}${hasC ? `, plus ${c} carried = ${p}` : ''}. Write ${p % 10} here${p >= 10 ? (last ? ` and the ${Math.floor(p / 10)} in the next box to the left` : ` and carry the ${Math.floor(p / 10)} (jot it small above the next digit)`) : ''}.`,
+        explain: `${m} × ${d} = ${m * d}${hasC ? `, plus ${c} carried = ${p}` : ''}. Write ${p % 10} here${p >= 10 ? (last ? ` and the ${Math.floor(p / 10)} in the next box to the left` : ` and carry the ${Math.floor(p / 10)} (jot it small in the box above the next column)`) : ''}.`,
         why: `${t} = ${p}${p >= 10 ? `: the ${p % 10} goes here${last ? '' : ` and the ${Math.floor(p / 10)} is carried`}` : ''}.`,
       })
       r.cells[this.pc(i + shift)] = cl; out.push(cl)
@@ -300,10 +300,11 @@ export class Sheet {
     p2.cells[this.pc(0)] = z
     const o2 = this.partial(p2, b1, ad, 1)
     ;[z, ...o2].forEach((c) => (c.grp = 2))
-    // this row's carries get their own scratch boxes, on top of the first row's; they appear when the row starts
-    // stacked on the first row's carry boxes, partly over them: by then those carries are crossed out
+    // this row's carries get their own scratch boxes, stacked on the first row's (crossed out by then); they appear when
+    // the row starts. Like the first row's, each sits above the column it is added into: this row is shifted one
+    // place left by the 0, so 3 × 3 = 9 plus the carried 1 lands in the hundreds, and its box is above the hundreds.
     const sr2 = this.row('carry'); sr2.stack = true
-    for (let i = 1; i < ad.length; i++) sr2.cells[this.pc(i)] = this.cell('scratch', { label: 'scratch box for the tens row\'s carries', stage: 2 })
+    for (let i = 1; i < ad.length; i++) sr2.cells[this.pc(i + 1)] = this.cell('scratch', { label: 'scratch box for the tens row\'s carries', stage: 2 })
     for (const c of [...o1, ...sr.cells]) if (c && 'id' in c) c.stage = 1
     ;[z, ...o2].forEach((c) => (c.stage = 2))
     p2.cells[0] = { kind: 'op', text: '+' }

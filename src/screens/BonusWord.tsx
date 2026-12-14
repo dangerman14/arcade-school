@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { Pen } from '../english/spelling'
 import { compare } from '../english/spelling'
 import { PATTERN, type SpellWord } from '../english/words'
-import { sayTest, sayWord, saySentence, stop } from '../english/audio'
+import { sayTest, sayWord, saySentence, stop, hasSentence } from '../english/audio'
 import { BONUS_COINS } from '../lib/progress'
 import { SpellInput, Spelt, typed } from './SpellInput'
 
@@ -40,7 +40,7 @@ export function BonusWord({ x, pen: pen0, setPen: savePen, done }: { x: SpellWor
         </div>
         <div className="sp-listen">
           <button className="btn big" onClick={() => void sayWord(x.w)}>🔊 Word</button>
-          <button className="btn big ghost" onClick={() => void saySentence(x.w)}>🔊 Sentence</button>
+          {hasSentence(x.w) && <button className="btn big ghost" onClick={() => void saySentence(x.w)}>🔊 Sentence</button>}
         </div>
         {said === null ? (
           <SpellInput word={x.w} pen={pen} setPen={setPen} input={input} setInput={setInput} check={check} padKey={x.w} />

@@ -7,8 +7,8 @@ import { GOAL_METRICS, levelOf, type GoalMetric } from '../engine/rewards'
 import { ChildForm } from './ChildForm'
 import { PLAN_KEY, stepDone, type PlanState } from '../engine/plan'
 import { Avatar } from '../ui/Px'
-import { SPELL_KEY, newSpell, setStar, summary, currentList, passList, type SpellState } from '../english/spelling'
-import { WORD, WORDS, PATTERN, SPELL_TOP } from '../english/words'
+import { SPELL_KEY, newSpell, setStar, summary, currentList, passList, setOwn, MASTERED, type SpellState } from '../english/spelling'
+import { WORD, WORDS, PATTERN, SPELL_TOP, OWN_MAX, parseOwn, usesWord, setOwnWords } from '../english/words'
 import { GRAMMAR, EN_KEY, EN_TOP, newEn, type EnState } from '../english/grammar'
 
 interface Props { fam: Family; store: Store; onBack: () => void; onChanged: () => Promise<void>; onSignOut: () => void; initialTab?: string }
@@ -235,6 +235,7 @@ function SpellReport({ child, fam, store }: { child: Child; fam: Family; store: 
   const [, bump] = useState(0)
   const [add, setAdd] = useState('')
   const sp = (fam.states[child.id]?.[SPELL_KEY] as SpellState | undefined) ?? newSpell()
+  setOwnWords(sp.own)
   const sum = summary(sp)
   const save = (ns: SpellState) => {
     ;(fam.states[child.id] ??= {})[SPELL_KEY] = ns
@@ -273,13 +274,58 @@ function SpellReport({ child, fam, store }: { child: Child; fam: Family; store: 
             <datalist id="spell-words">{WORDS.map((w) => <option key={w.w} value={w.w}>Year {w.year}</option>)}</datalist>
             <button className="btn small" disabled={!found} onClick={() => { star(want, true); setAdd('') }}>★ Add</button>
           </div>
-          {want && !found && <p className="muted small">That word isn't in the lists yet (Years 1 to 4, {WORDS.length} words).</p>}
+          {want && !found && <p className="muted small">That word isn't in the lists (Years 1 to {SPELL_TOP}). Add it to Our words below instead.</p>}
         </div>
         <div>
           <h4>Tricky words</h4>
           {sum.tricky.length ? <p>{sum.tricky.map((w) => <span key={w} className="chip sp-chip">{w} <span className="muted small">missed {sp.w[w].miss}×</span>{!sp.w[w].star && <button className="sp-star" onClick={() => star(w, true)} title="Add to My words">☆</button>}</span>)}</p> : <p className="muted">Words missed more than once show here.</p>}
         </div>
       </div>
+      <OwnWords child={child} sp={sp} save={save} />
+    </div>
+  )
+}
+
+/** A child's own spelling words, such as the school's list for the week. */
+function OwnWords({ child, sp, save }: { child: Child; sp: SpellState; save: (s: SpellState) => void }) {
+  const [text, setText] = useState('')
+  const [note, setNote] = useState<string[]>([])
+  const own = sp.own ?? []
+  const add = () => {
+    const { add, bad } = parseOwn(text)
+    const keep = own.filter((o) => !add.some((a) => a.w === o.w))
+    const all = [...keep, ...add], over = Math.max(0, all.length - OWN_MAX)
+    save(setOwn(sp, all.slice(over)))
+    const notes = [...bad]
+    if (over) notes.push(`The list holds ${OWN_MAX} words, so the ${over} oldest came off.`)
+    const noS = add.filter((o) => o.s && !usesWord(o.w, o.s)).map((o) => o.w)
+    if (noS.length) notes.push(`The sentence for ${noS.join(', ')} doesn't use the word, so the games ask about it without the sentence.`)
+    const listed = add.filter((o) => WORD[o.w]?.pattern !== 'own' && WORD[o.w]).map((o) => o.w)
+    if (listed.length) notes.push(`${listed.join(', ')} ${listed.length > 1 ? 'are' : 'is'} also in the app's lists, so ${listed.length > 1 ? 'they use' : 'it uses'} the recorded voice and sentence.`)
+    setNote(notes); setText('')
+  }
+  const remove = (w: string) => save(setOwn(sp, own.filter((o) => o.w !== w)))
+  return (
+    <div className="own">
+      <h4>Our words <span className="muted small">({own.length} of {OWN_MAX})</span></h4>
+      <p className="muted small">
+        Add your own words, such as this week's school list. They come first in {child.name}'s practice, have their own
+        list and test on the Spelling screen, and come up in the games. The device's own voice reads them aloud. Give a
+        sentence after a colon to say which word you mean (there, their), one word per line:
+        <i> beach: We swam at the beach.</i> Or type just the words, separated by commas.
+      </p>
+      {own.length > 0 && (
+        <p>{own.map((o) => {
+          const pr = sp.w[o.w], learnt = (pr?.b ?? 0) >= MASTERED
+          return <span key={o.w} className="chip sp-chip" title={o.s ?? 'No sentence'}>{learnt ? '✓ ' : ''}{o.w}{o.s ? <span className="muted small"> “…”</span> : ''} <button className="sp-star" onClick={() => remove(o.w)} title={`Remove ${o.w}`} aria-label={`Remove ${o.w}`}>✕</button></span>
+        })}</p>
+      )}
+      <textarea value={text} onChange={(e) => setText(e.target.value)} rows={4} placeholder={'beach: We swam at the beach.\nwhere: Where is my hat?\nsand, waves, shell'} />
+      <div className="row">
+        <button className="btn small" disabled={!parseOwn(text).add.length} onClick={add}>Add words</button>
+        {own.length > 0 && <button className="btn small ghost" onClick={() => { if (confirm(`Take all ${own.length} words off ${child.name}'s list? What they've learnt is kept.`)) { save(setOwn(sp, [])); setNote([]) } }}>Clear the list</button>}
+      </div>
+      {note.map((n) => <p key={n} className="muted small">{n}</p>)}
     </div>
   )
 }

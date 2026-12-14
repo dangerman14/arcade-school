@@ -7,6 +7,8 @@ import { Avatar, Px } from '../ui/Px'
 import { FullButton } from '../lib/fullscreen'
 import { useState } from 'react'
 import { stepDone, type PlanStep } from '../engine/plan'
+import { OWN } from '../english/words'
+import { MASTERED } from '../english/spelling'
 
 export function TopBar({ p, go, back }: { p: Progress; go: (s: Screen) => void; back?: boolean }) {
   const c = p.child, L = levelOf(c.xp)
@@ -72,7 +74,7 @@ export function Hub({ p, go, onSwitch }: { p: Progress; go: (s: Screen) => void;
             <span className="mi">?!</span><b>Word problem</b><span>Coach level {5 - word.support} of 4</span>
           </button>
           <button className="mbtn spell" onClick={() => go({ s: 'spell' })}>
-            <span className="mi">Aa</span><b>Spelling</b><span>{p.spell().w && Object.values(p.spell().w).some((w) => w.star) ? '★ Your words are waiting' : 'Hear it, spell it'}</span>
+            <span className="mi">Aa</span><b>Spelling</b><span>{ownWaiting(p) ? '★ New words to learn' : Object.values(p.spell().w).some((w) => w.star) ? '★ Your words are waiting' : 'Hear it, spell it'}</span>
           </button>
           <button className="mbtn play" onClick={() => go({ s: 'play', game: playable.id })}>
             <span className="mi">▶</span><b>Play</b><span>Game of the day</span>
@@ -180,4 +182,10 @@ function Step({ s, go }: { s: PlanStep; go: (s: Screen) => void }) {
       {done ? <span className="done">Done</span> : <span className="pgo"><span className="muted small">{s.n}/{s.target}</span><button className="btn small" onClick={() => go(w.to)}>{w.label}</button></span>}
     </div>
   )
+}
+
+/** Words a parent added that aren't learnt yet */
+function ownWaiting(p: Progress) {
+  const s = p.spell()
+  return OWN.some((w) => (s.w[w.w]?.b ?? 0) < MASTERED)
 }

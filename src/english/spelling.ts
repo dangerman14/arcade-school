@@ -1,5 +1,5 @@
 /* Spelling progress: each word moves up through review boxes, like flash cards. Pure functions, saved as one state per child. */
-import { WORDS, WORD, PATTERNS, SPELL_TOP, type SpellWord } from './words'
+import { WORDS, WORD, PATTERNS, SPELL_TOP, OWN, OWN_ID, setOwnWords, type SpellWord, type OwnWord } from './words'
 
 /** One word's progress. Box 0 = new, 5 = mastered. */
 export interface WordProg {
@@ -28,6 +28,8 @@ export interface SpellState {
   pen?: Pen
   /** older setting, before writing whole words: by hand (a letter at a time) or typed */
   hand?: boolean
+  /** words a parent added (see OWN_ID), newest last */
+  own?: OwnWord[]
 }
 export type Pen = 'word' | 'letter' | 'keys'
 export const SPELL_KEY = 'spell'
@@ -43,7 +45,9 @@ export const testMisses = (n: number) => (n >= 6 ? 1 : 0)
 
 /** Not tried yet. (A starred word that hasn't been tried is still new.) */
 const isNew = (p: WordProg | undefined) => !p || (!p.n && p.b === 0)
-const listWords = (id: string) => WORDS.filter((w) => w.pattern === id)
+const listWords = (id: string) => (id === OWN_ID ? OWN : WORDS.filter((w) => w.pattern === id))
+/** Words in a test of the family's own list: all the ones not learnt yet (a weekly list is tested whole). */
+export const OWN_TEST = 20
 export const spellYear = (s: SpellState, schoolYear: number) => Math.max(1, Math.min(SPELL_TOP, s.year ?? schoolYear))
 
 export const newSpell = (): SpellState => ({ kind: 'spell', w: {} })
@@ -107,6 +111,9 @@ export function passList(s: SpellState, id: string, keep: string[] = [], day = d
 /** Did a list test pass? */
 export const testPassed = (results: { right: boolean }[]) => results.length > 0 && results.filter((r) => !r.right).length <= testMisses(results.length)
 
+/** Replace a child's own words. Progress on a word taken off the list is kept, in case it comes back. */
+export const setOwn = (s: SpellState, own: OwnWord[]): SpellState => ({ ...s, own: own.length ? own : undefined })
+
 export type Mode = { kind: 'auto' } | { kind: 'list'; id: string } | { kind: 'starred' } | { kind: 'test'; id: string }
 
 /**
@@ -114,6 +121,7 @@ export type Mode = { kind: 'auto' } | { kind: 'list'; id: string } | { kind: 'st
  * current list onwards. A list: its new words, then its unmastered ones. Starred: the starred words.
  */
 export function pickSession(s: SpellState, year: number, mode: Mode = { kind: 'auto' }, day = dayNum(), size = SESSION): SpellWord[] {
+  setOwnWords(s.own)
   const prog = (w: SpellWord) => s.w[w.w]
   const byDue = (a: SpellWord, b: SpellWord) => (prog(a)?.due ?? 0) - (prog(b)?.due ?? 0) || (prog(a)?.b ?? 0) - (prog(b)?.b ?? 0)
   const starred = WORDS.filter((w) => prog(w)?.star).sort(byDue)
@@ -121,7 +129,7 @@ export function pickSession(s: SpellState, year: number, mode: Mode = { kind: 'a
   if (mode.kind === 'test') {
     // words from the list not yet mastered, in a random order
     const ws = listWords(mode.id).filter((w) => (prog(w)?.b ?? 0) < MASTERED).map((w) => [Math.random(), w] as const)
-    return ws.sort((a, b) => a[0] - b[0]).slice(0, TEST_SIZE).map(([, w]) => w)
+    return ws.sort((a, b) => a[0] - b[0]).slice(0, mode.id === OWN_ID ? OWN_TEST : TEST_SIZE).map(([, w]) => w)
   }
   if (mode.kind === 'list') {
     const ws = listWords(mode.id)
@@ -134,8 +142,12 @@ export function pickSession(s: SpellState, year: number, mode: Mode = { kind: 'a
   const due = WORDS.filter((w) => !isNew(prog(w)) && prog(w)!.due <= day && !prog(w)!.star).sort(byDue)
   const start = PATTERNS.findIndex((p) => p.id === currentList(s, year))
   const fresh = PATTERNS.slice(start).flatMap((p) => listWords(p.id).filter((w) => isNew(prog(w))))
-  add(starred, 2)
-  add(due, 2)
+  // the family's own words come first: new ones, then ones due again
+  const own = OWN.filter((w) => (prog(w)?.b ?? 0) < MASTERED && (isNew(prog(w)) || prog(w)!.due <= day)).sort((a, b) => +!isNew(prog(a)) - +!isNew(prog(b)) || byDue(a, b))
+  add(own, 3)
+  const few = out.length ? 1 : 2
+  add(starred, few)
+  add(due, few)
   add(fresh, size)
   add(due, size)
   add(starred, size)
@@ -171,6 +183,7 @@ export function compare(attempt: string, word: string): Mark[] {
 
 export interface SpellSummary { tried: number; mastered: number; starred: number; tricky: string[] }
 export function summary(s: SpellState): SpellSummary {
+  setOwnWords(s.own)
   const ps = Object.entries(s.w).filter(([w]) => WORD[w])
   return {
     tried: ps.filter(([, p]) => p.n).length,

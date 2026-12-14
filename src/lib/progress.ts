@@ -9,7 +9,7 @@ import { skin, fixedFor, type TQ } from '../games/engine'
 import { GAME } from '../games'
 import { SPELL_KEY, newSpell, record as spellRecord, setStar, passList, seenInGame, dayNum, type SpellState, type Pen } from '../english/spelling'
 import { SPELL_Q, GAME_WORD_MAX, pickWord, spellQuestion } from '../english/spellQ'
-import { PATTERN, type SpellWord } from '../english/words'
+import { PATTERN, setOwnWords, type SpellWord } from '../english/words'
 import { GRAMMAR, GRAMMAR_SKILL, grammarBoss, EN_KEY, EN_TOP, newEn, type EnState, type Subject } from '../english/grammar'
 import { PLAN_KEY, PLAN_COINS, PLAN_XP, makePlan, count as planCount, planDone, gameCounts, stepFor, canAsk, type PlanState, type PlanEvent } from '../engine/plan'
 import type { Need } from '../engine/adaptive'
@@ -201,7 +201,11 @@ export class Progress {
   }
 
   /* -------- spelling -------- */
-  spell(): SpellState { return (this.fam.states[this.childId]?.[SPELL_KEY] as SpellState) ?? newSpell() }
+  spell(): SpellState {
+    const s = (this.fam.states[this.childId]?.[SPELL_KEY] as SpellState) ?? newSpell()
+    setOwnWords(s.own)
+    return s
+  }
   private setSpell(s: SpellState) { (this.fam.states[this.childId] ??= {})[SPELL_KEY] = s; this.dirtyStates[SPELL_KEY] = s; this.save(); this.emit() }
   /** A word spelt in a practice session or as a bonus word in a game; only the first try counts for progress and rewards. */
   spellWord(word: string, right: boolean, game = 'spelling', extra = 0) {

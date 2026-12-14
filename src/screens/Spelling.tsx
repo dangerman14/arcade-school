@@ -2,9 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Progress } from '../lib/progress'
 import type { Screen } from '../App'
 import { TopBar } from './Hub'
-import { WORDS, PATTERN, PATTERNS, SPELL_TOP, type SpellWord } from '../english/words'
+import { WORDS, PATTERN, PATTERNS, SPELL_TOP, OWN, OWN_ID, type SpellWord, type Pattern } from '../english/words'
 import { pickSession, currentList, compare, summary, spellYear, testPassed, testMisses, MASTERED, TEST_SIZE, SESSION, type Mode, type Pen } from '../english/spelling'
-import { sayTest, sayWord, saySentence, stop, setVoice, VOICES } from '../english/audio'
+import { sayTest, sayWord, saySentence, stop, setVoice, hasSentence, VOICES } from '../english/audio'
 import { SpellInput, Spelt, startPen, typed } from './SpellInput'
 
 type View = { v: 'home' } | { v: 'practice'; words: SpellWord[]; label: string; test?: string } | { v: 'bank' }
@@ -34,8 +34,20 @@ function Home({ p, year, start, bank }: { p: Progress; year: number; start: (m: 
   const s = p.spell(), sum = summary(s), list = PATTERN[currentList(s, year)]
   const testable = pickSession(s, year, { kind: 'test', id: list.id }).length
   const voice = s.voice ?? VOICES[0].id
+  const ownLeft = OWN.filter((w) => (s.w[w.w]?.b ?? 0) < MASTERED).length
   return (
     <>
+      {OWN.length > 0 && (
+        <section className="card sp-own">
+          <span className="chiplabel">Our words</span>
+          <h2>{ownLeft ? `${ownLeft} of ${OWN.length} words to learn` : `All ${OWN.length} words learnt!`}</h2>
+          <p className="muted">Words added just for you. They come first when you practise.</p>
+          <div className="row">
+            <button className="btn big" onClick={() => start({ kind: 'list', id: OWN_ID }, 'Our words')}>▶ Practise our words</button>
+            {ownLeft > 0 && <button className="btn big ghost" onClick={() => start({ kind: 'test', id: OWN_ID }, 'Our words test')}>Test: spell all {ownLeft}</button>}
+          </div>
+        </section>
+      )}
       <section className="card sp-home">
         <span className="chiplabel">Spelling · Year {list.year} words</span>
         <h2>Now learning: {list.title}</h2>
@@ -149,7 +161,7 @@ function Practice({ p, year, words, label, test, done, again }: { p: Progress; y
         {test ? (
           passed ? <>
             <h2>You passed {title}!</h2>
-            <p className="muted">{ok} of {results.length} right first time. This list counts as learnt (+50 XP, +20 coins). Next up: <b>{PATTERN[currentList(p.spell(), year)].title}</b>.{ok < results.length && ' The word you missed will come back tomorrow.'}</p>
+            <p className="muted">{ok} of {results.length} right first time. {test === OWN_ID ? 'Every word on the list counts as learnt' : 'This list counts as learnt'} (+50 XP, +20 coins).{test !== OWN_ID && <> Next up: <b>{PATTERN[currentList(p.spell(), year)].title}</b>.</>}{ok < results.length && ' The word you missed will come back tomorrow.'}</p>
           </> : <>
             <h2>{ok} of {results.length} right first time</h2>
             <p className="muted">To pass {title} you need {need} right. Keep practising this list, and take the test again whenever you like. The words you missed will come back tomorrow.</p>
@@ -183,7 +195,7 @@ function Practice({ p, year, words, label, test, done, again }: { p: Progress; y
       </div>
       <div className="sp-listen">
         <button className="btn big" onClick={() => void sayWord(x.w)}>🔊 Word</button>
-        <button className="btn big ghost" onClick={() => void saySentence(x.w)}>🔊 Sentence</button>
+        {hasSentence(x.w) && <button className="btn big ghost" onClick={() => void saySentence(x.w)}>🔊 Sentence</button>}
       </div>
 
       {typing && (
@@ -229,10 +241,12 @@ function Star({ p, w, big }: { p: Progress; w: string; big?: boolean }) {
 }
 
 /* ---------------- Word bank ---------------- */
+const listOf = (id: string) => (id === OWN_ID ? OWN : WORDS.filter((w) => w.pattern === id))
+
 function Bank({ p, year, back, start }: { p: Progress; year: number; back: () => void; start: (m: Mode, label: string) => void }) {
   const s = p.spell(), cur = currentList(s, year)
   const [y, setY] = useState(spellYear(s, year))
-  const lists = useMemo(() => PATTERNS.filter((x) => x.year === y), [y])
+  const lists = useMemo((): Pattern[] => [...(OWN.length ? [PATTERN[OWN_ID]] : []), ...PATTERNS.filter((x) => x.year === y)], [y])
   return (
     <section className="card sp-bank">
       <div className="sp-head">
@@ -247,12 +261,12 @@ function Bank({ p, year, back, start }: { p: Progress; year: number; back: () =>
             <div><h3>{l.title}{l.id === cur && <span className="badge">Now learning</span>}</h3><p className="muted small">{l.tip}</p></div>
             <div className="row">
               <button className="btn small" onClick={() => start({ kind: 'list', id: l.id }, l.title)}>Practise</button>
-              {WORDS.some((w) => w.pattern === l.id && (s.w[w.w]?.b ?? 0) < MASTERED) && <button className="btn small ghost" onClick={() => start({ kind: 'test', id: l.id }, 'List test')} title={`Spell up to ${TEST_SIZE} words; pass to count the list as learnt`}>Test</button>}
-              {l.id !== cur && <button className="btn small ghost" onClick={() => p.setSpellList(l.id)}>Learn this list next</button>}
+              {listOf(l.id).some((w) => (s.w[w.w]?.b ?? 0) < MASTERED) && <button className="btn small ghost" onClick={() => start({ kind: 'test', id: l.id }, 'List test')} title={`Spell up to ${TEST_SIZE} words; pass to count the list as learnt`}>Test</button>}
+              {l.id !== cur && l.id !== OWN_ID && <button className="btn small ghost" onClick={() => p.setSpellList(l.id)}>Learn this list next</button>}
             </div>
           </div>
           <div className="sp-words">
-            {WORDS.filter((w) => w.pattern === l.id).map((w) => {
+            {listOf(l.id).map((w) => {
               const pr = s.w[w.w]
               return (
                 <span key={w.w} className="sp-wchip">

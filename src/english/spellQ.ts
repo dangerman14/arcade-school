@@ -3,7 +3,7 @@
  * The word's sentence is shown with a gap, so homophones (their / there) are settled, and the two wrong spellings
  * are the mistakes children really make: a vowel team swapped, a silent letter dropped, a double letter missed.
  */
-import { WORDS, WORD, PATTERN, focusRange, type SpellWord } from './words'
+import { WORDS, WORD, PATTERN, OWN_ID, focusRange, setOwnWords, usesWord, commonWord, type SpellWord } from './words'
 import { MASTERED, currentList, dayNum, type SpellState } from './spelling'
 import type { Question } from '../curriculum/types'
 import MISSPELT_JSON from './misspelt.json'
@@ -116,7 +116,7 @@ export function rankMisspellings(x: SpellWord, common: (s: string) => boolean): 
 /** Two wrong spellings of a word: from its best group first, at random within a group. */
 export function distractors(x: SpellWord, rnd = Math.random): [string, string] {
   const out: string[] = []
-  for (const g of MISSPELT[x.w] ?? []) {
+  for (const g of MISSPELT[x.w] ?? ownWrong(x)) {
     const left = [...g]
     while (left.length && out.length < 2) out.push(left.splice(Math.floor(rnd() * left.length), 1)[0])
   }
@@ -125,6 +125,25 @@ export function distractors(x: SpellWord, rnd = Math.random): [string, string] {
 
 const shuffle = <T>(a: T[], rnd: () => number) => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [b[i], b[j]] = [b[j], b[i]] } return b }
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1)
+
+/**
+ * Wrong spellings of a word a parent added, made here (the lists' words have theirs made ahead of time, with a
+ * dictionary to drop real words). Sound-alikes only when there is a sentence to settle which word is meant.
+ */
+const ownCache = new Map<string, string[][]>()
+export function ownWrong(x: SpellWord): string[][] {
+  const key = `${x.w}|${x.s}`, loaded = commonWord('') !== null
+  let r = ownCache.get(key)
+  if (!r) {
+    r = rankMisspellings(x, (s) => !!commonWord(s))
+    if (!x.s || !usesWord(x.w, x.s)) r = r.filter((g) => !g.some((s) => (SOUNDS_LIKE[x.w] ?? []).includes(s)))
+    // until the everyday words have loaded, don't keep the answer
+    if (loaded) ownCache.set(key, r)
+  }
+  return r
+}
+/** Can the games ask about this word? (A word added by a parent needs two wrong spellings.) */
+const askable = (x: SpellWord) => x.pattern !== OWN_ID || (commonWord('') !== null && ownWrong(x).flat().length >= 2)
 
 /** The word's sentence with the word taken out, and whether it started the sentence (so the choices start with a capital). */
 export function gapped(x: SpellWord): { gap: string; capital: boolean } {
@@ -143,13 +162,14 @@ export const GAME_WORD_MAX = 11
  * buttons); if none fits, any short word from the year of the list they are on.
  */
 export function pickWord(s: SpellState, schoolYear: number, rnd = Math.random, day = dayNum(), max = Infinity): SpellWord {
+  setOwnWords(s.own)
   const list = currentList(s, schoolYear)
   const weight = (x: SpellWord) => {
     const p = s.w[x.w]
     if (!p || (!p.n && p.b === 0)) return p?.star ? 4 : x.pattern === list ? 1 : 0
     return (p.star ? 4 : 0) + (p.b < MASTERED ? 3 : 1) + (p.due <= day ? 2 : 0)
   }
-  const ws = WORDS.filter((x) => x.w.length <= max).map((x) => [x, weight(x)] as const).filter(([, n]) => n > 0)
+  const ws = WORDS.filter((x) => x.w.length <= max && askable(x)).map((x) => [x, weight(x)] as const).filter(([, n]) => n > 0)
   let t = rnd() * ws.reduce((a, [, n]) => a + n, 0)
   for (const [x, n] of ws) if ((t -= n) < 0) return x
   if (ws.length) return ws.at(-1)![0]
@@ -159,15 +179,15 @@ export function pickWord(s: SpellState, schoolYear: number, rnd = Math.random, d
 
 /** A "which spelling is right?" question about one word, with its sentence written out in full for the feedback. */
 export function spellQuestion(x: SpellWord, rnd = Math.random): Question {
-  const { gap, capital } = gapped(x), c = capital ? cap : (s: string) => s
+  const { gap, capital } = x.s && usesWord(x.w, x.s) ? gapped(x) : { gap: '', capital: false }, c = capital ? cap : (s: string) => s
   const answer = c(x.w), [a, b] = distractors(x, rnd)
   return {
     skill: SPELL_Q + x.w,
-    prompt: `${gap}\n${SPELL_ASK}`,
+    prompt: gap ? `${gap}\n${SPELL_ASK}` : SPELL_ASK,
     answer,
     choices: shuffle([answer, c(a), c(b)], rnd),
     hint: PATTERN[x.pattern]?.tip ?? '',
     numeric: false,
-    fixed: x.s,
+    fixed: x.s || x.w,
   }
 }

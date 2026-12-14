@@ -265,3 +265,84 @@ export function focusRange(x: SpellWord): [number, number] | null {
 
 /** File name for a word's audio: letters, digits and dashes only. */
 export const audioName = (w: string) => w.toLowerCase().replace(/'/g, '-')
+
+/* ---------------- A family's own words ---------------- */
+
+/** The list id of a child's own words, added by a parent (for example the school's weekly list). */
+export const OWN_ID = 'own'
+export const OWN_MAX = 40
+/** The longest own word: the letter boxes fit 13 letters on one line. */
+export const OWN_LEN = 13
+export interface OwnWord { w: string; s?: string }
+PATTERN[OWN_ID] = { id: OWN_ID, year: 0, title: 'Our words', tip: 'Say it slowly, find the tricky part, then look, cover, write and check.' }
+
+/** The active child's own words. A word that is also in the lists is that list's word (with its recorded voice). */
+export const OWN: SpellWord[] = []
+let ownKey = ''
+/**
+ * Make one child's own words the current ones: they join WORDS and WORD with the list id OWN_ID, so practice,
+ * the word bank and the games use them like any other word. Called whenever that child's spelling state is read.
+ */
+export function setOwnWords(list: OwnWord[] | undefined) {
+  const key = JSON.stringify(list ?? [])
+  if (key === ownKey) return
+  ownKey = key
+  if (list?.length) loadCommon()
+  for (let i = WORDS.length - 1; i >= 0; i--) if (WORDS[i].pattern === OWN_ID) { delete WORD[WORDS[i].w]; WORDS.splice(i, 1) }
+  OWN.length = 0
+  for (const o of list ?? []) {
+    if (OWN.some((x) => x.w === o.w)) continue
+    let x = WORD[o.w]
+    if (!x) { x = { w: o.w, s: o.s ?? '', focus: '', pattern: OWN_ID, year: 0 }; WORDS.push(x); WORD[o.w] = x }
+    OWN.push(x)
+  }
+}
+/*
+ * Everyday English words (SCOWL sizes 10 to 35, public/common-words.txt; see common-words-COPYRIGHT.txt), loaded
+ * only when a child has words of their own: a wrong spelling offered in the games must not be a real word
+ * (shell -> shall). The lists' words have theirs checked ahead of time (scripts/spelling_distractors.ts).
+ */
+let common: Set<string> | null = null, loading = false
+function loadCommon() {
+  if (common || loading || typeof window === 'undefined') return
+  loading = true
+  fetch('./common-words.txt').then((r) => (r.ok ? r.text() : '')).then((t) => { if (t) common = new Set(t.split('\n')) })
+    .catch(() => { /* offline: try again later */ }).finally(() => { loading = false })
+}
+/** Is this an everyday word? Null until the list has loaded. */
+export const commonWord = (s: string): boolean | null => (common ? common.has(s) : null)
+/** For tests: the everyday words to use. */
+export const setCommon = (ws: Iterable<string>) => { common = new Set(ws) }
+
+/** A word added by a parent, not one of the lists: it has no recorded voice, so the device reads it. */
+export const isOwn = (w: string) => WORD[w]?.pattern === OWN_ID
+
+/** Tidy a typed word: lowercase letters and apostrophes only. Returns why not, if it can't be used. */
+export function cleanOwn(raw: string): { w: string } | { why: string } {
+  const w = raw.trim().toLowerCase().replace(/[’‘`]/g, "'")
+  if (!w) return { why: 'empty' }
+  if (!/^[a-z']+$/.test(w)) return { why: `"${raw.trim()}" has something other than letters in it` }
+  if (w.replace(/'/g, '').length < 2) return { why: `"${raw.trim()}" is too short` }
+  if (w.length > OWN_LEN) return { why: `"${raw.trim()}" is longer than ${OWN_LEN} letters` }
+  return { w }
+}
+/** Does a sentence use the word? (Then the games can show it with a gap.) */
+export const usesWord = (w: string, s: string) => new RegExp(`(^|[^a-z'])${w.replace(/'/g, "['’]")}($|[^a-z'])`, 'i').test(s)
+
+/**
+ * One line typed by a parent: a word and its sentence ("beach: We swam at the beach."), or words alone, split by
+ * commas or spaces ("beach, sand, waves").
+ */
+export function parseOwn(text: string): { add: OwnWord[]; bad: string[] } {
+  const add: OwnWord[] = [], bad: string[] = []
+  for (const line of text.split(/\n/)) {
+    const m = /^\s*([^:\t–—]+?)\s*(?::|\t| - | – | — )\s*(.+)$/.exec(line)
+    const items: [string, string | undefined][] = m ? [[m[1], m[2].trim()]] : line.split(/[,;\s]+/).filter(Boolean).map((w) => [w, undefined])
+    for (const [raw, s] of items) {
+      const c = cleanOwn(raw)
+      if ('why' in c) { if (c.why !== 'empty') bad.push(c.why) }
+      else if (!add.some((o) => o.w === c.w)) add.push(s ? { w: c.w, s } : { w: c.w })
+    }
+  }
+  return { add, bad }
+}

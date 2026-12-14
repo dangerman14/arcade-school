@@ -108,6 +108,7 @@ export const ITEMS: Item[] = [
   { id: 'hero_gold', slot: 'hero', name: 'Golden Bolt', price: 3000, sprite: 'hero_robot', hue: 150, sat: 1.4, level: 6 },
   // Avatars
   { id: 'av_puppy', slot: 'avatar', name: 'Puppy', price: 0, sprite: 'av_puppy' },
+  { id: 'av_golden', slot: 'avatar', name: 'Golden Retriever', price: 0, sprite: 'av_golden' },
   { id: 'av_kitten', slot: 'avatar', name: 'Kitten', price: 0, sprite: 'av_kitten' },
   { id: 'av_bunny', slot: 'avatar', name: 'Bunny', price: 0, sprite: 'av_bunny' },
   { id: 'av_unicorn', slot: 'avatar', name: 'Unicorn', price: 0, sprite: 'av_unicorn' },

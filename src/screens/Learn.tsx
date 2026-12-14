@@ -3,7 +3,7 @@ import type { Progress } from '../lib/progress'
 import type { Screen } from '../App'
 import { SKILL, SKILLS, wordProblem, type Question, type Skill, type Tier, type WordProblem } from '../curriculum'
 import { focusSkills } from '../engine/adaptive'
-import { GridPaper, gridNumbers, type Kind, type Mode } from '../learn/gridpaper'
+import { GridPaper, gridNumbers, gridSum, type Kind, type Mode } from '../learn/gridpaper'
 import { speak, ask } from '../games/engine'
 import { TopBar } from './Hub'
 import { GRAMMAR_SKILL } from '../english/grammar'
@@ -139,6 +139,8 @@ function Coach({ p }: { p: Progress }) {
   const [val, setVal] = useState('')
   const [err, setErr] = useState('')
   const [done, setDone] = useState(false)
+  const [grid, setGrid] = useState(false)
+  const gp = useRef<GridPaper | null>(null)
   const inp = useRef<HTMLInputElement>(null)
 
   const view = bd ? 2 : level // 1 guided, 2 steps, 3 planner, 4 solo
@@ -151,9 +153,9 @@ function Coach({ p }: { p: Progress }) {
   }, [P, view])
   const finalAns = P.steps[P.steps.length - 1].answer
 
-  const reset = () => { setP(wordProblem(p.band)); setBd(false); setI(0); setBad([]); setHint(false); setUsed(false); setVal(''); setErr(''); setDone(false) }
+  const reset = () => { setP(wordProblem(p.band)); setBd(false); setI(0); setBad([]); setHint(false); setUsed(false); setVal(''); setErr(''); setDone(false); setGrid(false) }
   const advance = () => {
-    setBad([]); setHint(false); setVal(''); setErr('')
+    setBad([]); setHint(false); setVal(''); setErr(''); setGrid(false)
     if (i + 1 >= flow.length) { setDone(true); p.wordSolved(!used); return }
     setI(i + 1)
   }
@@ -162,6 +164,8 @@ function Coach({ p }: { p: Progress }) {
   const cur = flow[i]
   const step = cur ? P.steps[cur.s] : null
   const showHint = view === 1 || hint
+  // the sum to work out, set out on grid paper if it's one worth writing down
+  const gs = cur?.k === 'calc' && step ? gridSum(step.expr) : null
 
   return (
     <div className="card coach">
@@ -197,11 +201,20 @@ function Coach({ p }: { p: Progress }) {
               else { setUsed(true); setErr(val.trim() ? `${val.trim()} isn't right yet.${cur.k === 'final' && !bd ? ' Try "Break it down".' : ''}` : 'Type an answer first.') }
             }}>
               <h4><em>{cur.k === 'calc' ? 'Solve' : 'Answer'}</em>{cur.k === 'calc' ? `${step.expr} = ?` : 'What is the answer?'}</h4>
-              <div className="row"><input ref={inp} inputMode="decimal" autoComplete="off" value={val} onChange={(e) => setVal(e.target.value)} aria-label="Your answer" /><button className="btn">Check</button></div>
+              <div className="row">
+                <input ref={inp} inputMode="decimal" autoComplete="off" value={val} onChange={(e) => setVal(e.target.value)} aria-label="Your answer" /><button className="btn">Check</button>
+                {gs && !grid && <button type="button" className="btn ghost" onClick={() => setGrid(true)}>✎ Grid paper</button>}
+              </div>
             </form>
           )}
+          {gs && grid && (
+            <div className="coach-grid">
+              <GridBoard key={step.expr} p={p} mode={view === 1 ? 'guided' : 'live'} gp={gp} start={() => gp.current?.set(gs.kind, gs.a, gs.b, gs.dp)} solved={() => inp.current?.focus()} />
+              <button className="btn ghost small" onClick={() => setGrid(false)}>Hide grid paper</button>
+            </div>
+          )}
           {err && <p className="err">{err}</p>}
-          {showHint && <p className="hint">{cur.k === 'plan' ? step.planHint : cur.k === 'calc' ? `Work out ${step.expr} carefully. Use grid paper or scrap paper if it helps.` : P.steps.map((s) => s.planHint).join(' ')}</p>}
+          {showHint && <p className="hint">{cur.k === 'plan' ? step.planHint : cur.k === 'calc' ? `Work out ${step.expr} carefully.${gs ? ' Tap "Grid paper" to set it out in columns, then type the answer here.' : ''}` : P.steps.map((s) => s.planHint).join(' ')}</p>}
           <div className="row">
             {!showHint && view <= 2 && <button className="btn ghost small" onClick={() => { setHint(true); setUsed(true) }}>Hint</button>}
             {view >= 3 && !bd && <button className="btn ghost small" onClick={() => { setBd(true); setUsed(true); setI(0); setErr('') }}>Break it down</button>}
@@ -230,13 +243,9 @@ const KINDS: { k: GK; label: string; skill: string; minYear?: number }[] = [
 ]
 
 function Grid({ p }: { p: Progress }) {
-  const root = useRef<HTMLDivElement>(null)
   const gp = useRef<GridPaper | null>(null)
   const [kind, setKind] = useState<GK>(p.wy >= 4 ? 'mul' : 'add')
   const [mode, setMode] = useState<Mode>('guided')
-  // on a computer (or once a box is clicked with a mouse), a number pad: drawing digits with a mouse is too hard
-  const [pad, setPad] = useState(() => typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches)
-  const [msg, setMsg] = useState({ msg: '', read: '', done: false, ask: null as number[] | null, excuse: null as string | null })
   const skillFor = (k: GK): Skill => SKILL[k === 'mul' ? (p.wy >= 5 ? 'y5-mult' : 'y4-mult') : KINDS.find((x) => x.k === k)!.skill]
   const fresh = (k = kind) => {
     const sk = skillFor(k)
@@ -247,24 +256,45 @@ function Grid({ p }: { p: Progress }) {
     if (t >= 3 && Math.random() < 0.5 && ((k === 'sub' && p.wy >= 5) || (k === 'mul' && p.wy >= 6))) gt = 4
     gp.current?.set(k, ...gridNumbers(k, gt))
   }
-  useEffect(() => {
-    const g = new GridPaper(root.current!, {
-      onMsg: (m, r, d) => setMsg({ msg: m, read: r, done: d, ask: g.ask?.opts ?? null, excuse: g.excusable()?.val ?? null }),
-      onMouse: () => setPad(true),
-      onDone: (fixes) => { const sk = skillFor(g.dp ? 'dec' : g.title.includes('÷') ? 'div' : g.title.includes('×') ? 'mul' : g.title.includes('−') ? 'sub' : 'add'); p.answer(sk.id, fixes === 0, (p.states[sk.id]?.tier ?? 1) as Tier, 'grid') },
-    }, mode)
-    gp.current = g
-    fresh()
-    return () => g.destroy()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
   return (
     <div className="card gridcard">
       <div className="gtools">
         <div className="seg">{KINDS.filter((x) => !x.minYear || p.wy >= x.minYear).map((x) => <button key={x.k} className={kind === x.k ? 'on' : ''} onClick={() => { setKind(x.k); fresh(x.k) }}>{x.label}</button>)}</div>
         <div className="seg">{([['guided', 'Guided'], ['live', 'Check as I go'], ['end', 'Check at the end']] as const).map(([v, l]) => <button key={v} className={mode === v ? 'on' : ''} onClick={() => { setMode(v); gp.current?.setMode(v); fresh() }}>{l}</button>)}</div>
       </div>
+      <GridBoard p={p} mode={mode} gp={gp} start={() => fresh()} newSum={() => fresh()} />
+    </div>
+  )
+}
+
+/** The skill a sum on grid paper practises */
+function gridSkill(p: Progress, g: GridPaper): Skill {
+  const k: GK = g.dp ? 'dec' : g.title.includes('÷') ? 'div' : g.title.includes('×') ? 'mul' : g.title.includes('−') ? 'sub' : 'add'
+  return SKILL[k === 'mul' ? (p.wy >= 5 ? 'y5-mult' : 'y4-mult') : KINDS.find((x) => x.k === k)!.skill]
+}
+
+/**
+ * A sheet of grid paper with its number pad and messages: in the Grid paper tab, and under a word problem's sum.
+ * `start` sets the first sum once the sheet is made; `newSum` (if given) adds a "New sum" button.
+ */
+function GridBoard({ p, mode, gp, start, newSum, solved }: { p: Progress; mode: Mode; gp: React.MutableRefObject<GridPaper | null>; start: () => void; newSum?: () => void; solved?: () => void }) {
+  const root = useRef<HTMLDivElement>(null)
+  // on a computer (or once a box is clicked with a mouse), a number pad: drawing digits with a mouse is too hard
+  const [pad, setPad] = useState(() => typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches)
+  const [msg, setMsg] = useState({ msg: '', read: '', done: false, ask: null as number[] | null, excuse: null as string | null })
+  useEffect(() => {
+    const g = new GridPaper(root.current!, {
+      onMsg: (m, r, d) => setMsg({ msg: m, read: r, done: d, ask: g.ask?.opts ?? null, excuse: g.excusable()?.val ?? null }),
+      onMouse: () => setPad(true),
+      onDone: (fixes) => { const sk = gridSkill(p, g); p.answer(sk.id, fixes === 0, (p.states[sk.id]?.tier ?? 1) as Tier, 'grid'); solved?.() },
+    }, mode)
+    gp.current = g
+    start()
+    return () => g.destroy()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  return (
+    <>
       <p className="muted small">{pad ? 'Click a box, then click a number (or type it on the keyboard). On a touch screen, write the digits with your finger.' : 'Write one digit in each box with your finger or a stylus, like in your maths book. On a computer, click a box and type.'}</p>
       <div className="gwrap">
         <div className="paper"><div className="gp" ref={root} /></div>
@@ -290,8 +320,8 @@ function Grid({ p }: { p: Progress }) {
       )}
       <div className="row">
         {mode === 'end' && !msg.done && <button className="btn" onClick={() => gp.current?.checkAll()}>Check my working</button>}
-        <button className={msg.done ? 'btn' : 'btn ghost'} onClick={() => fresh()}>New sum</button>
+        {newSum && <button className={msg.done ? 'btn' : 'btn ghost'} onClick={newSum}>New sum</button>}
       </div>
-    </div>
+    </>
   )
 }

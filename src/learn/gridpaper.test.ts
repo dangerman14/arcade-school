@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { Sheet, gridNumbers, unsure, type Kind, type Reading } from './gridpaper'
+import { Sheet, gridNumbers, gridSum, unsure, type Kind, type Reading } from './gridpaper'
+import { wordProblem } from '../curriculum'
 
 /** Fill every box in the guided order with its expected digit. */
 function solve(s: Sheet, wrongFirst = false) {
@@ -177,5 +178,33 @@ describe('Sheet (written methods without drawing)', () => {
     ])
     expect(said[5]).toMatch(/^Solved/)
     expect(s.order[5].why).toBe('8 × 4 = 32, and 35 − 32 = 3, and there are no digits left, so 3 is the remainder.')
+  })
+})
+
+describe('grid paper for a word problem sum', () => {
+  it('sets out written methods, but not times-table facts or sums to do in your head', () => {
+    expect(gridSum('30 ÷ 8')).toEqual({ kind: 'div', a: 30, b: 8, dp: 0 })
+    expect(gridSum('10 ÷ 2')).toBeNull()
+    expect(gridSum('7 + 6')).toBeNull()
+    expect(gridSum('58 + 32')).toEqual({ kind: 'add', a: 58, b: 32, dp: 0 })
+    expect(gridSum('13 − 4')).toEqual({ kind: 'sub', a: 13, b: 4, dp: 0 })
+    expect(gridSum('5 × 5')).toBeNull()
+    expect(gridSum('6 × 34')).toEqual({ kind: 'mul', a: 34, b: 6, dp: 0 })
+    expect(gridSum('7 − 5.6')).toEqual({ kind: 'sub', a: 70, b: 56, dp: 1 })
+    expect(gridSum('230 + 34.5')).toEqual({ kind: 'add', a: 2300, b: 345, dp: 1 })
+    expect(gridSum('32 ÷ 8 × 6')).toBeNull()
+    expect(gridSum('50% of 145')).toBeNull()
+    expect(gridSum('100 ÷ 12')).toBeNull()
+  })
+  it('every word problem sum it offers makes a sheet whose answer is the step answer', () => {
+    for (const band of [1, 2, 3, 4] as const) for (let i = 0; i < 300; i++) for (const s of wordProblem(band).steps) {
+      const g = gridSum(s.expr)
+      if (!g) continue
+      const sh = new Sheet('live')
+      sh.set(g.kind, g.a, g.b, g.dp)
+      const exact = g.kind === 'div' ? Math.floor(g.a / g.b) : g.kind === 'add' ? g.a + g.b : g.kind === 'sub' ? g.a - g.b : g.a * g.b
+      expect(exact / 10 ** g.dp, s.expr).toBeCloseTo(parseFloat(String(s.answer).replace(/[^0-9.]/g, '')))
+      expect(sh.order.length, s.expr).toBeGreaterThan(0)
+    }
   })
 })

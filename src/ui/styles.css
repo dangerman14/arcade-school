@@ -206,6 +206,7 @@ label.check input { width: 22px; min-height: 22px; }
 .gmsg.win { border: 0; color: #8fe0d6; background: none; padding: 0; }
 .gwrap { display: flex; gap: 14px; align-items: flex-end; justify-content: center; }
 .gwrap .paper { flex: 1; }
+.coach-grid { margin-top: 12px; padding-top: 10px; border-top: 2px dashed var(--line); }
 .gpad { display: grid; grid-template-columns: repeat(3, 52px); gap: 6px; }
 .gpad .btn { font-family: var(--px); font-size: 24px; padding: 10px 0; min-width: 0; }
 .gpad .btn.zero { grid-column: span 2; }

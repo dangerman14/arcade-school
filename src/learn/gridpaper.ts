@@ -523,7 +523,7 @@ export class GridPaper extends Sheet {
     const g = this.root
     g.style.setProperty('--w', String(this.W))
     this.marked = []; this.picked = null
-    g.innerHTML = this.rows.map((r) => r.type === 'line' ? `<div class="gl" style="grid-column: ${(r.from ?? 0) + 1} / ${r.to !== undefined ? r.to + 1 : -1}"></div>` : r.cells.map((c) => {
+    g.innerHTML = this.rows.map((r) => r.type === 'line' ? `<div class="gl" style="margin-left: calc(var(--s) * ${r.from ?? 0}); margin-right: calc(var(--s) * ${r.to !== undefined ? this.W - r.to : 0})"></div>` : r.cells.map((c) => {
       const st = r.stack ? ' stack' : ''
       if (!c) return `<div class="gc ${r.type}${st}"></div>`
       if (c.kind === 'given' || c.kind === 'op') {
@@ -710,4 +710,30 @@ export function gridNumbers(kind: Kind, tier: number): [number, number, number] 
   if (tier === 2) return [R(102, 499), R(3, 9), 0]
   if (tier === 3) return [R(23, 98), R(12, 49), 0]
   return [R(123, 789), R(12, 49), 0]
+}
+
+/**
+ * The written method for a sum such as "30 ÷ 8" or "7 − 5.6", for grid paper in a word problem, or null when
+ * there is none worth writing out (a times-table fact, a sum to do in your head, or one grid paper can't set out).
+ * Decimals (adding and taking away only) come back in tenths or hundredths, with their places in dp.
+ */
+export function gridSum(expr: string): { kind: Kind; a: number; b: number; dp: number } | null {
+  const m = /^\s*(\d+(?:\.\d{1,2})?)\s*([+−\-×÷])\s*(\d+(?:\.\d{1,2})?)\s*$/.exec(expr)
+  if (!m) return null
+  const [, x, op, y] = m, places = (s: string) => s.split('.')[1]?.length ?? 0
+  const dp = Math.max(places(x), places(y)), sc = (s: string) => Math.round(parseFloat(s) * 10 ** dp)
+  const kind: Kind = op === '+' ? 'add' : op === '×' ? 'mul' : op === '÷' ? 'div' : 'sub'
+  if (dp && (kind === 'mul' || kind === 'div')) return null
+  let a = sc(x), b = sc(y)
+  const big = Math.max(a, b) / 10 ** dp
+  // a decimal is worth setting out even when small: lining up the points is the point
+  if (kind === 'add') return dp || (big >= 10 && (a + b) >= 20) ? { kind, a, b, dp } : null
+  if (kind === 'sub') return a > b && (dp || a >= 10) ? { kind, a, b, dp } : null
+  if (kind === 'mul') {
+    if (a < b) [a, b] = [b, a]
+    // a times-table fact is for remembering, and grid paper sets out at most a two-digit multiplier
+    return a > 12 && b >= 2 && b <= 99 && a < 10000 ? { kind, a, b, dp: 0 } : null
+  }
+  // short division: one-digit divisors, and not a times-table fact
+  return b >= 2 && b <= 9 && a >= 20 && a < 100000 && !(a % b === 0 && a / b <= 12) ? { kind, a, b, dp: 0 } : null
 }

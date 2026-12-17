@@ -120,7 +120,7 @@ describe('self-corrections and help', () => {
 
 describe('reading live', () => {
   const pw = passageWords(PASSAGE.pip).map((x) => x.w)
-  it('marks words once settled, points at the next word, and shows a skip only after two more words', () => {
+  it('marks right words at once and wrong ones once settled, points at the next word, and shows a skip only after two more words', () => {
     // read "Pip is a little brown puppy. He lives" with "a" left out
     const heard = say('Pip is little brown puppy. He lives')
     let v = liveView(PASSAGE.pip, heard, heard.length - 2)
@@ -129,7 +129,11 @@ describe('reading live', () => {
     expect(v.marks[at('Pip', body)]).toBe('ok')
     expect(v.marks[at('little')]).toBe('ok')
     expect(v.marks[at('a')]).toBe('skip')
-    expect(v.marks[at('He')]).toBeUndefined() // not settled yet
+    expect(v.marks[at('He')]).toBe('ok') // right: shown at once, before it settles
+    // a misread word waits until it settles
+    const mis = say('Pip is a little brow puppy.')
+    expect(liveView(PASSAGE.pip, mis, mis.length - 2).marks[at('brown')]).toBeUndefined()
+    expect(liveView(PASSAGE.pip, mis, mis.length).marks[at('brown')]).toBe('miss')
     expect(pw[v.next]).toBe('with')
     // only two words heard after the skip, one settled: no skip shown yet
     const early = say('Pip is little brown')

@@ -275,8 +275,9 @@ export const SKIP_AFTER = 2
 
 /**
  * The marks to show while the child reads. Only the first `settled` words heard count as settled (the latest
- * words of a live result can still change), so a word is marked once the words heard for it are settled, and
- * shown as skipped once SKIP_AFTER later words are settled as right.
+ * words of a live result can still change). A word read right shows as soon as it's heard, so the colour keeps up
+ * with the child's voice; a misread word only once it's settled, and a skipped one once SKIP_AFTER later words
+ * are settled as right, so a mistake never flashes up and goes away.
  */
 export function liveView(p: Passage, heard: Heard[], settled: number, helped: ReadonlySet<number> = new Set()): LiveView {
   const al = align(p, heard), G = al.pw.length
@@ -288,7 +289,9 @@ export function liveView(p: Passage, heard: Heard[], settled: number, helped: Re
   for (let g = G - 1; g >= 0; g--) {
     const m = al.mark[g], ready = al.hs[g].length > 0 && al.hs[g].every((f) => f < settled)
     if (helped.has(g)) marks[g] = 'help'
-    else if ((m === 'ok' || m === 'miss') && ready) marks[g] = m
+    // green as soon as it's heard (if it changes, it just goes back to plain); a word read wrong waits to settle
+    else if (m === 'ok' && al.hs[g].length) marks[g] = 'ok'
+    else if (m === 'miss' && ready) marks[g] = 'miss'
     else if (m === 'skip' && okAfter >= SKIP_AFTER) marks[g] = al.pw[g].optional ? 'none' : 'skip'
     if (m === 'ok' && ready) okAfter++
   }

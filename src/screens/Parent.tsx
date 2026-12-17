@@ -5,13 +5,14 @@ import type { Skill } from '../curriculum/types'
 import { yearProgress, rightRate, MATHS_KEY, newMathsPrefs, markedKnown, unmarkKnown, type SkillState, type WordState, type MathsPrefs, type SkillSetting } from '../engine/adaptive'
 import { GOAL_METRICS, levelOf, type GoalMetric } from '../engine/rewards'
 import { ChildForm } from './ChildForm'
-import { PLAN_KEY, stepDone, type PlanState } from '../engine/plan'
+import { PLAN_KEY, stepDone, TARGET, FOCUS_SPELL, type PlanState } from '../engine/plan'
 import { Avatar } from '../ui/Px'
 import { SPELL_KEY, newSpell, setStar, summary, currentList, passList, setOwn, MASTERED, type SpellState } from '../english/spelling'
 import { WORD, WORDS, PATTERN, SPELL_TOP, OWN_MAX, parseOwn, usesWord, setOwnWords } from '../english/words'
 import { GRAMMAR, EN_KEY, EN_TOP, newEn, type EnState } from '../english/grammar'
 import { READ_KEY, newRead, readingList, TOPICS, KIND_NAME, PASSAGES, type ReadState } from '../english/passages'
 import { readReport, type SkillRow } from '../english/readReport'
+import { TOPICS as NAPLAN, TOPIC, TEST_NAME, topicSkill, topicWhy, type Test } from '../engine/naplan'
 
 interface Props { fam: Family; store: Store; onBack: () => void; onChanged: () => Promise<void>; onSignOut: () => void; initialTab?: string }
 
@@ -126,6 +127,7 @@ function Reports({ fam, store, cid }: { fam: Family; store: Store; cid?: string 
           <div><b>Lv {lvl.level}</b><span>{c.coins} coins</span></div>
         </div>
       </div>
+      <NaplanFocus key={'f' + c.id} child={c} fam={fam} store={store} />
       <div className="cols">
         <div className="card">
           <h3>Last 7 days</h3>
@@ -153,6 +155,70 @@ function Reports({ fam, store, cid }: { fam: Family; store: Store; cid?: string 
       <GrammarReport key={'g' + c.id} child={c} fam={fam} store={store} />
       <ReadingReport key={'r' + c.id} child={c} fam={fam} />
       <SpellReport key={c.id} child={c} fam={fam} store={store} />
+    </div>
+  )
+}
+
+/** A NAPLAN topic a parent picks for a child, in Today's plan every day. */
+function NaplanFocus({ child, fam, store }: { child: Child; fam: Family; store: Store }) {
+  const [msg, setMsg] = useState('')
+  const [, bump] = useState(0)
+  const all = (fam.states[child.id] ??= {}), st = all as Record<string, SkillState>
+  const mset = ((all[MATHS_KEY] as MathsPrefs | undefined) ?? newMathsPrefs()).set
+  const en = (all[EN_KEY] as EnState | undefined) ?? newEn(child.year_level), eset = en.set ?? {}
+  const maths = SKILLS.filter((s) => mset[s.id] !== 'hide'), eng = GRAMMAR.filter((s) => eset[s.id] !== 'hide')
+  const pins = (set: Record<string, SkillSetting>) => Object.keys(set).filter((k) => set[k] === 'focus')
+  const next = (id: string) => {
+    const t = TOPIC[id]
+    if (t.step === 'read' || t.step === 'word' || t.step === 'spell') return t.step
+    return t.step === 'maths' ? topicSkill(st, child.working_year, maths, t, pins(mset)) : topicSkill(st, en.wy, eng, t, pins(eset))
+  }
+  const focus = child.settings.focus && TOPIC[child.settings.focus] ? child.settings.focus : ''
+  const now = focus ? next(focus) : undefined
+  const set = (id: string) => {
+    child.settings = { ...child.settings, focus: id || undefined }
+    void store.updateChild(child.id, { settings: child.settings })
+    // a plan not started yet is made again with the new focus; one already started keeps going until tomorrow
+    const plan = all[PLAN_KEY] as PlanState | undefined
+    if (plan?.day === today() && plan.steps.every((s) => s.n === 0)) {
+      const fresh: PlanState = { kind: 'plan', day: '', steps: [] }
+      all[PLAN_KEY] = fresh; void store.saveStates(child.id, { [PLAN_KEY]: fresh })
+      setMsg("Today's plan is updated.")
+    } else setMsg(plan?.day === today() ? `${child.name} has started today's plan, so this starts tomorrow.` : '')
+    bump((n) => n + 1)
+  }
+  const tests: Test[] = ['numeracy', 'reading', 'conventions']
+  return (
+    <div className="card">
+      <h3>NAPLAN focus</h3>
+      <div className="nf-row">
+        <label>Put in Today's plan every day{' '}
+          <select value={focus} onChange={(e) => set(e.target.value)}>
+            <option value="">Nothing set: the app picks</option>
+            {tests.map((t) => (
+              <optgroup key={t} label={TEST_NAME[t]}>
+                {NAPLAN.filter((x) => x.test === t).map((x) => { const open = !!next(x.id); return <option key={x.id} value={x.id} disabled={!open}>{x.name}{open ? '' : ` (${topicWhy(st, x.step === 'maths' ? maths : eng, x)})`}</option> })}
+              </optgroup>
+            ))}
+          </select>
+        </label>
+        {focus && (
+          <span className="nf-today">
+            {now === 'read' ? <>Every day: <b>read a passage</b> and answer the questions</>
+              : now === 'word' ? <>Every day: <b>{TARGET.word} word problems</b>, planned step by step</>
+              : now === 'spell' ? <>Every day: <b>spell {FOCUS_SPELL} words</b> (instead of {TARGET.spell})</>
+              : now ? <>Today: <b>{now.title}</b> <span className="muted small">Year {now.year}</span></>
+              : <>Every skill in this topic is mastered, so the app picks.</>}
+          </span>
+        )}
+      </div>
+      {msg && <p className="okmsg">{msg}</p>}
+      <p className="muted small">
+        {child.settings.plan === false ? <b>The daily plan is off for {child.name} (Children, Edit), so this has no effect until it is on. </b> : null}
+        Maths topics take the plan's maths step; reading, grammar, punctuation and word problems take its third step; spelling makes the spelling step bigger. The plan stays three steps long.
+        For a maths or English topic it works through the skills at {child.name}'s level: a skill that isn't going well first, then the next one, and on to the next year's once this year's are mastered.
+        A skill set to Practise ★ below comes first, and one set to Not yet is skipped.
+      </p>
     </div>
   )
 }

@@ -1,5 +1,6 @@
 import type { Skill } from '../curriculum/types'
 import { focusSkills, type Need, type States } from './adaptive'
+import { topicSkill, type Topic } from './naplan'
 
 /**
  * Today's plan: a few short steps on what the child needs most, done before free play.
@@ -7,13 +8,18 @@ import { focusSkills, type Need, type States } from './adaptive'
  * question asks only that skill until the step is done.
  */
 export type StepKind = 'maths' | 'grammar' | 'spell' | 'bridge' | 'word' | 'speed' | 'read'
-export interface PlanStep { kind: StepKind; /** maths, grammar and speed steps: the skill */ skill?: string; title: string; target: number; n: number }
+export interface PlanStep {
+  kind: StepKind; /** maths, grammar and speed steps: the skill */ skill?: string; title: string; target: number; n: number
+  /** the NAPLAN topic a parent asked for */ focus?: boolean
+}
 export interface PlanState { kind: 'plan'; day: string; steps: PlanStep[]; rewarded?: boolean }
 export const PLAN_KEY = 'plan'
 export const PLAN_COINS = 25, PLAN_XP = 50
 
 /** Right answers needed in a skill step, words to spell, bridges to build, word problems to solve, passages to read */
 export const TARGET: Record<StepKind, number> = { maths: 10, grammar: 8, spell: 6, bridge: 2, word: 2, speed: 1, read: 1 }
+/** Words to spell when spelling is the NAPLAN focus */
+export const FOCUS_SPELL = 12
 
 /**
  * The skill the child most needs: one a parent asked to practise, then an older-year gap,
@@ -42,14 +48,26 @@ export interface PlanInput {
   slow?: Skill
   /** Bridge Builders (written methods) is open from working Year 2 */
   bridge: boolean
+  /** a NAPLAN topic a parent asked for: it is in the plan every day */
+  focus?: Topic
 }
 
-/** Three steps: the maths skill most needed, some spelling, and one of grammar, written methods, word problems, a reading passage or a speed round. */
+/**
+ * Three steps: the maths skill most needed, some spelling, and one of grammar, written methods, word problems, a
+ * reading passage or a speed round. A NAPLAN focus topic takes the maths step (a maths topic) or the third step
+ * (reading, grammar, punctuation or word problems) every day, while it has a skill to practise; spelling makes the
+ * spelling step bigger.
+ */
 export function makePlan(i: PlanInput): PlanState {
-  const steps: PlanStep[] = []
-  const m = lagging(i.st, i.maths.wy, i.maths.all, i.maths.pin)
-  if (m) steps.push({ kind: 'maths', skill: m.id, title: m.title, target: TARGET.maths, n: 0 })
-  steps.push({ kind: 'spell', title: 'Spelling', target: TARGET.spell, n: 0 })
+  const steps: PlanStep[] = [], f = i.focus
+  const fm = f?.step === 'maths' ? topicSkill(i.st, i.maths.wy, i.maths.all, f, i.maths.pin) : undefined
+  const m = fm ?? lagging(i.st, i.maths.wy, i.maths.all, i.maths.pin)
+  if (m) steps.push({ kind: 'maths', skill: m.id, title: m.title, target: TARGET.maths, n: 0, ...(fm ? { focus: true } : {}) })
+  steps.push(f?.step === 'spell' ? { kind: 'spell', title: 'Spelling', target: FOCUS_SPELL, n: 0, focus: true } : { kind: 'spell', title: 'Spelling', target: TARGET.spell, n: 0 })
+  const fg = f?.step === 'grammar' ? topicSkill(i.st, i.english.wy, i.english.all, f, i.english.pin) : undefined
+  if (fg) { steps.push({ kind: 'grammar', skill: fg.id, title: fg.title, target: TARGET.grammar, n: 0, focus: true }); return { kind: 'plan', day: i.day, steps } }
+  if (f?.step === 'read') { steps.push({ kind: 'read', title: 'Reading', target: TARGET.read, n: 0, focus: true }); return { kind: 'plan', day: i.day, steps } }
+  if (f?.step === 'word') { steps.push({ kind: 'word', title: 'Word problems', target: TARGET.word, n: 0, focus: true }); return { kind: 'plan', day: i.day, steps } }
   const third: PlanStep[] = []
   const g = lagging(i.st, i.english.wy, i.english.all, i.english.pin)
   if (g) third.push({ kind: 'grammar', skill: g.id, title: g.title, target: TARGET.grammar, n: 0 })

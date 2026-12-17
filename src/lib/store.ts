@@ -18,7 +18,7 @@ export interface Child {
   best_streak: number
   last_active: string | null
   equipped: Record<string, string>
-  settings: { sound?: boolean; music?: boolean; dyslexicFont?: boolean; readAloud?: boolean; relaxed?: boolean; /** daily plan before free play (on unless false) */ plan?: boolean }
+  settings: { sound?: boolean; music?: boolean; dyslexicFont?: boolean; readAloud?: boolean; relaxed?: boolean; /** daily plan before free play (on unless false) */ plan?: boolean; /** a NAPLAN topic in the daily plan every day (src/engine/naplan.ts) */ focus?: string }
   stats: ChildStats
 }
 export interface Goal {

@@ -14,6 +14,7 @@ import { GRAMMAR, GRAMMAR_SKILL, grammarBoss, EN_KEY, EN_TOP, newEn, type EnStat
 import { READ_KEY, newRead, type ReadState, type Topic } from '../english/passages'
 import { PLAN_KEY, PLAN_COINS, PLAN_XP, makePlan, count as planCount, planDone, gameCounts, stepFor, canAsk, type PlanState, type PlanEvent } from '../engine/plan'
 import type { Need } from '../engine/adaptive'
+import { TOPIC } from '../engine/naplan'
 import type { Skill } from '../curriculum/types'
 import { today, type Child, type Family, type Goal, type Store, type Attempt, type AnyState } from './store'
 
@@ -269,6 +270,7 @@ export class Progress {
       maths: { wy: this.wy, all: this.mathsSkills(), pin: this.mathsPins() },
       english: { wy: en.wy, all: this.enSkills(), pin: this.enPins() },
       slow: slowSkills(st, this.mathsSkills())[0], bridge: this.wy >= (GAME.bridge?.minYear ?? 2),
+      focus: TOPIC[this.child.settings.focus ?? ''],
     })
     all[PLAN_KEY] = p; this.dirtyStates[PLAN_KEY] = p; this.save()
     return p

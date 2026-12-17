@@ -1,5 +1,6 @@
 /* Shared pixel-art canvas toolkit for all arcade games. Logical canvas is 640×480. */
 import type { Question, NumberLineQ, ClassifyRound, WordProblem, Tier } from '../curriculum'
+import { drawPic, type Pic } from '../curriculum/pic'
 
 export const W = 640, H = 480
 export const NAVY = '#141b2d', BLUE = '#2f6f7a', SUN = '#f0a545', CORAL = '#d9573f', TEAL = '#3fa39b', WHITE = '#efe3c8', CREAM2 = '#c9bfa8', INK = '#0b1020', PANEL = '#1e2a42'
@@ -335,6 +336,11 @@ export const solved = (p: string, a: string) => FIXED.get(p) ?? (p.includes('___
  * longer to work out than a fact or a pattern, carrying or borrowing takes longer again, and a long question
  * takes longer to read. "30, 35, ?, 45" gets none; 34 + 25 gets 3; 47 + 38 gets 6.
  */
+/** A question's picture, as big as fits in the box. */
+export function qPic(pic: Pic | undefined, x: number, y: number, w: number, h: number) { if (pic) drawPic(X, pic, x, y, w, h) }
+/** Extra seconds to look at a picture in a timed game */
+export const PIC_TIME = 6
+
 export function thinkTime(prompt: string): number {
   let t = Math.max(0, prompt.split(/\s+/).filter(Boolean).length - 6) * 0.35
   const m = prompt.match(/(\d[\d,]*(?:\.\d+)?)\s*([+\-−×÷])\s*(\d[\d,]*(?:\.\d+)?)/)

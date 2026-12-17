@@ -29,8 +29,9 @@ describe('NAPLAN topics', () => {
     expect(topicWhy(done, SKILLS, TOPIC.money)).toBe('all mastered')
     // nothing at Year 3 or 4 in algebra: the Year 2 one not started yet
     expect(topicSkill({}, 3, SKILLS, TOPIC.algebra)!.id).toBe('y2-skip')
-    expect(topicSkill({}, 3, SKILLS, TOPIC.data)).toBeUndefined()
-    expect(topicWhy({}, SKILLS, TOPIC.data)).toBe('from Year 7')
+    expect(topicSkill({}, 3, SKILLS, TOPIC.data)!.id).toBe('y3-graphs')
+    expect(topicSkill({}, 1, SKILLS, TOPIC.data)!.id).toBe('y2-graphs')
+    expect(topicSkill({}, 4, SKILLS.filter((s) => s.id !== 'y6-angles'), TOPIC.measure)!.id).toBe('y4-area')
     // a skill set to "not yet" isn't in the list the plan gets
     expect(topicSkill({}, 4, SKILLS.filter((s) => s.id !== 'y4-dec'), t)!.id).toBe('y4-frac')
   })

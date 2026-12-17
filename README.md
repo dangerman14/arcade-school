@@ -6,7 +6,8 @@ Spelling and music are planned as further subjects.
 
 ## What's in it
 
-- **Curriculum, Years 1–8:** 68 skills. Each skill has three difficulty tiers and a short lesson.
+- **Curriculum, Years 1–8:** 79 maths skills. Each skill has three difficulty tiers and a short lesson.
+  - **Picture questions** (`src/curriculum/pictures.ts`, drawn by `pic.ts`): shapes (Y1), 3D objects, picture graphs and measuring with a ruler (Y2), column graphs, reading scales (jugs and thermometers), grid maps and chance with spinners (Y3), symmetry, angles and compass directions (Y4). The time skills show a clock face for about half their questions. Each picture is one canvas drawing on a paper card, used in lessons, speed rounds, Banner Brawl (in the sky) and Catapult Keep (over the catapult); in Banner Brawl a picture adds 6 seconds to the timer. The other games never get a picture question: skills that always have a picture are left out there, and a question that happens to have one is asked again.
 - **Adaptive engine:** It tracks mastery for each skill.
   - The tier goes up after a run of correct answers and down after misses. An answer that ran out of time counts half a miss and costs half as much mastery as a wrong one (the child may know it, just not quickly yet).
   - Mastered skills come back for spaced review after 1, 3, 7, 21 and 60 days.
@@ -16,7 +17,7 @@ Spelling and music are planned as further subjects.
   - **Spelling:** 6 words (one practice session).
   - **One more, changing daily:** grammar (8 right), 2 bridges in Bridge Builders, 2 word problems, a reading passage, or a speed round for a skill they're often too slow on.
   - Finishing it gives coins and XP, and the parent area shows today's steps and how many days the plan was finished.
-  - **NAPLAN focus** (parent area, Progress, `src/engine/naplan.ts`): a parent can pick one topic for a child, grouped by NAPLAN test. Numeracy: place value, adding and subtracting, times tables and dividing, fractions/decimals/percentages, money, time, measurement and angles, patterns and algebra, statistics and chance, word problems. Reading comprehension. Language conventions: spelling, grammar, punctuation. It is in the plan every day, marked ★ Focus: a maths topic takes the maths step (its skill that isn't going well, else the next at the child's level), reading, grammar, punctuation and word problems take the third step, and spelling makes the spelling step 12 words. Changing it remakes today's plan if it hasn't been started. Topics with nothing to practise yet say from which year.
+  - **NAPLAN focus** (parent area, Progress, `src/engine/naplan.ts`): a parent can pick one topic for a child, grouped by NAPLAN test. Numeracy: place value, adding and subtracting, times tables and dividing, fractions/decimals/percentages, money, time, measurement, shapes/angles/maps, patterns and algebra, graphs/data/chance, word problems. Reading comprehension. Language conventions: spelling, grammar, punctuation. It is in the plan every day, marked ★ Focus: a maths topic takes the maths step (its skill that isn't going well, else the next at the child's level), reading, grammar, punctuation and word problems take the third step, and spelling makes the spelling step 12 words. Changing it remakes today's plan if it hasn't been started. Topics with nothing to practise yet say from which year.
 - **Word problems:** Questions are broken into steps: plan which sum to do, then work it out. Support fades over four levels, from Guided to Solo, as the child solves problems cleanly.
 - **Grid paper:** Column addition, subtraction (with regrouping) and long multiplication. Kids write digits with a finger or stylus and the app recognises them. On a computer (or after a mouse click) a number pad appears beside the paper, in Learn and in Bridge Builders: click a box, then click a number or type it. In a word problem, a sum worth writing out (not a times-table fact or one to do in your head) gets a "Grid paper" button in its Solve step, which sets out that exact sum underneath (guided at the Guided level, checked as you go after that).
 - **Spelling, Years 1–6:** 547 words in 53 pattern lists that follow the Australian Curriculum's phonics and spelling progression. Each word and its example sentence is recorded with Inworld TTS.
@@ -132,7 +133,7 @@ The site is published to GitHub Pages by `.github/workflows/pages.yml` on every 
 
 | Folder | What's in it |
 | --- | --- |
-| `src/curriculum/` | Question generators per year, plus word-problem templates |
+| `src/curriculum/` | Question generators per year, picture questions and their drawings (`pictures.ts`, `pic.ts`), plus word-problem templates |
 | `src/engine/` | Adaptive engine and rewards (pure functions, tested) |
 | `src/lib/` | Store (localStorage or Supabase) and `Progress`, which links answers to rewards |
 | `src/games/` | Canvas arcade engine and the games. Each game implements `Game` from `engine.ts`. |

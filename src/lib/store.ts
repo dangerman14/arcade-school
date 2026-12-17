@@ -5,6 +5,7 @@ import type { PlanState } from '../engine/plan'
 import type { ChildStats, Quest, GoalMetric } from '../engine/rewards'
 import type { SpellState } from '../english/spelling'
 import type { EnState } from '../english/grammar'
+import type { Heard } from '../english/readAloud'
 
 export interface Child {
   id: string
@@ -18,7 +19,7 @@ export interface Child {
   best_streak: number
   last_active: string | null
   equipped: Record<string, string>
-  settings: { sound?: boolean; music?: boolean; dyslexicFont?: boolean; readAloud?: boolean; relaxed?: boolean; /** daily plan before free play (on unless false) */ plan?: boolean; /** a NAPLAN topic in the daily plan every day (src/engine/naplan.ts) */ focus?: string }
+  settings: { sound?: boolean; music?: boolean; dyslexicFont?: boolean; readAloud?: boolean; relaxed?: boolean; /** daily plan before free play (on unless false) */ plan?: boolean; /** a NAPLAN topic in the daily plan every day (src/engine/naplan.ts) */ focus?: string; /** read-aloud marking: the parent agreed to the child's reading being sent to speech-to-text (family accounts only) */ micReading?: boolean }
   stats: ChildStats
 }
 export interface Goal {
@@ -67,6 +68,8 @@ export interface Store {
   saveGoal(g: Omit<Goal, 'id'> & { id?: string }): Promise<Goal>
   deleteGoal(id: string): Promise<void>
   recentAttempts(childId: string, days: number): Promise<(Attempt & { created_at: string })[]>
+  /** A recording of a child reading aloud, as words with timings (family accounts only: it goes through the read-aloud server function). */
+  transcribe?(audio: Blob): Promise<{ transcript: string; words: Heard[] }>
 }
 
 export const today = () => {
@@ -233,6 +236,16 @@ export class CloudStore implements Store {
   async recentAttempts(childId: string, days: number) {
     const since = new Date(Date.now() - days * 86_400_000).toISOString()
     return this.ok(await this.sb.from('attempts').select('child_id,skill_id,game,correct,tier,ms,slow,created_at').eq('child_id', childId).gte('created_at', since).order('created_at', { ascending: false }).limit(2000)) as (Attempt & { created_at: string })[]
+  }
+  async transcribe(audio: Blob) {
+    const { data, error } = await this.sb.functions.invoke('read-aloud', { body: audio, headers: { 'Content-Type': audio.type || 'application/octet-stream' } })
+    if (error) {
+      // the function's own message, when it sent one
+      let msg = ''
+      try { const body = await (error as { context?: Response }).context?.json(); msg = body?.error ?? '' } catch { /* not JSON */ }
+      throw new Error(msg || 'Could not reach the listening service. Check the internet and try again.')
+    }
+    return data as { transcript: string; words: Heard[] }
   }
 }
 

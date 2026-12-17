@@ -70,7 +70,7 @@ p { margin: 0 0 10px; }
 .done { color: var(--teal); font-weight: 800; }
 label { display: grid; gap: 4px; font-weight: 700; margin-bottom: 12px; }
 label.check { display: flex; align-items: center; gap: 10px; font-weight: 600; }
-label.check input { width: 22px; min-height: 22px; }
+label.check input { flex: none; width: 22px; min-height: 22px; }
 .lab { display: block; font-weight: 700; margin-bottom: 2px; }
 .form { display: grid; gap: 4px; }
 .pin { font-family: var(--px); font-size: 40px; letter-spacing: 16px; text-align: center; max-width: 220px; margin: 8px auto 14px; display: block; }
@@ -482,6 +482,27 @@ label.check input { width: 22px; min-height: 22px; }
 .rd-text.poem .rd-s { display: block; }
 .rd-text.poem .rd-para p { margin-bottom: 18px; }
 .rd-w.on { background: var(--sun); color: #0b1020; }
+.rd-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+/* reading aloud: marks on the words, the recording bar and the result */
+.ra-ok { color: #8fe3a0; }
+.ra-miss { background: rgba(240,165,69,.3); text-decoration: underline wavy var(--sun); text-underline-offset: 4px; cursor: help; }
+.ra-skip { text-decoration: underline 3px var(--coral); text-underline-offset: 4px; cursor: help; }
+.ra-unread { opacity: .5; }
+.ra-pause::before { content: ''; display: inline-block; width: 7px; height: 7px; margin: 0 3px 3px 0; border-radius: 50%; background: var(--coral); vertical-align: middle; }
+.ra-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 10px 0 4px; padding: 10px 12px; font-size: 17px; line-height: 1.35; background: var(--panel2); border: 2px solid var(--line); }
+.ra-bar.rec { border-color: var(--coral); }
+.ra-bar.err { border-color: var(--sun); }
+.ra-bar > span:nth-of-type(2) { flex: 1; min-width: 180px; }
+.ra-dot { width: 14px; height: 14px; border-radius: 50%; background: var(--coral); animation: ra-blink 1s steps(2) infinite; }
+@keyframes ra-blink { 50% { opacity: .25; } }
+.ra-result { margin: 10px 0 4px; padding: 10px 12px; font-size: 17px; line-height: 1.4; background: rgba(63,163,155,.15); border: 2px solid var(--teal); }
+.ra-head { display: flex; gap: 6px 14px; align-items: baseline; flex-wrap: wrap; }
+.ra-head b { font-size: 20px; }
+.ra-head .link { margin-left: auto; }
+.ra-tricky { margin: 8px 0 0; }
+.ra-chip { display: inline-block; margin: 3px 6px 3px 0; padding: 2px 10px; font: inherit; font-weight: 800; background: var(--panel2); border: 2px solid var(--sun); color: var(--cream); }
+button.ra-chip { cursor: pointer; }
+.ra-key { margin: 6px 0 0; }
 .rd-s { transition: background .2s; }
 .finding .rd-text { box-shadow: 0 0 0 3px var(--teal) inset, 6px 6px 0 rgba(0,0,0,.35); }
 .rd-s.pick { cursor: pointer; border-bottom: 2px dashed rgba(63,163,155,.8); }
@@ -508,6 +529,7 @@ label.check input { width: 22px; min-height: 22px; }
 .rr-tbl .rr-skill td:first-child { padding-left: 18px; }
 .rr-tbl .bar { width: 120px; }
 .rr-right { white-space: nowrap; }
+.rr .tbl + h4, .rr .link + h4 { margin-top: 22px; }
 
 /* parent area: the bar that stays at the top */
 .pbar { position: sticky; top: 0; z-index: 20; background: var(--bg); margin: 0 calc(-1 * clamp(12px, 3vw, 28px)) 12px; padding: 6px clamp(12px, 3vw, 28px) 0; border-bottom: 3px solid var(--ink); }

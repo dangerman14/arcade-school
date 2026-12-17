@@ -10,7 +10,8 @@ import { Avatar } from '../ui/Px'
 import { SPELL_KEY, newSpell, setStar, summary, currentList, passList, setOwn, MASTERED, type SpellState } from '../english/spelling'
 import { WORD, WORDS, PATTERN, SPELL_TOP, OWN_MAX, parseOwn, usesWord, setOwnWords } from '../english/words'
 import { GRAMMAR, EN_KEY, EN_TOP, newEn, type EnState } from '../english/grammar'
-import { READ_KEY, newRead, readingList, TOPICS, KIND_NAME, PASSAGES, type ReadState } from '../english/passages'
+import { READ_KEY, newRead, readingList, TOPICS, KIND_NAME, PASSAGES, PASSAGE, type ReadState } from '../english/passages'
+import { TYPICAL_WCPM } from '../english/readAloud'
 import { readReport, type SkillRow } from '../english/readReport'
 import { TOPICS as NAPLAN, TOPIC, TEST_NAME, topicSkill, topicWhy, type Test } from '../engine/naplan'
 
@@ -397,6 +398,8 @@ function ReadingReport({ child, fam }: { child: Child; fam: Family }) {
       </table>
       <p className="muted small">Counts every reading question: in passages, in Learn lessons and in the arcade games when they play English. In a passage, only the first try at each question counts.</p>
 
+      <AloudReport child={child} rs={rs} day={day} />
+
       <h4>Passages read</h4>
       {r.read.length === 0 ? <p className="muted">None yet.</p> : (
         <>
@@ -519,6 +522,54 @@ function OwnWords({ child, sp, save }: { child: Child; sp: SpellState; save: (s:
   )
 }
 
+/** Reading out loud: how many words they read right, how fast, and the words that tripped them up. */
+function AloudReport({ child, rs, day }: { child: Child; rs: ReadState; day: (at: number) => string }) {
+  const [all, setAll] = useState(false)
+  const list = [...(rs.aloud ?? [])].reverse()
+  if (!child.settings.micReading && !list.length) return null
+  const shown = all ? list : list.slice(0, 6)
+  const recent = list.slice(0, 5), whole = recent.filter((a) => a.reached >= a.total * 0.8)
+  const acc = recent.length ? Math.round((recent.reduce((s, a) => s + a.right, 0) / Math.max(1, recent.reduce((s, a) => s + a.of, 0))) * 100) : 0
+  const speed = whole.length ? Math.round(whole.reduce((s, a) => s + a.wcpm, 0) / whole.length) : 0
+  const tricky = [...new Set(recent.flatMap((a) => a.tricky))].slice(0, 12)
+  const typical = TYPICAL_WCPM[Math.min(6, Math.max(1, child.year_level))]
+  return (
+    <>
+      <h4>Reading aloud</h4>
+      {!list.length ? (
+        <p className="muted">None yet. {child.name} can tap 🎤 Read it aloud on any passage and read it to the tablet.</p>
+      ) : (
+        <>
+          <div className="statrow">
+            <div><b>{acc}%</b><span>words read right (last {recent.length})</span></div>
+            <div><b>{speed || '–'}</b><span>words right a minute{speed ? '' : ' (read a whole passage)'}</span></div>
+            <div><b>{list.length}</b><span>readings aloud</span></div>
+          </div>
+          <p className="muted small">
+            A typical Year {child.year_level} reader, by the end of the year, reads about {typical} words right a minute out loud (a rough guide: the middle of a large study; children vary a lot). Accuracy matters more than speed: 95% or more means the passage is at a good level for reading alone.
+            {' '}Speech-to-text sometimes mishears, or tidies up a small slip, so treat a single misread word as a hint, not a mark.
+          </p>
+          {tricky.length > 0 && <p><b>Words to practise:</b> {tricky.map((w) => <span key={w} className="ra-chip">{w}</span>)}</p>}
+          <table className="tbl">
+            <thead><tr><th>Passage</th><th>Words right</th><th>A minute</th><th>Tricky words</th><th>When</th></tr></thead>
+            <tbody>{shown.map((a) => (
+              <tr key={a.at}>
+                <td>{PASSAGE[a.id]?.title ?? a.id}{a.reached < a.total ? <span className="muted small"> · read {a.reached} of {a.total} words</span> : null}</td>
+                <td>{a.of ? Math.round((a.right / a.of) * 100) : 0}% <span className="muted small">{a.right} of {a.of}</span></td>
+                <td>{a.wcpm || '–'}</td>
+                <td className="small">{a.tricky.join(', ') || <span className="muted">none</span>}</td>
+                <td className="rr-right">{day(a.at)}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+          {list.length > 6 && <button className="link small" onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${list.length}`}</button>}
+        </>
+      )}
+      {!child.settings.micReading && <p className="muted small">Reading aloud is off for {child.name}. Turn it on in Children, Edit.</p>}
+    </>
+  )
+}
+
 /* ---------------- Children ---------------- */
 function Children({ fam, store, onChanged }: { fam: Family; store: Store; onChanged: () => Promise<void> }) {
   const [edit, setEdit] = useState<Child | 'new' | null>(null)
@@ -527,7 +578,7 @@ function Children({ fam, store, onChanged }: { fam: Family; store: Store; onChan
     return (
       <div className="card">
         <h2>{edit === 'new' ? 'Add a child' : `Edit ${edit.name}`}</h2>
-        <ChildForm initial={edit === 'new' ? undefined : edit} onCancel={() => setEdit(null)} onSave={async (c) => {
+        <ChildForm cloud={store.mode === 'cloud'} initial={edit === 'new' ? undefined : edit} onCancel={() => setEdit(null)} onSave={async (c) => {
           if (edit === 'new') await store.addChild(c); else await store.updateChild(edit.id, c)
           await onChanged(); setEdit(null)
         }} />
@@ -539,7 +590,7 @@ function Children({ fam, store, onChanged }: { fam: Family; store: Store; onChan
       {fam.children.map((c) => (
         <div key={c.id} className="kidrow">
           <Avatar id={c.avatar} size={48} />
-          <div className="grow"><b>{c.name}</b><span className="muted small"> School Year {c.year_level} · working at Year {c.working_year}{c.settings.relaxed ? ' · relaxed mode' : ''}{c.settings.plan === false ? ' · daily plan off' : ` · daily plan finished ${c.stats.plans ?? 0} time${c.stats.plans === 1 ? '' : 's'}`}</span><PlanLine plan={fam.states[c.id]?.[PLAN_KEY] as PlanState | undefined} /></div>
+          <div className="grow"><b>{c.name}</b><span className="muted small"> School Year {c.year_level} · working at Year {c.working_year}{c.settings.relaxed ? ' · relaxed mode' : ''}{c.settings.micReading ? ' · reading aloud on' : ''}{c.settings.plan === false ? ' · daily plan off' : ` · daily plan finished ${c.stats.plans ?? 0} time${c.stats.plans === 1 ? '' : 's'}`}</span><PlanLine plan={fam.states[c.id]?.[PLAN_KEY] as PlanState | undefined} /></div>
           <button className="btn small ghost" onClick={() => setEdit(c)}>Edit</button>
           {confirm === c.id
             ? <><button className="btn small danger" onClick={async () => { await store.deleteChild(c.id); await onChanged(); setConfirm(null) }}>Delete all progress</button><button className="link" onClick={() => setConfirm(null)}>Keep</button></>

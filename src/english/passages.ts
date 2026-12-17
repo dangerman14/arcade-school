@@ -395,7 +395,13 @@ export interface ReadState {
    * last read, how many "show me where" sentences the child found by themselves, out of how many asked
    */
   done: Record<string, { right: number; of: number; at: number; n: number; found?: number; finds?: number }>
+  /** readings out loud, marked by speech-to-text (src/english/readAloud.ts), newest last */
+  aloud?: AloudRead[]
 }
+/** A reading out loud: words right of those reached, how far they got, words right a minute, and words to practise. */
+export interface AloudRead { id: string; at: number; right: number; of: number; reached: number; total: number; wcpm: number; tricky: string[] }
+/** Readings out loud kept for the report */
+export const ALOUD_KEEP = 60
 export const READ_KEY = 'read'
 export const newRead = (): ReadState => ({ kind: 'read', done: {} })
 

@@ -124,7 +124,7 @@ function Round({ p, skill, onBack }: { p: Progress; skill: Skill; onBack: () => 
             <span className={`speed-clock ${best && ms > best ? 'over' : ''}`}>{clockText(ms)}</span>
           </div>
           {q.prompt.includes('\n')
-            ? <><p className="bigq sent">{q.prompt.split('\n')[0]}</p><p className="askq">{q.prompt.split('\n').slice(1).join(' ')}</p></>
+            ? <><p className="bigq sent">{q.prompt.split('\n').slice(0, -1).join(' ')}</p><p className="askq">{q.prompt.split('\n').at(-1)}</p></>
             : <p className="bigq">{ask(q.prompt)}</p>}
           <div className="choices">
             {q.choices.map((c, i) => (

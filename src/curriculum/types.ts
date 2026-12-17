@@ -1,4 +1,4 @@
-export type Strand = 'number' | 'algebra' | 'measurement' | 'space' | 'statistics' | 'probability' | 'grammar' | 'punctuation'
+export type Strand = 'number' | 'algebra' | 'measurement' | 'space' | 'statistics' | 'probability' | 'grammar' | 'punctuation' | 'reading'
 export type Tier = 1 | 2 | 3
 export type YearLevel = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8
 

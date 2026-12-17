@@ -97,7 +97,7 @@ export function Hub({ p, go, onSwitch }: { p: Progress; go: (s: Screen) => void;
                 <button key={k} className={en.subject === k ? 'on' : ''} aria-pressed={en.subject === k} onClick={() => p.setSubject(k)}>{label}</button>
               ))}
             </div>
-            {en.subject !== 'maths' && <span className="muted small">Grammar and punctuation, Year {en.wy}</span>}
+            {en.subject !== 'maths' && <span className="muted small">English, Year {en.wy}</span>}
           </div>
         </div>
         {why && <p className="plan-why" role="status">{why}</p>}

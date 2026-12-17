@@ -45,6 +45,13 @@ Spelling and music are planned as further subjects.
   Above the games is a **Questions: Maths | English | Mix** switch. English plays in Star Blaster, Banner Brawl, Catapult Keep, Sky Hopper and Number Serpent ("Eat the NOUNS"). Their boss fights become "fix the sentence": first say what's wrong, then fix it. The other games stay maths.
 
   The skills use the same adaptive engine as maths, with their own working year. There are English lessons in Learn, and an English level and skill report in the parent area.
+- **Reading comprehension, Years 1–4:** 11 skills from the Australian Curriculum Literacy strand, asked alongside grammar as English questions (in the games, lessons, speed rounds and Today's plan):
+  - Year 1: finding it in the text (who, what, where, and "not"), how characters feel
+  - Year 2: what happened first (then, before, after), word meaning from clues, who "he", "she" and "they" are
+  - Year 3: why it happened (cause and effect), reading between the lines, what will happen next
+  - Year 4: the main idea and the best title, why it was written (inform, persuade or entertain), sayings and similes
+
+  Each question is a short hand-written text of one or two sentences (`src/english/reading.ts`), a line each, then the question, with a hint that points to the clue. Names are swapped in for variety. Three tiers per skill: one plain sentence, then the answer in one of two sentences with the other as a distractor, then a twist ("not", "before", a feeling that changes, a saying). Within each year, grammar and reading skills take turns, so both are among the first focus skills. In the games, a three-line question shrinks to fit: every line is at most 46 characters, checked on screen in each game that asks English.
 - **Arcade games:**
 
   | Game | Maths |
@@ -70,7 +77,7 @@ Spelling and music are planned as further subjects.
 - **Rewards:** XP, levels and ranks, coins, daily quests and trophies. A locker of skins: avatars, ships, lasers, heroes, serpents, archers and themes.
 - **Parent area:** Protected by a PIN. It has a progress report, child profiles, and family or per-child goals with a real-world reward.
   - Maths control, in the Progress tab: the maths level (working year), and a setting for every maths skill in Years 1 to 8. **Knows it** counts the skill as mastered so it is skipped, with spaced checks (the first after 3 days); a wrong answer on a check brings it back. **Practise ★** puts a skill from any year into the focus mix on top of the working year's own skills (about 1 question in 4 or 5 at first). **Not yet** means it is never asked, and it is left out when deciding whether to move up a year. A whole year can be marked as known at once. The settings are stored with the child's progress (`maths` state).
-  - English control, in the same tab: the English level and the same four settings for every grammar and punctuation skill (stored in the `en` state).
+  - English control, in the same tab: the English level and the same four settings for every grammar, punctuation and reading skill (stored in the `en` state).
 - **Speed rounds** (Learn, ⚡ Speed round): 10 quick questions on one skill against a stopwatch, to beat your best time. There is no limit and nothing to lose: a wrong pick shows the hint and you pick again. It suggests the skills the child often runs out of time on in the games (at least 2 answers and 15% out of time), then this year's skills; the home screen links straight to the slowest one. Number keys pick answers. 5 coins a round, 5 more for a new best (`speed` state).
 
 ## Run it locally
@@ -121,7 +128,7 @@ The site is published to GitHub Pages by `.github/workflows/pages.yml` on every 
 | `src/lib/` | Store (localStorage or Supabase) and `Progress`, which links answers to rewards |
 | `src/games/` | Canvas arcade engine and the games. Each game implements `Game` from `engine.ts`. |
 | `src/learn/` | Grid paper and digit recognition |
-| `src/english/` | Spelling (word lists, spaced-review scheduler, audio playback) and grammar and punctuation skills |
+| `src/english/` | Spelling (word lists, spaced-review scheduler, audio playback) grammar and punctuation skills, and reading comprehension |
 | `src/screens/` | React screens |
 
 ## Credits

@@ -137,13 +137,8 @@ export function box(x: number, y: number, w: number, h: number, fill: string, ed
 /** A text pill centred on (x, y), or hanging from y when `top` is set. Returns its size. */
 export function pill(s: string | number, x: number, y: number, sz: number, bgc = WHITE, fg = NAVY, pad = 14, maxW = 0, top = false) {
   s = String(s)
-  let lines = s.split('\n')
-  if (maxW && Math.max(...lines.map((l) => tw(l, sz))) + pad * 2 > maxW) {
-    // wrap, shrinking until it takes at most two lines (or one more than the forced line breaks)
-    const most = Math.max(2, lines.length)
-    lines = wrap(s, maxW - pad * 2, sz)
-    while (lines.length > most && sz > 11) { sz--; lines = wrap(s, maxW - pad * 2, sz) }
-  }
+  const L = pillLines(s, sz, pad, maxW), lines = L.lines
+  sz = L.sz
   const w = Math.round(Math.max(...lines.map((l) => tw(l, sz))) + pad * 2), lh = sz + 4, h = lines.length * lh + 10
   const x0 = Math.round(x - w / 2), y0 = Math.round(top ? y : y - h / 2)
   X.fillStyle = 'rgba(0,0,0,.35)'; X.fillRect(x0 + 3, y0 + 4, w, h)
@@ -152,19 +147,32 @@ export function pill(s: string | number, x: number, y: number, sz: number, bgc =
   lines.forEach((l, i) => TP(l, x, y0 + 5 + lh * i + lh / 2, sz, fg))
   return { w, h }
 }
+/** A pill's lines and text size: with maxW, long text wraps, shrinking until it takes at most two lines (or one more than the forced line breaks). */
+function pillLines(s: string, sz: number, pad: number, maxW: number): { lines: string[]; sz: number } {
+  let lines = s.split('\n')
+  if (maxW && Math.max(...lines.map((l) => tw(l, sz))) + pad * 2 > maxW) {
+    const most = Math.max(2, lines.length)
+    lines = wrap(s, maxW - pad * 2, sz)
+    while (lines.length > most && sz > 11) { sz--; lines = wrap(s, maxW - pad * 2, sz) }
+  }
+  return { lines, sz }
+}
 /**
  * A question pill: one line when it fits at a readable size, otherwise wrapped onto two lines, so a long
- * English sentence stays big enough to read.
+ * English sentence stays big enough to read. With maxH, the text shrinks until the pill is no taller than that
+ * (a short reading text and its question take three lines).
  */
-export function askPill(s: string, x: number, y: number, sz: number, maxW: number, bgc = WHITE, fg = NAVY, pad = 16, top = false) {
-  // a sentence and its question: each on its own line
+export function askPill(s: string, x: number, y: number, sz: number, maxW: number, bgc = WHITE, fg = NAVY, pad = 16, top = false, maxH = 0) {
+  let size: number, mw = maxW
   if (s.includes('\n')) {
-    const lines = s.split('\n'), fits = Math.min(...lines.map((l) => fit(l, Math.round(sz * 0.8), maxW - pad * 2)))
-    return pill(s, x, y, Math.max(15, fits), bgc, fg, pad, maxW, top)
+    // a sentence (or two) and its question: each on its own line
+    size = Math.max(15, Math.min(...s.split('\n').map((l) => fit(l, Math.round(sz * 0.8), maxW - pad * 2))))
+  } else {
+    const one = fit(s, sz, maxW - pad * 2)
+    if (one >= Math.min(18, sz)) { size = one; mw = 0 } else size = Math.max(15, Math.round(sz * 0.75))
   }
-  const one = fit(s, sz, maxW - pad * 2)
-  if (one >= Math.min(18, sz)) return pill(s, x, y, one, bgc, fg, pad, 0, top)
-  return pill(s, x, y, Math.max(15, Math.round(sz * 0.75)), bgc, fg, pad, maxW, top)
+  if (maxH) while (size > 11) { const L = pillLines(s, size, pad, mw); if (L.lines.length * (L.sz + 4) + 10 <= maxH) break; size-- }
+  return pill(s, x, y, size, bgc, fg, pad, mw, top)
 }
 const HP = ['0110110', '1111111', '1111111', '0111110', '0011100', '0001000']
 export function heart(x: number, y: number, s: number, full: boolean) {
@@ -295,7 +303,7 @@ export interface Game {
 }
 export interface GameInfo {
   id: string
-  /** Built on plain multiple-choice questions, so it can ask English (grammar and punctuation) too */
+  /** Built on plain multiple-choice questions, so it can ask English (grammar, punctuation and reading) too */
   english?: boolean
   name: string
   hero: string

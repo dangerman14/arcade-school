@@ -36,7 +36,7 @@ export function Learn({ p, mode, skillId, go }: { p: Progress; mode: LearnMode; 
 /* ---------------- Lesson ---------------- */
 const LESSON_LEN = 6
 
-/** A short lesson on one skill: maths, or English grammar and punctuation. */
+/** A short lesson on one skill: maths, or English grammar, punctuation or reading. */
 function Lesson({ p, skillId, onGrid, english }: { p: Progress; skillId?: string; onGrid: () => void; english?: boolean }) {
   const LOOK = english ? GRAMMAR_SKILL : SKILL, ALL = english ? p.enSkills() : p.mathsSkills(), pin = english ? p.enPins() : p.mathsPins(), wy = english ? p.en().wy : p.wy
   const [sid, setSid] = useState(() => (skillId && LOOK[skillId] ? skillId : focusSkills(p.states, wy, 'choice', ALL, pin)[0]?.id ?? ALL.find((s) => s.year === wy)!.id))
@@ -88,7 +88,7 @@ function Lesson({ p, skillId, onGrid, english }: { p: Progress; skillId?: string
         <div className="practice">
           <div className="dots">{Array.from({ length: LESSON_LEN }, (_, i) => <i key={i} className={i < n ? 'f' : i === n ? 'c' : ''} />)}</div>
           {q.prompt.includes('\n')
-            ? <><p className="bigq sent">{q.prompt.split('\n')[0]}</p><p className="askq">{q.prompt.split('\n').slice(1).join(' ')}</p></>
+            ? <><p className="bigq sent">{q.prompt.split('\n').slice(0, -1).join(' ')}</p><p className="askq">{q.prompt.split('\n').at(-1)}</p></>
             : <p className="bigq">{ask(q.prompt)}</p>}
           <div className="choices">
             {q.choices.map((c) => (

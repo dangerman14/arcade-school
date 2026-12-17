@@ -7,6 +7,7 @@
 import type { Skill, Question, Tier, ClassifyRound, WordProblem, WordStep, YearLevel } from '../curriculum/types'
 import { pick, shuffle } from '../curriculum/util'
 import type { SkillSetting } from '../engine/adaptive'
+import { READING } from './reading'
 
 /* ---------------- word banks (chosen so each word is clearly one kind) ---------------- */
 const NOUNS = ['cat', 'dog', 'tree', 'apple', 'school', 'frog', 'bike', 'bed', 'house', 'book', 'chair', 'shoe', 'bird', 'cake', 'hat', 'boat', 'girl', 'teacher', 'horse', 'river', 'pencil', 'garden']
@@ -261,7 +262,7 @@ const e4homo = (t: Tier): Question => {
 const sk = (id: string, year: YearLevel, strand: 'grammar' | 'punctuation', title: string, blurb: string, teach: string[], q: (t: Tier) => Question, extra: Partial<Skill> = {}): Skill =>
   ({ id, year, strand, title, blurb, teach, q, ...extra })
 
-export const GRAMMAR: Skill[] = [
+const GRAMMAR_ONLY: Skill[] = [
   sk('e1-caps', 1, 'punctuation', 'Capital letters', 'Names, places, days, months and "I"', ['Every sentence starts with a capital letter.', 'Names of people and places start with a capital: Sam, Perth.', 'Days and months do too: Monday, July.', 'And always write "I" as a capital.'], e1caps),
   sk('e1-end', 1, 'punctuation', 'Ending a sentence', 'Full stop, question mark or exclamation mark', ['A telling sentence ends with a full stop.', 'A question ends with a question mark: Can you help me?', 'A shout or strong feeling ends with an exclamation mark: Watch out!'], e1end),
   sk('e1-nouns', 1, 'grammar', 'Nouns', 'Words that name things', ['A noun names a person, place, animal or thing: girl, school, dog, ball.', 'Test it: can you put "the" or "a" in front of it?'], e1nouns, { classify: () => eat('e1-nouns', 'Eat the NOUNS (naming words)', NOUNS, [...VERBS, ...ADJS]) }),
@@ -285,6 +286,14 @@ export const GRAMMAR: Skill[] = [
   sk('e4-tense', 4, 'grammar', 'Past, present and future', 'went, am going, will go', ['Past: Last Sunday I went.', 'Now: Right now I am going.', 'Future: Tomorrow I will go.'], e4tense),
   sk('e4-homo', 4, 'grammar', 'their, there, they\'re', 'Words that sound the same', ['their = belongs to them. there = a place. they\'re = they are.', 'your = belongs to you. you\'re = you are.', 'to, too (also, very) and two (2). its (belongs to it), it\'s (it is).'], e4homo),
 ]
+/**
+ * All the English skills the games and lessons ask: grammar, punctuation and reading. Within each year, grammar
+ * and reading take turns, so the year's first focus skills (the first three not yet mastered) include both.
+ */
+export const GRAMMAR: Skill[] = [1, 2, 3, 4].flatMap((y) => {
+  const g = GRAMMAR_ONLY.filter((s) => s.year === y), r = READING.filter((s) => s.year === y)
+  return Array.from({ length: Math.max(g.length, r.length) }, (_, i) => [g[i], r[i]]).flat().filter((s): s is Skill => !!s)
+})
 export const GRAMMAR_SKILL: Record<string, Skill> = Object.fromEntries(GRAMMAR.map((s) => [s.id, s]))
 
 /* ---------------- boss: fix the sentence ---------------- */

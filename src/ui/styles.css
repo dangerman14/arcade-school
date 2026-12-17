@@ -500,3 +500,11 @@ label.check input { width: 22px; min-height: 22px; }
   .rd-text { max-height: 52vh; font-size: 20px; }
   .rd-q { position: static; }
 }
+
+/* parent reading report */
+.rr-tip { background: var(--panel); border: 3px solid var(--sun); padding: 10px 14px; margin: 4px 0 12px; }
+.rr-tip p { margin: 6px 0 0; }
+.rr-tbl .rr-group td { background: var(--panel); padding-top: 10px; }
+.rr-tbl .rr-skill td:first-child { padding-left: 18px; }
+.rr-tbl .bar { width: 120px; }
+.rr-right { white-space: nowrap; }

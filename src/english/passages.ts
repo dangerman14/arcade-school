@@ -390,8 +390,11 @@ export interface ReadState {
   kind: 'read'
   /** topics the child likes; unset until they have been asked */
   likes?: Topic[]
-  /** passages finished: right first time, out of, when, and how many times read */
-  done: Record<string, { right: number; of: number; at: number; n: number }>
+  /**
+   * passages finished: best score (right first time, out of), when last read, how many times read, and at the
+   * last read, how many "show me where" sentences the child found by themselves, out of how many asked
+   */
+  done: Record<string, { right: number; of: number; at: number; n: number; found?: number; finds?: number }>
 }
 export const READ_KEY = 'read'
 export const newRead = (): ReadState => ({ kind: 'read', done: {} })

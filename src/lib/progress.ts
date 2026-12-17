@@ -336,10 +336,10 @@ export class Progress {
   setLikes(likes: Topic[]) { this.setReading({ ...this.reading(), likes }) }
   /** A question about a passage, first try only: it counts for its reading skill, like a lesson question. */
   passageAnswer(skill: string, correct: boolean) { this.answer(skill, correct, this.tierOf(GRAMMAR_SKILL[skill]), 'reading') }
-  /** A passage finished: coins (more the first time), and a step of today's plan. */
-  passageDone(id: string, right: number, of: number) {
+  /** A passage finished: coins (more the first time), and a step of today's plan. `found` of `finds`: "show me where" sentences found. */
+  passageDone(id: string, right: number, of: number, found = 0, finds = 0) {
     const r = this.reading(), was = r.done[id]
-    this.setReading({ ...r, done: { ...r.done, [id]: { right: Math.max(right, was?.right ?? 0), of, at: Date.now(), n: (was?.n ?? 0) + 1 } } })
+    this.setReading({ ...r, done: { ...r.done, [id]: { right: Math.max(right, was?.right ?? 0), of, at: Date.now(), n: (was?.n ?? 0) + 1, found, finds } } })
     const coins = was ? READ_AGAIN_COINS : READ_COINS, c = this.child
     c.xp += 20; c.coins += coins; c.stats = { ...c.stats, coinsEarned: (c.stats.coinsEarned ?? 0) + coins }
     this.planTick({ t: 'read' })

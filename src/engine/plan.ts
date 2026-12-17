@@ -102,6 +102,11 @@ export function count(p: PlanState, e: PlanEvent): PlanState {
   return changed ? { ...p, steps } : p
 }
 
+/** The games that show a question's picture (a clock, a shape, a graph…). The others never get picture questions. */
+export const PIC_GAMES = ['brawl', 'catapult']
+/** Can this game ask this skill? A skill whose every question has a picture needs a game that shows pictures. */
+export const picOk = (s: Skill, game: string) => !s.pic || PIC_GAMES.includes(game)
+
 /** The kinds of question a game asks; Bridge Builders only counts for the written-methods step. */
 export const GAME_NEEDS: Record<string, Need[]> = {
   archer: ['line'], blaster: ['choice'], brawl: ['choice'], catapult: ['choice'], garrison: ['choice'], hopper: ['choice'],
@@ -121,7 +126,7 @@ export function stepFor(p: PlanState, game: string, english: boolean, skill: (id
     if (stepDone(s) || (s.kind !== 'maths' && s.kind !== 'grammar')) return false
     if (s.kind === 'grammar' && !english) return false
     const sk = s.skill ? skill(s.skill) : undefined
-    return !!sk && (GAME_NEEDS[game] ?? ['choice']).some((n) => canAsk(sk, n))
+    return !!sk && picOk(sk, game) && (GAME_NEEDS[game] ?? ['choice']).some((n) => canAsk(sk, n))
   })
 }
 /** Does playing this game help with today's plan? */

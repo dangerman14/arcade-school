@@ -4,7 +4,8 @@ import {
 } from './engine'
 import type { WordProblem } from '../curriculum'
 
-export interface BQ { plan: boolean; en?: boolean; q: string; a: string; opts: string[]; h?: string; l?: string; skill?: string; tier?: 1 | 2 | 3 }
+import type { Pic } from '../curriculum/pic'
+export interface BQ { plan: boolean; en?: boolean; q: string; a: string; opts: string[]; h?: string; l?: string; skill?: string; tier?: 1 | 2 | 3; pic?: Pic }
 interface Alien { i: number; x: number; y: number; v: number; val: string; ok: boolean; k: string; wob: number; wrong: boolean; flash: number; gone: boolean; flee: boolean; a: number }
 
 const LANES = [170, 320, 470]

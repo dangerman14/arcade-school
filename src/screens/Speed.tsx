@@ -1,3 +1,4 @@
+import { PicView } from '../ui/PicView'
 import { useEffect, useRef, useState } from 'react'
 import type { Progress } from '../lib/progress'
 import { SPEED_COINS } from '../lib/progress'
@@ -76,8 +77,10 @@ function Round({ p, skill, onBack }: { p: Progress; skill: Skill; onBack: () => 
   /** A new question, not one already asked this round where the skill has enough */
   const fresh = () => {
     let x = skill.q(tier())
-    for (let i = 0; i < 8 && seen.current.has(x.prompt); i++) x = skill.q(tier())
-    seen.current.add(x.prompt)
+    // a picture question's words repeat, so the answer counts too
+    const key = (y: typeof x) => `${y.prompt}=${y.answer}`
+    for (let i = 0; i < 8 && seen.current.has(key(x)); i++) x = skill.q(tier())
+    seen.current.add(key(x))
     return x
   }
   const start = () => { seen.current = new Set(); setQ(fresh()); setN(0); setFirst(0); setBad([]); setOk(false); setMs(0); t0.current = performance.now(); setPhase('go') }
@@ -123,7 +126,7 @@ function Round({ p, skill, onBack }: { p: Progress; skill: Skill; onBack: () => 
             <div className="dots">{Array.from({ length: SPEED_LEN }, (_, i) => <i key={i} className={i < n || (i === n && ok) ? 'f' : i === n ? 'c' : ''} />)}</div>
             <span className={`speed-clock ${best && ms > best ? 'over' : ''}`}>{clockText(ms)}</span>
           </div>
-          {q.prompt.includes('\n')
+          {q.pic ? <><PicView pic={q.pic} /><p className="askq">{q.prompt}</p></> : q.prompt.includes('\n')
             ? <><p className="bigq sent">{q.prompt.split('\n').slice(0, -1).join(' ')}</p><p className="askq">{q.prompt.split('\n').at(-1)}</p></>
             : <p className="bigq">{ask(q.prompt)}</p>}
           <div className="choices">

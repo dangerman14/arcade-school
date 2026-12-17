@@ -2,6 +2,7 @@ import {
   askPill, X, lv, W, H, NAVY, SUN, CORAL, TEAL, WHITE, CREAM2, PANEL, INK, shake, spr, ask, solved, bg, TO, TP, pill, heart, fit, burst, ring, floatT, SFX, button, inRect, artH, artW, wrap, pstar,
   type Game, type GameCtx, type GameInfo, type TQ,
   thinkTime,
+  qPic, PIC_TIME,
 } from './engine'
 import { DEF, CAP, ROUNDS, dealCards, applyCard, enemyArmy, plan, apply, outcome, autoOrder, type Unit, type Card, type Act, type Tier } from './brawlcore'
 
@@ -55,7 +56,7 @@ class Brawl implements Game {
     this.say(this.round === ROUNDS ? 'Final round: the Troll Warlord! Draft your best army.' : this.round === 1 ? 'Answer fast for better cards. Gold zone = gold cards!' : `Round ${this.round}: scout the enemy, then draft.`, this.round === ROUNDS ? CORAL : NAVY, 3.5)
     this.nextQ()
   }
-  nextQ() { this.q = this.c.q(); this.lim = this.limit + thinkTime(this.q.prompt); this.qt = 0; this.ready = 0.7; this.ph = 'q' }
+  nextQ() { this.q = this.c.q(); this.lim = this.limit + thinkTime(this.q.prompt) + (this.q.pic ? PIC_TIME : 0); this.qt = 0; this.ready = 0.7; this.ph = 'q' }
   answer(i: number) {
     if (this.ph !== 'q' || this.ready > 0) return
     const ok = i >= 0 && this.q.choices[i] === this.q.answer
@@ -284,6 +285,8 @@ class Brawl implements Game {
   drawQuestion() {
     if (this.msg?.fix) { pill('Read the red box, then tap it to go on.', W / 2, 380, 18, PANEL, WHITE, 16); return }
     const p = ask(this.q.prompt)
+    // a picture question's picture: in the sky above the armies
+    qPic(this.q.pic, W / 2 - 126, 78, 252, 168)
     // between the army's badges and the countdown bar: a three-line reading question shrinks to fit
     askPill(p, W / 2, p.includes('\n') ? 356 : 368, 26, 600, WHITE, NAVY, 16, false, 66)
     // countdown: gold zone first, then silver, then bronze when it runs out

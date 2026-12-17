@@ -3,6 +3,8 @@ export type Tier = 1 | 2 | 3
 export type YearLevel = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8
 
 /** A multiple-choice style question. Every game can use this. */
+import type { Pic } from './pic'
+
 export interface Question {
   skill: string
   /** Short form shown big, e.g. "7 × 8" or "x + 5 = 12, x = ?" */
@@ -17,6 +19,8 @@ export interface Question {
   numeric: boolean
   /** English: the sentence written correctly, shown as feedback in place of the prompt with the answer filled in */
   fixed?: string
+  /** a picture to look at: a clock, a shape, a graph… (src/curriculum/pic.ts) */
+  pic?: Pic
 }
 
 /** Place-a-value-on-a-line round (Number Line Archer) */
@@ -75,4 +79,6 @@ export interface Skill {
   divisors?: number[]
   /** Written method available on grid paper */
   written?: 'add' | 'sub' | 'mul'
+  /** Every question has a picture, so only lessons and the games that show pictures ask it */
+  pic?: boolean
 }

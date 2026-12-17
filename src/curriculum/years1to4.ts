@@ -1,8 +1,9 @@
 import type { Skill, Tier } from './types'
 import { R, pick, mk, num, cents, money, frac, shuffle } from './util'
+import { clockQ, TIMES as CLOCK } from './pictures'
 
 const T = <V,>(t: Tier, a: V, b: V, c: V): V => (t === 1 ? a : t === 2 ? b : c)
-const TIMES = (h: number, m: number) => `${h}:${String(m).padStart(2, '0')}`
+const TIMES = CLOCK
 
 export const Y1_4: Skill[] = [
   /* ---------------- YEAR 1 ---------------- */
@@ -102,6 +103,8 @@ export const Y1_4: Skill[] = [
     teach: ["When the long hand points to 12 it's o'clock.", 'When it points to 6 it is half past: 3:30 is half past 3.'],
     q: () => {
       const h = R(1, 12), half = Math.random() < 0.5
+      // half the questions show a clock face
+      if (Math.random() < 0.5) return clockQ('y1-time', h, half ? 30 : 0, half ? 'The long hand points to 6: half past. The short hand has gone past the ' + h + '.' : `The long hand points to 12: ${h} o'clock.`)
       const say = half ? `half past ${h}` : `${h} o'clock`
       return mk('y1-time', `What time is ${say}?`, TIMES(h, half ? 30 : 0), [TIMES(h, half ? 0 : 30), TIMES(h === 12 ? 1 : h + 1, half ? 30 : 0), TIMES(half ? 6 : h, half ? h : 0)], half ? 'Half past means 30 minutes after the hour.' : "O'clock means 0 minutes: :00.")
     },
@@ -209,6 +212,7 @@ export const Y1_4: Skill[] = [
     prereq: ['y1-time'],
     q: () => {
       const h = R(1, 11), kind = pick(['past', 'to'])
+      if (Math.random() < 0.5) return clockQ('y2-time', h, kind === 'past' ? 15 : 45, kind === 'past' ? `The long hand points to 3: quarter past ${h}.` : `The long hand points to 9: quarter to ${h + 1}. The short hand is nearly at ${h + 1}, but it is still ${h} o'clock and 45 minutes.`)
       return kind === 'past'
         ? mk('y2-time', `What time is quarter past ${h}?`, TIMES(h, 15), [TIMES(h, 45), TIMES(h, 25), TIMES(h - 1 || 12, 15)], 'Quarter past means 15 minutes after.')
         : mk('y2-time', `What time is quarter to ${h + 1}?`, TIMES(h, 45), [TIMES(h + 1, 45), TIMES(h + 1, 15), TIMES(h, 15)], `Quarter to ${h + 1} is 15 minutes before ${h + 1}:00.`)
@@ -276,6 +280,8 @@ export const Y1_4: Skill[] = [
     teach: ['There are 60 minutes in an hour.', '3:45 + 20 minutes: 15 minutes gets to 4:00, then 5 more is 4:05.'],
     prereq: ['y2-time'],
     q: (t) => {
+      // read a clock to 5 minutes (to the minute at the top tier)
+      if (Math.random() < 0.4) { const h = R(1, 12), m = t === 3 ? R(1, 59) : R(1, 11) * 5; return clockQ('y3-time', h, m, `The short hand is just past ${h}. Count the long hand in 5s from the 12${t === 3 ? ', then the small marks in 1s' : ''}: ${m} minutes.`) }
       const h = R(1, 11), m = R(0, 11) * 5, add = R(1, T(t, 4, 9, 11)) * 5
       const tot = h * 60 + m + add, H = Math.floor(tot / 60), M = tot % 60
       return mk('y3-time', `${TIMES(h, m)} + ${add} minutes`, TIMES(H > 12 ? H - 12 : H, M), [TIMES(h, (m + add) % 100 >= 60 ? (m + add) % 60 : m + add), TIMES(H > 12 ? H - 12 : H, (M + 10) % 60), TIMES(H > 12 ? H - 12 : H, Math.abs(M - 10))], 'Count on to the next hour first, then the rest.')

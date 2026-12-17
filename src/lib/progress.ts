@@ -12,7 +12,7 @@ import { SPELL_Q, GAME_WORD_MAX, pickWord, spellQuestion } from '../english/spel
 import { PATTERN, setOwnWords, type SpellWord } from '../english/words'
 import { GRAMMAR, GRAMMAR_SKILL, grammarBoss, EN_KEY, EN_TOP, newEn, type EnState, type Subject } from '../english/grammar'
 import { READ_KEY, newRead, type ReadState, type Topic } from '../english/passages'
-import { PLAN_KEY, PLAN_COINS, PLAN_XP, makePlan, count as planCount, planDone, gameCounts, stepFor, canAsk, type PlanState, type PlanEvent } from '../engine/plan'
+import { PLAN_KEY, PLAN_COINS, PLAN_XP, PIC_GAMES, makePlan, count as planCount, planDone, gameCounts, stepFor, canAsk, type PlanState, type PlanEvent } from '../engine/plan'
 import type { Need } from '../engine/adaptive'
 import { TOPIC } from '../engine/naplan'
 import type { Skill } from '../curriculum/types'
@@ -306,6 +306,17 @@ export class Progress {
     const sk = step?.skill ? skillById(step.skill) : undefined
     return sk && canAsk(sk, need) ? sk : null
   }
+  /** A maths question for a game: with a picture only in a game that shows pictures (and never to type an answer). */
+  private mathsQ(game: string, need: 'choice' | 'numeric'): TQ {
+    const pics = need === 'choice' && PIC_GAMES.includes(game)
+    let all = pics ? this.mathsSkills() : this.mathsSkills().filter((s) => !s.pic)
+    // some skills (time, chance, symmetry) show a picture only sometimes: try again, then leave out a skill that keeps doing it
+    for (let miss = 0; ;) {
+      const q = questionFor(this.states, this.wy, need, Math.random, all, this.mathsPins())
+      if (pics || !q.pic) return q
+      if (++miss >= 3 && all.length > 1) { all = all.filter((s) => s.id !== q.skill); miss = 0 }
+    }
+  }
   private tierOf(sk: Skill) { return (this.states[sk.id]?.tier ?? 1) as Tier }
   private planQ(game: string, need: 'choice' | 'numeric'): TQ | null {
     const sk = this.planSkill(game, need)
@@ -313,6 +324,7 @@ export class Progress {
     for (let i = 0; i < 25; i++) {
       const q = sk.q(this.tierOf(sk))
       if (need === 'numeric' && !q.numeric) continue
+      if (q.pic && (need === 'numeric' || !PIC_GAMES.includes(game))) continue
       if (q.fixed) fixedFor(q.prompt, q.fixed)
       return { ...q, tier: this.tierOf(sk) }
     }
@@ -487,8 +499,8 @@ export class Progress {
     // the first bonus word can come 45 seconds in
     this.bonus = { right: 0, at: Date.now() - BONUS_GAP_MS + 45_000 }
     return {
-      q: () => this.planQ(game, 'choice') ?? (this.english(game) ? (Math.random() < SPELL_SHARE ? this.spellQ() : this.enQ()) : questionFor(this.states, this.wy, 'choice', Math.random, this.mathsSkills(), this.mathsPins())),
-      qNumeric: () => this.planQ(game, 'numeric') ?? questionFor(this.states, this.wy, 'numeric', Math.random, this.mathsSkills(), this.mathsPins()),
+      q: () => this.planQ(game, 'choice') ?? (this.english(game) ? (Math.random() < SPELL_SHARE ? this.spellQ() : this.enQ()) : this.mathsQ(game, 'choice')),
+      qNumeric: () => this.planQ(game, 'numeric') ?? this.mathsQ(game, 'numeric'),
       line: () => { const sk = this.planSkill(game, 'line'); return sk ? { ...sk.line!(this.tierOf(sk)), tier: this.tierOf(sk) } : lineFor(this.states, this.wy, this.mathsSkills(), this.mathsPins()) },
       classify: () => { const sk = this.planSkill(game, 'classify'); return sk ? { ...sk.classify!(this.tierOf(sk)), tier: this.tierOf(sk) } : (this.english(game) ? classifyFor(this.states, this.en().wy, this.enSkills(), this.enPins()) : classifyFor(this.states, this.wy, this.mathsSkills(), this.mathsPins())) },
       divisors: () => { const sk = this.planSkill(game, 'divide'); return sk ? { skill: sk.id, divisors: padDivisors(sk.divisors!), tier: this.tierOf(sk) } : divisorsFor(this.states, this.wy, this.mathsSkills(), this.mathsPins()) },

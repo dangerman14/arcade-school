@@ -1,3 +1,4 @@
+import { PicView } from '../ui/PicView'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Progress } from '../lib/progress'
 import type { Screen } from '../App'
@@ -87,7 +88,7 @@ function Lesson({ p, skillId, onGrid, english }: { p: Progress; skillId?: string
       {phase === 'practice' && (
         <div className="practice">
           <div className="dots">{Array.from({ length: LESSON_LEN }, (_, i) => <i key={i} className={i < n ? 'f' : i === n ? 'c' : ''} />)}</div>
-          {q.prompt.includes('\n')
+          {q.pic ? <><PicView pic={q.pic} /><p className="askq">{q.prompt}</p></> : q.prompt.includes('\n')
             ? <><p className="bigq sent">{q.prompt.split('\n').slice(0, -1).join(' ')}</p><p className="askq">{q.prompt.split('\n').at(-1)}</p></>
             : <p className="bigq">{ask(q.prompt)}</p>}
           <div className="choices">

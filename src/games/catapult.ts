@@ -2,6 +2,7 @@ import Matter from 'matter-js'
 import {
   askPill, X, lv, W, H, NAVY, BLUE, SUN, CORAL, TEAL, WHITE, CREAM2, PANEL, INK, clock, shake, spr, ask, solved, bg, TO, TP, pill, wrap, fit, tw, burst, ring, floatT, SFX, speak, hush, heart, shuffle,
   type Game, type GameCtx, type GameInfo,
+  qPic,
 } from './engine'
 import { bossSteps, type BQ } from './blaster'
 import type { WordProblem } from '../curriculum'
@@ -103,7 +104,7 @@ class Catapult implements Game {
     if (this.qn < ROUNDS) {
       this.qn++
       const t = this.c.q()
-      this.q = { plan: false, q: t.prompt, a: t.answer, opts: t.choices, h: t.hint, skill: t.skill, tier: t.tier }
+      this.q = { plan: false, q: t.prompt, a: t.answer, opts: t.choices, h: t.hint, skill: t.skill, tier: t.tier, pic: t.pic }
       this.asked++
       this.placeFlags()
       return
@@ -381,6 +382,8 @@ class Catapult implements Game {
     bg('bg_keep')
     this.drawCastle()
     this.drawCannon()
+    // a picture question's picture: in the sky over the catapult, behind the boulder
+    if (!this.boss && this.q?.pic && this.ph !== 'brief' && this.ph !== 'over') qPic(this.q.pic, 10, 100, 222, 140)
     X.fillStyle = 'rgba(20,27,45,.35)'; X.fillRect(0, GY, W, H - GY)
     // catapult and the aim
     spr('catapult', 80, GY - 36 - this.arm * 3, 0, { n: 1, flash: this.hurt * 3 })

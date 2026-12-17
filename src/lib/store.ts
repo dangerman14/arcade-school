@@ -70,6 +70,8 @@ export interface Store {
   recentAttempts(childId: string, days: number): Promise<(Attempt & { created_at: string })[]>
   /** A recording of a child reading aloud, as words with timings (family accounts only: it goes through the read-aloud server function). */
   transcribe?(audio: Blob): Promise<{ transcript: string; words: Heard[] }>
+  /** A single-use token for live speech-to-text while a child reads (the read-aloud-token server function). */
+  liveToken?(): Promise<string>
 }
 
 export const today = () => {
@@ -238,14 +240,20 @@ export class CloudStore implements Store {
     return this.ok(await this.sb.from('attempts').select('child_id,skill_id,game,correct,tier,ms,slow,created_at').eq('child_id', childId).gte('created_at', since).order('created_at', { ascending: false }).limit(2000)) as (Attempt & { created_at: string })[]
   }
   async transcribe(audio: Blob) {
-    const { data, error } = await this.sb.functions.invoke('read-aloud', { body: audio, headers: { 'Content-Type': audio.type || 'application/octet-stream' } })
+    return await this.fn<{ transcript: string; words: Heard[] }>('read-aloud', { body: audio, headers: { 'Content-Type': audio.type || 'application/octet-stream' } })
+  }
+  async liveToken() {
+    return (await this.fn<{ accessToken: string }>('read-aloud-token', { body: {} })).accessToken
+  }
+  /** Call a server function; a failure carries the function's own message and code (e.g. 'limit', 'no_key'). */
+  private async fn<T>(name: string, opts: { body: Blob | object; headers?: Record<string, string> }): Promise<T> {
+    const { data, error } = await this.sb.functions.invoke(name, opts)
     if (error) {
-      // the function's own message, when it sent one
-      let msg = ''
-      try { const body = await (error as { context?: Response }).context?.json(); msg = body?.error ?? '' } catch { /* not JSON */ }
-      throw new Error(msg || 'Could not reach the listening service. Check the internet and try again.')
+      let msg = '', code = 'net'
+      try { const body = await (error as { context?: Response }).context?.json(); msg = body?.error ?? ''; code = body?.code ?? 'server' } catch { /* not JSON */ }
+      throw Object.assign(new Error(msg || 'Could not reach the listening service. Check the internet and try again.'), { code })
     }
-    return data as { transcript: string; words: Heard[] }
+    return data as T
   }
 }
 

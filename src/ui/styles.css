@@ -488,6 +488,20 @@ label.check input { flex: none; width: 22px; min-height: 22px; }
 .ra-miss { background: rgba(240,165,69,.3); text-decoration: underline wavy var(--sun); text-underline-offset: 4px; cursor: help; }
 .ra-skip { text-decoration: underline 3px var(--coral); text-underline-offset: 4px; cursor: help; }
 .ra-unread { opacity: .5; }
+.ra-help { background: rgba(90,150,255,.3); text-decoration: underline 2px #7fb0ff; text-underline-offset: 4px; }
+.ra-fixed::after { content: '✓'; font-size: .6em; vertical-align: super; margin-left: 1px; color: #8fe3a0; }
+.ra-next { outline: 2px solid var(--teal); outline-offset: 2px; border-radius: 3px; }
+.ra-stuck { outline: 3px solid var(--sun); outline-offset: 2px; border-radius: 3px; cursor: pointer; animation: ra-glow 1s ease-in-out infinite alternate; }
+@keyframes ra-glow { from { background: rgba(240,165,69,.15); } to { background: rgba(240,165,69,.5); } }
+.ra-note { margin: 6px 0 0; color: #8fe3a0; }
+.ra-tricky .btn { margin: 4px 0 0; }
+.ra-chip.ok { border-color: #8fe3a0; color: #8fe3a0; }
+.ra-practise .ra-sent { margin: 8px 0 4px; font-size: 20px; }
+.ra-practise mark { background: var(--sun); color: #0b1020; padding: 0 4px; }
+.ra-say { margin: 6px 0; font-size: 18px; }
+.ra-say b { font-family: var(--px); font-weight: 400; font-size: 40px; margin-left: 8px; color: var(--sun); }
+.ra-state { min-height: 24px; margin: 4px 0 8px; display: flex; align-items: center; gap: 8px; }
+.ra-practise .row { gap: 8px; align-items: center; }
 .ra-pause::before { content: ''; display: inline-block; width: 7px; height: 7px; margin: 0 3px 3px 0; border-radius: 50%; background: var(--coral); vertical-align: middle; }
 .ra-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 10px 0 4px; padding: 10px 12px; font-size: 17px; line-height: 1.35; background: var(--panel2); border: 2px solid var(--line); }
 .ra-bar.rec { border-color: var(--coral); }
@@ -499,7 +513,8 @@ label.check input { flex: none; width: 22px; min-height: 22px; }
 .ra-head { display: flex; gap: 6px 14px; align-items: baseline; flex-wrap: wrap; }
 .ra-head b { font-size: 20px; }
 .ra-head .link { margin-left: auto; }
-.ra-tricky { margin: 8px 0 0; }
+.ra-tricky { margin: 8px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.ra-tricky .ra-chip { margin: 0; }
 .ra-chip { display: inline-block; margin: 3px 6px 3px 0; padding: 2px 10px; font: inherit; font-weight: 800; background: var(--panel2); border: 2px solid var(--sun); color: var(--cream); }
 button.ra-chip { cursor: pointer; }
 .ra-key { margin: 6px 0 0; }

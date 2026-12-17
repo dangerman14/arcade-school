@@ -131,3 +131,16 @@ describe('reading aloud', () => {
     expect(p.child.coins).toBe(10)
   })
 })
+
+describe('practising tricky words after reading aloud', () => {
+  it('records the words said right on the last reading of that passage, a coin each, once', () => {
+    const p = new Progress(store([]), family(), 'k')
+    p.aloudDone({ id: 'pip', right: 50, of: 55, reached: 55, total: 55, wcpm: 80, tricky: ['brown', 'ball'] })
+    const c0 = p.child.coins
+    expect(p.aloudPractised('pip', ['brown'])).toBe(1)
+    expect(p.aloudPractised('pip', ['brown', 'ball'])).toBe(1)
+    expect(p.reading().aloud?.at(-1)?.practised).toEqual(['brown', 'ball'])
+    expect(p.child.coins).toBe(c0 + 2)
+    expect(p.aloudPractised('wombats', ['x'])).toBe(0)
+  })
+})

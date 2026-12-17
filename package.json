@@ -10,7 +10,8 @@
     "test": "vitest run",
     "typecheck": "tsc -b",
     "audio:spelling": "tsx -e \"import {WORDS} from './src/english/words.ts'; console.log(JSON.stringify(WORDS))\" | python3 scripts/spelling_audio.py",
-    "spelling:distractors": "tsx scripts/spelling_distractors.ts"
+    "spelling:distractors": "tsx scripts/spelling_distractors.ts",
+    "audio:passages": "tsx -e \"import {PASSAGES, readOrder} from './src/english/passages.ts'; console.log(JSON.stringify(PASSAGES.map((p) => ({ id: p.id, chunks: readOrder(p) }))))\" | python3 scripts/passage_audio.py"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",

@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import type { ReadState } from '../english/passages'
 import type { SkillState, WordState, MathsPrefs, SpeedState, MethodsState } from '../engine/adaptive'
 import type { PlanState } from '../engine/plan'
 import type { ChildStats, Quest, GoalMetric } from '../engine/rewards'
@@ -34,7 +35,7 @@ export interface Goal {
 }
 /** One answer. `slow`: it ran out of time in a timed game (and so is not correct either). */
 export interface Attempt { child_id: string; skill_id: string; game: string; correct: boolean; tier: number; ms?: number; slow?: boolean }
-export type AnyState = SkillState | WordState | SpellState | EnState | MathsPrefs | SpeedState | MethodsState | PlanState
+export type AnyState = SkillState | WordState | SpellState | EnState | MathsPrefs | SpeedState | MethodsState | PlanState | ReadState
 export interface Family {
   parent: { name: string; pin_hash: string | null }
   children: Child[]

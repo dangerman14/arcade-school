@@ -365,7 +365,7 @@ function Children({ fam, store, onChanged }: { fam: Family; store: Store; onChan
 /** Today's plan for a child, as the parent sees it */
 function PlanLine({ plan }: { plan?: PlanState }) {
   if (!plan || plan.day !== today()) return null
-  const name = { maths: 'Maths', grammar: 'English', spell: 'Spelling', bridge: 'Bridge Builders', word: 'Word problems', speed: 'Speed round' }
+  const name = { maths: 'Maths', grammar: 'English', spell: 'Spelling', bridge: 'Bridge Builders', word: 'Word problems', speed: 'Speed round' , read: 'Reading' }
   return (
     <span className="muted small planline">
       Today: {plan.steps.map((s) => `${name[s.kind]}${s.skill ? ` (${s.title})` : ''} ${stepDone(s) ? '✓' : `${s.n}/${s.target}`}`).join(' · ')}

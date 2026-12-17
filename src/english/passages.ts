@@ -1,0 +1,416 @@
+/*
+ * Reading passages for the Reading screen, Years 1 to 4: one per year for each interest topic, so a child
+ * can read about what they like. Stories, facts, instructions, opinion pieces and a poem.
+ *
+ * Each question practises one of the reading skills (src/english/reading.ts), so answers here count towards
+ * the same skills as the reading questions in the games. `ev` is a piece of the one sentence (or poem line)
+ * that shows the answer: after a right answer the child taps that sentence ("show me where").
+ */
+import type { YearLevel } from '../curriculum/types'
+
+export type Topic = 'animals' | 'space' | 'sport' | 'dinos' | 'ocean' | 'magic'
+export const TOPICS: { id: Topic; icon: string; name: string }[] = [
+  { id: 'animals', icon: '🐾', name: 'Animals' },
+  { id: 'space', icon: '🚀', name: 'Space' },
+  { id: 'sport', icon: '⚽', name: 'Sport' },
+  { id: 'dinos', icon: '🦕', name: 'Dinosaurs' },
+  { id: 'ocean', icon: '🌊', name: 'The ocean' },
+  { id: 'magic', icon: '🐉', name: 'Magic and dragons' },
+]
+export type Kind = 'story' | 'facts' | 'how-to' | 'opinion' | 'poem'
+export const KIND_NAME: Record<Kind, string> = { story: 'Story', facts: 'Facts', 'how-to': 'How to', opinion: 'Opinion', poem: 'Poem' }
+
+/** A question: the reading skill it practises, three choices, and the sentence that shows the answer. */
+export interface PQ { skill: string; q: string; a: string; w: [string, string]; ev?: string; hint: string }
+/** A paragraph (or a poem's verse): an optional heading, then its sentences (or lines). */
+export interface Para { h?: string; s: string[] }
+export interface Passage { id: string; year: YearLevel; topic: Topic; kind: Kind; title: string; paras: Para[]; qs: PQ[] }
+
+const q = (skill: string, question: string, a: string, w: [string, string], hint: string, ev?: string): PQ => ({ skill, q: question, a, w, hint, ev })
+const P = (...s: string[]): Para => ({ s })
+const H = (h: string, ...s: string[]): Para => ({ h, s })
+const INFORM: [string, string] = ['to persuade', 'to entertain']
+
+export const PASSAGES: Passage[] = [
+  /* ---------------- animals ---------------- */
+  {
+    id: 'pip', year: 1, topic: 'animals', kind: 'story', title: 'Pip the Puppy',
+    paras: [P('Pip is a little brown puppy.', 'He lives with Ella and her dad.', 'Pip loves to dig in the garden.'), P('One day, Pip dug a big hole.', 'He found an old red ball!', 'Ella threw the ball, and Pip ran to get it.', 'Then Pip was tired, so he had a nap in the sun.')],
+    qs: [
+      q('r1-find', 'What colour is Pip?', 'brown', ['black', 'white'], 'The first sentence says Pip is a little brown puppy.', 'little brown puppy'),
+      q('r1-find', 'What did Pip find in the hole?', 'an old red ball', ['a bone', 'a shoe'], 'Read what happened after he dug the hole.', 'old red ball'),
+      q('r1-feel', 'How does Pip feel about digging?', 'happy', ['scared', 'angry'], 'Pip LOVES to dig, so digging makes him happy.', 'loves to dig'),
+      q('r2-order', 'What did Pip do last?', 'had a nap', ['dug a hole', 'found a ball'], 'The last sentence tells what he did at the end.', 'had a nap'),
+    ],
+  },
+  {
+    id: 'wombats', year: 2, topic: 'animals', kind: 'facts', title: 'Wombats',
+    paras: [P('Wombats are Australian animals with short legs and strong claws.', 'They dig long tunnels called burrows.', 'A wombat sleeps in its burrow during the day.', 'At night, it comes out to eat grass and roots.'), P('A mother wombat carries her baby in a pouch.', 'Her pouch faces backwards, so no dirt gets in when she digs.', 'Wombats might look slow, but they can run very fast!')],
+    qs: [
+      q('r2-words', 'What is a burrow?', 'a tunnel', ['a baby', 'a claw'], 'It says wombats dig long tunnels CALLED burrows.', 'called burrows'),
+      q('r1-find', 'When does a wombat eat?', 'at night', ['in the morning', 'at lunchtime'], 'Find the sentence about eating grass and roots.', 'At night'),
+      q('r3-why', 'Why does the pouch face backwards?', 'so no dirt gets in', ['so the baby can see', 'to keep it warm'], 'Look for "so": it gives the reason.', 'faces backwards'),
+      q('r1-find', 'Can wombats run fast?', 'yes, very fast', ['no, they are slow', 'only in water'], 'They might LOOK slow, but read the last sentence.', 'run very fast'),
+      q('r4-main', 'What is it mostly about?', 'wombats', ['tunnels', 'grass'], 'Tunnels and grass are details. The whole text is about wombats.'),
+    ],
+  },
+  {
+    id: 'possum', year: 3, topic: 'animals', kind: 'story', title: 'The Midnight Visitor',
+    paras: [
+      P('Every night, something knocked over the rubbish bin outside Jai\'s house.', 'In the morning there was rubbish everywhere, and Dad grumbled as he cleaned it up.'),
+      P('"I\'m going to find out who is doing this," Jai said.', 'That night, he waited by the window with a torch.'),
+      P('Just after midnight, he heard a crash.', 'Jai switched on the torch.', 'Two big, shiny eyes stared back at him.', 'A furry tail curled around the bin, and tiny pink hands were full of banana peel.'),
+      P('Jai laughed. "It\'s a possum!"', 'The next day, Jai and Dad put a heavy brick on the bin lid.'),
+    ],
+    qs: [
+      q('r2-words', 'What does "grumbled" mean?', 'complained', ['laughed', 'sang'], 'Dad had to clean up a mess. How would he sound?', 'Dad grumbled'),
+      q('r1-find', 'When did Jai hear the crash?', 'just after midnight', ['at lunchtime', 'at sunrise'], 'Find the sentence with the crash.', 'Just after midnight'),
+      q('r3-clues', 'Which clue tells you it was a possum?', 'a furry tail and pink hands', ['a loud bark', 'big feathers'], 'Jai worked it out from what he saw in the torchlight.', 'furry tail'),
+      q('r3-why', 'Why did they put a brick on the lid?', 'to keep the possum out', ['to fix the bin', 'to make it heavier to carry'], 'A heavy lid is hard for a possum to open.', 'heavy brick'),
+      q('r3-next', 'What will probably happen tonight?', 'the possum can\'t open the bin', ['the bin flies away', 'Jai sleeps outside'], 'Think about what a heavy brick on the lid will do.', 'heavy brick'),
+    ],
+  },
+  {
+    id: 'classpet', year: 4, topic: 'animals', kind: 'opinion', title: 'Every Class Needs a Pet',
+    paras: [
+      P('Every classroom should have a class pet.', 'A pet, such as a guinea pig or a goldfish, makes a classroom a happier place.'),
+      P('Firstly, a class pet teaches responsibility.', 'Students take turns to feed it, give it fresh water and clean its home.', 'When everyone shares the job, everyone learns to care.'),
+      P('Secondly, pets help students feel calm.', 'Watching a fish glide slowly around its tank can help a worried student relax.'),
+      P('Some people say that pets are too much work.', 'However, with a roster, each student only needs to help once or twice a term.'),
+      P('A class pet is a small change that makes a big difference.', 'Ask your teacher about getting one today!'),
+    ],
+    qs: [
+      q('r4-purpose', 'Why was it written?', 'to persuade', ['to inform', 'to entertain'], 'It tries to make you agree and do something: "Ask your teacher today!"'),
+      q('r4-main', 'What is the writer\'s main idea?', 'classrooms should have a pet', ['goldfish swim slowly', 'guinea pigs are cute'], 'The first sentence says what the writer thinks. The rest gives reasons.', 'should have a class pet'),
+      q('r2-words', 'What does "responsibility" mean here?', 'looking after something', ['running very fast', 'being the boss'], 'Read the next sentence: feeding, water, cleaning.', 'teaches responsibility'),
+      q('r3-why', 'How does the writer answer "too much work"?', 'use a roster', ['buy a robot', 'get a bigger tank'], 'Look for "However".', 'roster'),
+      q('r1-find', 'What does watching a fish help with?', 'feeling calm', ['learning to count', 'feeding the fish'], 'Find the sentence about the fish.', 'glide slowly'),
+    ],
+  },
+
+  /* ---------------- space ---------------- */
+  {
+    id: 'boxrocket', year: 1, topic: 'space', kind: 'story', title: 'The Box Rocket',
+    paras: [P('Zoe made a rocket from a big box.', 'She painted it silver and drew stars on the side.', '"Three, two, one, blast off!" she yelled.', 'Zoe pretended to fly to the moon.'), P('Then her cat jumped into the box too.', 'Now the rocket had two astronauts!')],
+    qs: [
+      q('r1-find', 'What did Zoe make the rocket from?', 'a big box', ['a tin can', 'a bed'], 'The first sentence tells you.', 'big box'),
+      q('r1-find', 'What colour did she paint it?', 'silver', ['red', 'blue'], 'Find the sentence about painting.', 'painted it silver'),
+      q('r1-feel', 'How does Zoe feel?', 'excited', ['sad', 'sleepy'], 'She yelled "Blast off!" That is a clue.', 'she yelled'),
+      q('r2-who', 'Who are the two astronauts?', 'Zoe and her cat', ['Zoe and Mum', 'two dogs'], 'Who was in the box at the end?', 'cat jumped'),
+    ],
+  },
+  {
+    id: 'moon', year: 2, topic: 'space', kind: 'facts', title: 'The Moon',
+    paras: [P('The moon is the closest thing to Earth in space.', 'It does not make its own light.', 'Instead, the moon shines because sunlight bounces off it.'), P('The moon has no air, no water and no wind.', 'Because there is no wind, the footprints left by astronauts are still there today!', 'The moon goes around the Earth about once every month.')],
+    qs: [
+      q('r2-words', 'What does "closest" mean?', 'nearest', ['biggest', 'brightest'], 'The moon is closer to Earth than anything else in space.', 'closest thing'),
+      q('r3-why', 'Why does the moon shine?', 'sunlight bounces off it', ['it is on fire', 'it has lights'], 'Look for "because".', 'sunlight bounces'),
+      q('r3-why', 'Why are the footprints still there?', 'there is no wind', ['astronauts guard them', 'they are painted on'], 'Look for "because".', 'footprints'),
+      q('r1-find', 'How often does the moon go around the Earth?', 'about once a month', ['once a day', 'once a year'], 'Find the last sentence.', 'once every month'),
+      q('r4-main', 'What is it mostly about?', 'the moon', ['astronauts', 'the wind'], 'Every sentence tells you something about the moon.'),
+    ],
+  },
+  {
+    id: 'stars', year: 3, topic: 'space', kind: 'story', title: 'Night Sky Camp',
+    paras: [
+      P('Grandpa and Arlo drove far away from the bright city lights.', 'They set up a tent in a quiet paddock and waited for the sun to go down.'),
+      P('When it was dark, Arlo gasped.', 'The sky was crowded with thousands of stars, far more than he ever saw at home.', 'Grandpa pointed to four bright stars in the shape of a kite.', '"That\'s the Southern Cross," he said. "Sailors used it to find their way."'),
+      P('Arlo yawned, but he did not want to go to sleep.', 'He wanted to count every single star.', 'Grandpa smiled and passed him a warm blanket.'),
+    ],
+    qs: [
+      q('r3-clues', 'Why did they drive away from the city?', 'to see the stars better', ['to buy a tent', 'to meet sailors'], 'City lights make stars hard to see. Arlo saw far more stars than at home.', 'city lights'),
+      q('r1-feel', 'Why did Arlo gasp?', 'he was amazed', ['he was scared', 'he was cold'], 'Read what he saw in the next sentence.', 'crowded with thousands'),
+      q('r2-words', 'What does "crowded" mean here?', 'full of', ['empty of', 'far from'], 'There were THOUSANDS of stars.', 'crowded with thousands'),
+      q('r1-find', 'What did sailors use the Southern Cross for?', 'to find their way', ['to tell the time', 'to catch fish'], 'Grandpa tells you.', 'find their way'),
+      q('r3-clues', 'Was Arlo tired?', 'yes, he yawned', ['no, not at all', 'no, he was hungry'], 'He did not WANT to sleep, but one clue shows he was tired.', 'Arlo yawned'),
+    ],
+  },
+  {
+    id: 'station', year: 4, topic: 'space', kind: 'facts', title: 'Living on the Space Station',
+    paras: [
+      P('The International Space Station is a giant science lab that circles the Earth about 400 kilometres above our heads.', 'Astronauts live there for months at a time.'),
+      H('Floating', 'Because the station is always falling around the Earth, everything inside floats.', 'Astronauts sleep in sleeping bags tied to the wall, so they don\'t drift around at night.'),
+      H('Food and water', 'Food comes in packets, and drinks are sucked through straws.', 'Water is precious, so even sweat is cleaned and turned back into drinking water!'),
+      H('Staying strong', 'Floating is easy on muscles and bones, so they can grow weak.', 'To stay strong, astronauts exercise for about two hours every day.'),
+    ],
+    qs: [
+      q('r4-main', 'What is it mostly about?', 'life on the space station', ['how rockets launch', 'drinking straws'], 'The headings help: floating, food and water, staying strong.'),
+      q('r1-find', 'Why are sleeping bags tied to the wall?', 'so astronauts don\'t drift', ['to keep them warm', 'so they are tidy'], 'Look under the heading "Floating".', 'tied to the wall'),
+      q('r2-words', 'What does "precious" mean here?', 'very valuable', ['very dirty', 'very cold'], 'They even clean and reuse sweat, so water must matter a lot.', 'precious'),
+      q('r3-why', 'Why do astronauts exercise every day?', 'to keep muscles and bones strong', ['to get warm', 'to fix the station'], 'Look under "Staying strong".', 'two hours'),
+      q('r4-main', 'Which heading would tell you about meals?', 'Food and water', ['Floating', 'Staying strong'], 'Headings tell you what each part is about.'),
+      q('r4-purpose', 'Why was it written?', 'to inform', INFORM, 'It gives facts about the space station.'),
+    ],
+  },
+
+  /* ---------------- sport ---------------- */
+  {
+    id: 'bigkick', year: 1, topic: 'sport', kind: 'story', title: 'The Big Kick',
+    paras: [P('Leo had a new soccer ball.', 'He kicked it to his sister, Amy.', 'Amy kicked it back, hard!', 'The ball flew over the fence.'), P('"Oh no!" said Leo.', 'Then a dog ran up with the ball in its mouth.')],
+    qs: [
+      q('r1-find', 'What did Leo have?', 'a new soccer ball', ['a new bike', 'a new kite'], 'The first sentence tells you.', 'new soccer ball'),
+      q('r2-who', 'Who is Amy?', 'Leo\'s sister', ['Leo\'s dog', 'Leo\'s mum'], 'Read the second sentence.', 'his sister'),
+      q('r1-find', 'Where did the ball go?', 'over the fence', ['up a tree', 'into a pond'], 'Find what happened after Amy kicked it.', 'over the fence'),
+      q('r1-feel', 'How did Leo feel when the ball went over?', 'worried', ['happy', 'sleepy'], '"Oh no!" is a clue.', 'Oh no'),
+      q('r2-order', 'What happened last?', 'a dog brought the ball', ['Amy kicked it', 'Leo kicked it'], 'The last sentence tells you.', 'dog ran up'),
+    ],
+  },
+  {
+    id: 'bounce', year: 2, topic: 'sport', kind: 'how-to', title: 'How to Bounce a Basketball',
+    paras: [
+      H('You will need', 'A basketball and some flat, hard ground.'),
+      H('Steps', 'First, stand with your feet apart and your knees a little bent.', 'Next, push the ball down with the tips of your fingers, not your palm.', 'Then, let the ball bounce back up to your waist.', 'Keep your eyes looking forward, not down at the ball.'),
+      P('Practise every day, and soon you will bounce without looking!'),
+    ],
+    qs: [
+      q('r2-order', 'What do you do first?', 'stand with your feet apart', ['push the ball down', 'look forward'], 'Look for the word "First".', 'First, stand'),
+      q('r1-find', 'Which part of your hand pushes the ball?', 'your fingertips', ['your palm', 'your thumb'], 'Read the "Next" step.', 'tips of your fingers'),
+      q('r1-find', 'How high should the ball bounce?', 'up to your waist', ['over your head', 'to your knees'], 'Read the "Then" step.', 'to your waist'),
+      q('r2-words', 'What does "practise" mean?', 'do it again and again', ['buy a new ball', 'watch a game'], 'You do it EVERY DAY to get better.', 'Practise every day'),
+      q('r4-purpose', 'Why was it written?', 'to inform', INFORM, 'Instructions inform you how to do something.'),
+    ],
+  },
+  {
+    id: 'carnival', year: 3, topic: 'sport', kind: 'story', title: 'The Last Lap',
+    paras: [
+      P('It was the school swimming carnival, and Priya was in the last race of the day.', 'Her stomach felt like it was full of butterflies.'),
+      P('The whistle blew, and Priya dived in.', 'She kicked hard and pulled the water with long, strong arms.', 'At the turn, she was in third place.'),
+      P('On the last lap, Priya remembered what her coach always said: "Finish strong."', 'She swam faster than she ever had before.', 'Her hand touched the wall at the very same moment as the girl beside her.'),
+      P('The judges looked at each other. "It\'s a tie!" they called.', 'Priya grinned from ear to ear.'),
+    ],
+    qs: [
+      q('r4-sayings', 'Butterflies in her stomach? What does it mean?', 'she was nervous', ['she ate insects', 'she was hungry'], 'It is a saying for the fluttery feeling before something big.', 'butterflies'),
+      q('r2-order', 'What happened right after the whistle blew?', 'Priya dived in', ['she touched the wall', 'the judges called'], 'Look at the start of the second paragraph.', 'dived in'),
+      q('r1-find', 'What place was Priya in at the turn?', 'third', ['first', 'last'], 'Find the word "turn".', 'third place'),
+      q('r3-why', 'Why did Priya swim faster on the last lap?', 'she remembered her coach', ['she saw a shark', 'the water got warmer'], 'What did she remember?', 'Finish strong'),
+      q('r1-feel', 'How did Priya feel at the end?', 'very happy', ['angry', 'bored'], '"Grinned from ear to ear" means a huge smile.', 'grinned'),
+    ],
+  },
+  {
+    id: 'marathon', year: 4, topic: 'sport', kind: 'facts', title: 'Why Is a Marathon So Long?',
+    paras: [
+      P('A marathon is a running race that is just over 42 kilometres long.', 'That is a strange number, so where did it come from?'),
+      H('An old story', 'The name comes from a story from ancient Greece.', 'A messenger is said to have run all the way from a town called Marathon to the city of Athens, to tell the people that a battle had been won.'),
+      H('The extra bit', 'The first marathons were about 40 kilometres.', 'At the 1908 Olympic Games in London, the course was made a little longer, so that the race could finish in front of the royal family\'s seats.', 'That distance became the one used today.'),
+      H('Marathons now', 'Today, thousands of everyday people run marathons all over the world.', 'Most of them train for months, running a little further each week.'),
+    ],
+    qs: [
+      q('r1-find', 'Where does the name "marathon" come from?', 'a town in Greece', ['a famous runner', 'a London street'], 'Look under "An old story".', 'town called Marathon'),
+      q('r3-why', 'Why was the 1908 race made longer?', 'to finish near the royal family', ['to make it harder', 'because they got lost'], 'Look for "so that".', 'royal family'),
+      q('r2-words', 'What does "ancient" mean?', 'very old', ['very fast', 'very far'], 'It is a story from long, long ago.', 'ancient Greece'),
+      q('r3-clues', 'How do most people get ready for a marathon?', 'they train for months', ['they eat lots of cake', 'they rest for a week'], 'Look under "Marathons now".', 'train for months'),
+      q('r4-main', 'Which is the best title for the whole text?', 'How the Marathon Began', ['Greek Battles', 'The Royal Family'], 'A good title fits every part, not just one detail.'),
+    ],
+  },
+
+  /* ---------------- dinosaurs ---------------- */
+  {
+    id: 'dinosizes', year: 1, topic: 'dinos', kind: 'facts', title: 'Big and Small Dinosaurs',
+    paras: [P('Some dinosaurs were very big.', 'Brachiosaurus was taller than a house.', 'It ate leaves from the tops of trees.'), P('Some dinosaurs were very small.', 'Compsognathus was the size of a chicken.', 'It ran fast and ate bugs and lizards.')],
+    qs: [
+      q('r1-find', 'Which dinosaur was taller than a house?', 'Brachiosaurus', ['Compsognathus', 'a chicken'], 'Find the word "house".', 'taller than a house'),
+      q('r1-find', 'What did Brachiosaurus eat?', 'leaves', ['bugs', 'fish'], 'Read the sentence after "taller than a house".', 'ate leaves'),
+      q('r1-find', 'How big was Compsognathus?', 'the size of a chicken', ['as big as a bus', 'taller than a house'], 'Find the word "chicken".', 'size of a chicken'),
+      q('r4-main', 'What is it mostly about?', 'big and small dinosaurs', ['chickens', 'houses'], 'The title gives you a clue.'),
+    ],
+  },
+  {
+    id: 'dinoegg', year: 2, topic: 'dinos', kind: 'story', title: 'The Egg in the Sandpit',
+    paras: [P('Sam found a strange egg in the sandpit.', 'It was green with yellow spots.', 'That night, the egg began to wobble.'), P('Crack! A tiny head poked out.', 'It had big eyes and a little horn on its nose.', '"A baby dinosaur!" Sam whispered.', 'The baby gave a small squeak and snuggled into Sam\'s hand.')],
+    qs: [
+      q('r1-find', 'Where did Sam find the egg?', 'in the sandpit', ['in a nest', 'at the shop'], 'The first sentence tells you.', 'in the sandpit'),
+      q('r2-order', 'What happened first?', 'the egg wobbled', ['a head poked out', 'the baby squeaked'], 'The egg wobbled before it cracked.', 'began to wobble'),
+      q('r2-words', 'What does "snuggled" mean?', 'cuddled up close', ['ran away', 'bit hard'], 'The baby was in Sam\'s hand, warm and safe.', 'snuggled'),
+      q('r1-feel', 'How did the baby feel in Sam\'s hand?', 'safe', ['angry', 'scared'], 'Snuggling in is a clue that it felt safe.', 'snuggled'),
+      q('r3-next', 'What might Sam do next?', 'look after the baby', ['throw it away', 'go to the beach'], 'Sam whispered, and the baby snuggled in. He cares about it.'),
+    ],
+  },
+  {
+    id: 'fossils', year: 3, topic: 'dinos', kind: 'facts', title: 'How Do We Know About Dinosaurs?',
+    paras: [
+      P('Nobody has ever seen a living dinosaur, so how do we know so much about them?', 'The answer is fossils.'),
+      P('A fossil can form when an animal dies and is quickly covered by mud or sand.', 'Over millions of years, the mud turns into rock, and the bones slowly turn to stone too.'),
+      P('Scientists called palaeontologists dig up fossils very carefully, using brushes and small picks.', 'By studying the bones, they can work out how big a dinosaur was.', 'Fossil teeth give clues about food: sharp teeth were for meat, and flat teeth were for plants.'),
+    ],
+    qs: [
+      q('r2-words', 'What is a palaeontologist?', 'a scientist who digs up fossils', ['a kind of dinosaur', 'a small pick'], 'The sentence tells you what they are called and what they do.', 'palaeontologists'),
+      q('r2-order', 'What happens first when a fossil forms?', 'the animal is covered in mud', ['the mud turns to rock', 'scientists dig it up'], 'Read the second paragraph in order.', 'quickly covered'),
+      q('r3-clues', 'A dinosaur had flat teeth. What did it eat?', 'plants', ['meat', 'rocks'], 'Find what flat teeth were for.', 'flat teeth'),
+      q('r3-why', 'Why do they dig with brushes?', 'so the fossils don\'t break', ['to paint them', 'to clean their hands'], 'They dig VERY CAREFULLY.', 'brushes'),
+      q('r4-main', 'What is it mostly about?', 'how we learn about dinosaurs', ['how to brush teeth', 'mud and sand'], 'The first sentence asks the question the whole text answers.'),
+    ],
+  },
+  {
+    id: 'trex', year: 4, topic: 'dinos', kind: 'poem', title: 'Tiny Arms',
+    paras: [
+      P('Tyrannosaurus, king of old,', 'with teeth like daggers, fierce and bold,', 'could crush a bone with just one bite', 'and stomp so loud it shook the night.'),
+      P('But ask him, "Rex, please wave hello!"', 'and you would hear a grumpy "No."', 'For though his jaws were huge and strong,', 'his little arms were not that long.'),
+      P('He couldn\'t clap, he couldn\'t wave,', 'he couldn\'t brush his teeth or shave.', 'So if you meet him, don\'t be rude,', 'just smile, and never mention food!'),
+    ],
+    qs: [
+      q('r4-purpose', 'Why was it written?', 'to entertain', ['to inform', 'to persuade'], 'A funny poem is written to entertain.'),
+      q('r4-sayings', '"Teeth like daggers" tells you his teeth were...', 'long and sharp', ['shiny and silver', 'small and blunt'], 'It is a simile: it compares his teeth to daggers, which are sharp knives.', 'like daggers'),
+      q('r3-why', 'Why did Rex say "No" to waving?', 'his arms were too short', ['he was asleep', 'he was shy'], 'Read the last line of the second verse.', 'not that long'),
+      q('r2-words', 'What does "fierce" mean?', 'scary and wild', ['soft and kind', 'slow and sleepy'], 'He has dagger teeth and crushes bones.', 'fierce and bold'),
+      q('r3-clues', 'Why should you never mention food?', 'he might eat you', ['he is on a diet', 'he can\'t cook'], 'Think about what a T. rex eats.', 'mention food'),
+    ],
+  },
+
+  /* ---------------- ocean ---------------- */
+  {
+    id: 'rockpool', year: 1, topic: 'ocean', kind: 'story', title: 'At the Rock Pool',
+    paras: [P('Mia and Dad went to the beach.', 'They looked in a rock pool.', 'Mia saw a red crab.', 'It walked sideways!'), P('Then she saw a starfish with five arms.', 'Mia did not touch it.', 'She just looked.')],
+    qs: [
+      q('r1-find', 'Where did they look?', 'in a rock pool', ['in a shop', 'in a tree'], 'Read the second sentence.', 'rock pool'),
+      q('r1-find', 'What colour was the crab?', 'red', ['blue', 'green'], 'Find the crab.', 'red crab'),
+      q('r1-find', 'How did the crab walk?', 'sideways', ['backwards', 'on two legs'], 'Find what the crab did.', 'sideways'),
+      q('r1-find', 'How many arms did the starfish have?', 'five', ['three', 'eight'], 'Find the starfish.', 'five arms'),
+      q('r2-order', 'What did Mia see first?', 'a crab', ['a starfish', 'a fish'], 'She saw the starfish THEN.', 'red crab'),
+    ],
+  },
+  {
+    id: 'turtles', year: 2, topic: 'ocean', kind: 'facts', title: 'Sea Turtle Babies',
+    paras: [P('Sea turtles spend almost all of their lives in the ocean.', 'But a mother turtle comes back to the beach to lay her eggs.', 'She digs a hole in the sand with her flippers and lays about one hundred eggs.'), P('After about two months, the baby turtles hatch.', 'They dig their way out and race to the sea, usually at night.', 'The dark helps them hide from hungry birds.')],
+    qs: [
+      q('r1-find', 'Where does a mother turtle lay her eggs?', 'on the beach', ['in the sea', 'in a tree'], 'Read the second sentence.', 'back to the beach'),
+      q('r1-find', 'About how many eggs does she lay?', 'one hundred', ['two', 'ten'], 'Find the number.', 'one hundred eggs'),
+      q('r2-order', 'What do the babies do after they hatch?', 'race to the sea', ['lay eggs', 'dig a nest'], 'Read the second paragraph.', 'race to the sea'),
+      q('r3-why', 'Why do the babies go at night?', 'to hide from birds', ['it is cooler', 'to see the moon'], 'The last sentence gives the reason.', 'dark helps'),
+      q('r4-main', 'What is it mostly about?', 'how baby turtles start life', ['hungry birds', 'digging holes'], 'Birds and holes are details.'),
+    ],
+  },
+  {
+    id: 'bottle', year: 3, topic: 'ocean', kind: 'story', title: 'The Message in a Bottle',
+    paras: [
+      P('While building a sandcastle, Noah spotted something glinting in the waves.', 'He waded out and grabbed it: an old glass bottle with a cork in the top.', 'Inside was a rolled-up piece of paper.'),
+      P('Mum helped him pull out the cork and unroll the paper.', 'The ink had faded, but they could still read it.', '"Hello! My name is Rosa. I am ten, and I live in New Zealand. If you find this, please write to me!"'),
+      P('"New Zealand is right across the Tasman Sea," said Mum.', '"This bottle has travelled a very long way."', 'That night, Noah wrote the best letter of his life.'),
+    ],
+    qs: [
+      q('r2-words', 'What does "glinting" mean?', 'shining', ['sinking', 'swimming'], 'Glass in sunny water flashes and shines.', 'glinting'),
+      q('r1-find', 'Where does Rosa live?', 'New Zealand', ['in Noah\'s town', 'under the sea'], 'Read Rosa\'s message.', 'Hello!'),
+      q('r3-clues', 'What clue shows the message was old?', 'the ink had faded', ['it was rolled up', 'it had a cork'], 'Ink fades over a long time.', 'faded'),
+      q('r3-clues', 'Who did Noah write to?', 'Rosa', ['Mum', 'his teacher'], 'Rosa asked the finder to write to her.', 'best letter'),
+      q('r1-feel', 'How did Noah feel about writing back?', 'excited', ['bored', 'angry'], '"The best letter of his life" shows he really cared.', 'best letter'),
+    ],
+  },
+  {
+    id: 'straws', year: 4, topic: 'ocean', kind: 'opinion', title: 'Say No to Plastic Straws',
+    paras: [
+      P('Every day, millions of plastic straws are used once and then thrown away.', 'We should stop using them.'),
+      P('Plastic straws are a big problem for ocean animals.', 'Straws that end up in the sea can be swallowed by turtles, birds and fish, and can make them very sick.', 'A plastic straw can take hundreds of years to break down.'),
+      P('There are easy ways to fix this.', 'You can use a metal or paper straw, or simply drink straight from the cup!'),
+      P('Some people say that one straw won\'t make a difference.', 'But if every family made this small change, millions fewer straws would end up in our oceans.', 'Next time you order a drink, say, "No straw, please!"'),
+    ],
+    qs: [
+      q('r4-purpose', 'Why was it written?', 'to persuade', ['to inform', 'to entertain'], 'It tries to make you change what you do.'),
+      q('r4-main', 'What does the writer want you to do?', 'stop using plastic straws', ['go swimming', 'save turtles\' eggs'], 'The writer says it straight out near the start.', 'should stop'),
+      q('r1-find', 'How long can a straw take to break down?', 'hundreds of years', ['one week', 'ten years'], 'Find "break down".', 'hundreds of years'),
+      q('r3-why', 'Why are straws a problem for turtles?', 'they can swallow them', ['they block the sun', 'they are too loud'], 'Read the second paragraph.', 'swallowed'),
+      q('r3-clues', 'How does the writer answer "one straw won\'t matter"?', 'lots of small changes add up', ['straws are tasty', 'turtles like straws'], 'Look for "But if every family...".', 'every family'),
+    ],
+  },
+
+  /* ---------------- magic ---------------- */
+  {
+    id: 'bubbles', year: 1, topic: 'magic', kind: 'story', title: 'The Little Dragon',
+    paras: [P('Ruby was a little red dragon.', 'She wanted to breathe fire like her mum.', 'She huffed and she puffed.', 'But only bubbles came out!', 'Ruby was sad.'), P('Then her friends saw the bubbles.', 'They laughed and played in them.', 'Ruby smiled. Bubbles were fun too!')],
+    qs: [
+      q('r1-find', 'What did Ruby want to do?', 'breathe fire', ['fly to the moon', 'eat cake'], 'Read the second sentence.', 'breathe fire'),
+      q('r1-find', 'What came out when she puffed?', 'bubbles', ['fire', 'smoke'], 'Find the word "only".', 'only bubbles'),
+      q('r1-feel', 'How did Ruby feel when only bubbles came out?', 'sad', ['happy', 'angry'], 'The story tells you.', 'Ruby was sad'),
+      q('r1-feel', 'How did Ruby feel at the end?', 'happy', ['sad', 'scared'], 'She smiled. Her feelings changed!', 'Ruby smiled'),
+    ],
+  },
+  {
+    id: 'wizardhat', year: 2, topic: 'magic', kind: 'story', title: 'The Wizard\'s Hat',
+    paras: [P('Old Wizard Bram had a tall blue hat with silver moons on it.', 'One windy morning, the hat blew off his head and landed on a goat.', 'The goat nibbled a silver moon and began to float!'), P('It drifted over the village, bleating loudly.', 'Bram waved his wand and said, "Down, goat, down!"', 'Slowly, the goat floated back to the ground, and Bram got his hat back.', 'From then on, he tied it on with string.')],
+    qs: [
+      q('r1-find', 'What was on Bram\'s hat?', 'silver moons', ['gold stars', 'red spots'], 'The first sentence tells you.', 'silver moons'),
+      q('r3-why', 'Why did the hat come off?', 'it was windy', ['a goat took it', 'Bram threw it'], 'Find what kind of morning it was.', 'windy morning'),
+      q('r3-why', 'What made the goat float?', 'nibbling a silver moon', ['the wind', 'Bram\'s wand'], 'Read what the goat did.', 'nibbled'),
+      q('r2-words', 'What does "drifted" mean?', 'floated slowly', ['ran fast', 'fell down'], 'The goat was floating through the air.', 'drifted'),
+      q('r3-why', 'Why did Bram tie his hat on?', 'so it wouldn\'t blow away', ['to look smart', 'to feed the goat'], 'Think about what happened to the hat.', 'tied it on'),
+    ],
+  },
+  {
+    id: 'well', year: 3, topic: 'magic', kind: 'story', title: 'The Wishing Well',
+    paras: [
+      P('In the middle of the forest stood an old stone well covered in moss.', 'People said that if you dropped in a coin and made a wish, it would come true, but only if the wish was for someone else.'),
+      P('Tilly had one coin left, and she wanted a new bike more than anything.', 'But her friend Omar had been sick in bed for a week, and he was missing the school play.'),
+      P('Tilly held the coin over the well for a long time.', 'Then she closed her eyes and whispered, "I wish Omar would get better."', 'The water sparkled like a thousand tiny stars.'),
+      P('The next morning, Omar knocked on her door with a big smile.', '"I feel much better," he said.'),
+    ],
+    qs: [
+      q('r1-find', 'What was the rule for wishes?', 'it had to be for someone else', ['you needed two coins', 'only at night'], 'Find "only if".', 'only if'),
+      q('r3-clues', 'Why did Tilly hold the coin for a long time?', 'she was deciding what to wish', ['her arm was stuck', 'the coin was heavy'], 'She wanted a bike, but her friend was sick.', 'long time'),
+      q('r3-clues', 'What kind of person is Tilly?', 'kind', ['greedy', 'lazy'], 'She used her last coin to help a friend.', 'I wish Omar'),
+      q('r4-sayings', '"Sparkled like a thousand tiny stars" describes...', 'the water', ['the coin', 'Omar'], 'A simile compares two things. What sparkled?', 'sparkled'),
+      q('r3-next', 'Did the wish come true?', 'yes, Omar got better', ['no, he stayed sick', 'Tilly got a bike'], 'Read the last paragraph.', 'much better'),
+    ],
+  },
+  {
+    id: 'bookshop', year: 4, topic: 'magic', kind: 'story', title: 'The Green Door',
+    paras: [
+      P('Ivy had walked past Mr Penn\'s bookshop a hundred times, but she had never noticed the small green door at the back.', 'Today it was open just a crack, and a warm, golden light spilled across the dusty floor.'),
+      P('She glanced at Mr Penn.', 'He was snoring in his armchair, a newspaper over his face.', 'Ivy tiptoed to the door and peeked through.'),
+      P('On the other side was a library so tall that its shelves disappeared into the clouds.', 'Books flapped through the air like birds, and a staircase spiralled up forever.', 'A book with a cracked red cover fluttered down and landed in her hands.', 'On the cover, in curly gold letters, was her own name.'),
+      P('Ivy\'s heart thumped.', 'Behind her, Mr Penn gave a sleepy cough.'),
+    ],
+    qs: [
+      q('r2-words', 'What does "spilled" mean here?', 'spread out', ['was dropped', 'got wet'], 'Light can\'t really spill, but it can spread across the floor.', 'spilled'),
+      q('r3-clues', 'Why did Ivy tiptoe?', 'so she wouldn\'t wake Mr Penn', ['her shoes were wet', 'the floor was hot'], 'What was Mr Penn doing?', 'snoring'),
+      q('r4-sayings', '"Books flapped through the air like birds" means the books...', 'were flying', ['were singing', 'had feathers'], 'It is a simile: the books moved the way birds do.', 'like birds'),
+      q('r1-find', 'What was on the red book\'s cover?', 'Ivy\'s name', ['a map', 'a bird'], 'Read the end of the third paragraph.', 'her own name'),
+      q('r1-feel', 'How did Ivy feel at the end?', 'nervous and excited', ['bored', 'sleepy'], 'A thumping heart is a clue.', 'heart thumped'),
+      q('r3-next', 'What might happen next?', 'Mr Penn wakes up', ['Ivy goes to school', 'the door turns blue'], 'Mr Penn gave a sleepy cough.', 'sleepy cough'),
+    ],
+  },
+]
+export const PASSAGE: Record<string, Passage> = Object.fromEntries(PASSAGES.map((p) => [p.id, p]))
+
+/** Every sentence (or poem line) in order, numbered from 0. Headings are not sentences. */
+export const sentences = (p: Passage): string[] => p.paras.flatMap((x) => x.s)
+/** The number of the sentence a question's evidence points to, or -1. */
+export function evidence(p: Passage, pq: PQ): number {
+  if (!pq.ev) return -1
+  return sentences(p).findIndex((s) => s.includes(pq.ev!))
+}
+/** Words in the text, for a "about N words" label */
+export const wordCount = (p: Passage) => sentences(p).join(' ').split(/\s+/).length
+
+/** The text read aloud, in order: the title, then each heading and sentence. Read to me highlights these words. */
+export const readOrder = (p: Passage): string[] => [p.title, ...p.paras.flatMap((x) => (x.h ? [x.h, ...x.s] : x.s))]
+/** The words of one piece of text, as shown and as timed in the audio */
+export const words = (s: string): string[] => s.split(/\s+/).filter(Boolean)
+
+/* ---------------- what a child has read ---------------- */
+/** Saved with the child's states under READ_KEY. */
+export interface ReadState {
+  kind: 'read'
+  /** topics the child likes; unset until they have been asked */
+  likes?: Topic[]
+  /** passages finished: right first time, out of, when, and how many times read */
+  done: Record<string, { right: number; of: number; at: number; n: number }>
+}
+export const READ_KEY = 'read'
+export const newRead = (): ReadState => ({ kind: 'read', done: {} })
+
+/**
+ * Passages for a child at this English year, best first: ones not read yet before ones read, their year
+ * before an easier year before a harder one, and topics they like first. Read ones come back oldest first.
+ */
+export function readingList(st: ReadState, wy: number): Passage[] {
+  const likes = st.likes?.length ? st.likes : TOPICS.map((t) => t.id)
+  const near = PASSAGES.filter((p) => Math.abs(p.year - wy) <= 1 || (wy === 1 && p.year <= 2))
+  const yearRank = (p: Passage) => (p.year === wy ? 0 : p.year < wy ? 1 : 2)
+  const key = (p: Passage): number[] => {
+    const d = st.done[p.id]
+    return [d ? 1 : 0, d ? d.at : 0, yearRank(p), likes.includes(p.topic) ? 0 : 1]
+  }
+  return near.sort((a, b) => {
+    const ka = key(a), kb = key(b)
+    for (let i = 0; i < ka.length; i++) if (ka[i] !== kb[i]) return ka[i] - kb[i]
+    return 0
+  })
+}

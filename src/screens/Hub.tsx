@@ -8,6 +8,7 @@ import { FullButton } from '../lib/fullscreen'
 import { useState } from 'react'
 import { stepDone, type PlanStep } from '../engine/plan'
 import { OWN } from '../english/words'
+import { readingList } from '../english/passages'
 import { MASTERED } from '../english/spelling'
 
 export function TopBar({ p, go, back }: { p: Progress; go: (s: Screen) => void; back?: boolean }) {
@@ -75,6 +76,9 @@ export function Hub({ p, go, onSwitch }: { p: Progress; go: (s: Screen) => void;
           </button>
           <button className="mbtn spell" onClick={() => go({ s: 'spell' })}>
             <span className="mi">Aa</span><b>Spelling</b><span>{ownWaiting(p) ? '★ New words to learn' : Object.values(p.spell().w).some((w) => w.star) ? '★ Your words are waiting' : 'Hear it, spell it'}</span>
+          </button>
+          <button className="mbtn read" onClick={() => go({ s: 'read' })}>
+            <span className="mi">📖</span><b>Reading</b><span>{readTip(p)}</span>
           </button>
           <button className="mbtn play" onClick={() => go({ s: 'play', game: playable.id })}>
             <span className="mi">▶</span><b>Play</b><span>Game of the day</span>
@@ -169,6 +173,7 @@ function Step({ s, go }: { s: PlanStep; go: (s: Screen) => void }) {
     bridge: { icon: '⊞', head: 'Written maths', how: `Build ${s.target} bridges in Bridge Builders.`, to: { s: 'play', game: 'bridge' }, label: 'Build' },
     word: { icon: '?!', head: 'Word problems', how: `Solve ${s.target} word problems.`, to: { s: 'learn', mode: 'words' }, label: 'Solve' },
     speed: { icon: '⚡', head: `Speed round: ${s.title}`, how: 'Finish a speed round.', to: { s: 'learn', mode: 'speed', skill: s.skill }, label: 'Go' },
+    read: { icon: '📖', head: 'Reading', how: 'Read a story or some facts, and answer the questions.', to: { s: 'read' }, label: 'Read' },
   }
   const w = what[s.kind]
   return (
@@ -182,6 +187,14 @@ function Step({ s, go }: { s: PlanStep; go: (s: Screen) => void }) {
       {done ? <span className="done">Done</span> : <span className="pgo"><span className="muted small">{s.n}/{s.target}</span><button className="btn small" onClick={() => go(w.to)}>{w.label}</button></span>}
     </div>
   )
+}
+
+/** What the Reading button says: the next passage's title, once the child has picked what they like */
+function readTip(p: Progress) {
+  const r = p.reading()
+  if (!r.likes) return 'Stories about what you like'
+  const next = readingList(r, p.en().wy)[0]
+  return next && !r.done[next.id] ? next.title : 'Read a story again'
 }
 
 /** Words a parent added that aren't learnt yet */

@@ -14,7 +14,7 @@ Spelling and music are planned as further subjects.
 - **Today's plan:** Each day a child gets three short steps on what needs work most, before the other games open (a parent can turn it off per child):
   - **Maths:** 10 right answers in the skill most needed: one a parent asked to practise, an older-year gap, this year's weakest skill, or the next new one. The child still picks the game. Any game that can ask that skill asks only that skill until the step is done. Games that can't wait, locked, until the plan is done.
   - **Spelling:** 6 words (one practice session).
-  - **One more, changing daily:** grammar (8 right), 2 bridges in Bridge Builders, 2 word problems, or a speed round for a skill they're often too slow on.
+  - **One more, changing daily:** grammar (8 right), 2 bridges in Bridge Builders, 2 word problems, a reading passage, or a speed round for a skill they're often too slow on.
   - Finishing it gives coins and XP, and the parent area shows today's steps and how many days the plan was finished.
 - **Word problems:** Questions are broken into steps: plan which sum to do, then work it out. Support fades over four levels, from Guided to Solo, as the child solves problems cleanly.
 - **Grid paper:** Column addition, subtraction (with regrouping) and long multiplication. Kids write digits with a finger or stylus and the app recognises them. On a computer (or after a mouse click) a number pad appears beside the paper, in Learn and in Bridge Builders: click a box, then click a number or type it. In a word problem, a sum worth writing out (not a times-table fact or one to do in your head) gets a "Grid paper" button in its Solve step, which sets out that exact sum underneath (guided at the Guided level, checked as you go after that).
@@ -52,6 +52,12 @@ Spelling and music are planned as further subjects.
   - Year 4: the main idea and the best title, why it was written (inform, persuade or entertain), sayings and similes
 
   Each question is a short hand-written text of one or two sentences (`src/english/reading.ts`), a line each, then the question, with a hint that points to the clue. Names are swapped in for variety. Three tiers per skill: one plain sentence, then the answer in one of two sentences with the other as a distractor, then a twist ("not", "before", a feeling that changes, a saying). Within each year, grammar and reading skills take turns, so both are among the first focus skills. In the games, a three-line question shrinks to fit: every line is at most 46 characters, checked on screen in each game that asks English.
+- **Reading screen (📖 Reading on the home screen):** longer passages with questions, in `src/english/passages.ts`.
+  - The first time, the child picks what they like reading about: animals, space, sport, dinosaurs, the ocean, magic and dragons (they can change it any time). There is a passage for every topic in each of Years 1 to 4 (24 in all): stories, facts, instructions, opinion pieces and a poem, from about 45 words in Year 1 to about 120 in Year 4, with headings in some fact texts.
+  - The next passage is one not read yet at their English year, on a topic they like, then other topics, then a year easier, then a year harder. Read ones come back last, oldest first.
+  - 🔊 Read to me plays a recording of the whole passage in the child's spelling voice (Maisie or Matilda), with each word lit up as it is read (Inworld TTS word timings, `npm run audio:passages`). Without a recording, the device's own voice reads it a sentence at a time.
+  - 4 to 6 questions each, a mix of the reading skills. A wrong pick shows a hint and the child tries again. After a right answer, "show me where": the child taps the sentence that proves it. A wrong tap flashes red; after two, the right sentence is shown in yellow.
+  - The first try at each question counts for its reading skill, as in a lesson. A finished passage gives 15 coins (5 when read again) and counts as a lesson. Reading a passage is one of the rotating steps in Today's plan.
 - **Arcade games:**
 
   | Game | Maths |
@@ -108,6 +114,7 @@ Without Supabase settings the app runs in **demo mode** and saves to the browser
 | `npm run spelling:distractors -- <folder>` | Remakes `src/english/misspelt.json`, the wrong spellings offered in the games, from the rules in `src/english/spellQ.ts`. Any that is an everyday English word is dropped, since it could fit the sentence. Everyday words come from the SCOWL lists in the `wordlist-english` npm package. Unpack it (`npm pack wordlist-english && tar xzf wordlist-english-*.tgz`) and pass the `package` folder. Run it only when the word lists or rules change. |
 | `python3 scripts/train_letters.py <emnist-letters.mat> <samples>` | Retrains the handwriting reader into `public/letters.json` (about 4 minutes on 4 cores, numpy and scipy). `<samples>` holds school-style letters made first with `npx tsx scripts/letter_samples.ts <samples>`. `emnist-letters.mat` comes from the EMNIST "Matlab format" download. |
 | `npm run audio:spelling` | Generates any missing spelling clips into `public/audio/maisie/` with Inworld TTS (`npm run audio:spelling -- Matilda inworld-tts-2` for another voice and model), and re-records any clip that comes back cut short (needs ffmpeg for that check). It needs an Inworld key in `INWORLD_KEY` (`key:secret`) and is run only when the word lists change. The key never goes into the site. |
+| `npm run audio:passages` | Records Read to me for every reading passage into `public/audio/maisie/p/` (`npm run audio:passages -- Matilda` for the other voice): one MP3 per passage and a JSON of when each word starts. Only passages whose text changed are recorded again. Same Inworld key as the spelling audio. A test checks every passage has a recording with one time per word. |
 
 ## Deploy
 

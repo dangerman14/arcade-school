@@ -25,7 +25,14 @@ describe("a day's plan", () => {
       expect(p.steps.map((s) => s.kind).slice(0, 2)).toEqual(['maths', 'spell'])
       kinds.add(p.steps[2].kind)
     }
-    expect([...kinds].sort()).toEqual(['bridge', 'grammar', 'word'])
+    expect([...kinds].sort()).toEqual(['bridge', 'grammar', 'read', 'word'])
+  })
+  it('a reading step is done after one passage', () => {
+    let p: PlanState = makePlan({ ...base, dayNum: 3 })
+    expect(p.steps[2].kind).toBe('read')
+    p = count(p, { t: 'read' })
+    expect(p.steps[2].n).toBe(1)
+    expect(p.steps[2].n).toBe(TARGET.read)
   })
   it('counts right answers in the skill, spelt words, bridges and word problems', () => {
     let p: PlanState = makePlan({ ...base, dayNum: 1 })

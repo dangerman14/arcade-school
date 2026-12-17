@@ -26,6 +26,8 @@ export const BONUS_EVERY = 4
 export const READ_COINS = 15, READ_AGAIN_COINS = 5
 /** Coins for reading a passage out loud, most of it and mostly right, once a day for each passage */
 export const ALOUD_COINS = 5
+/** Coins for each tricky word said right in practice after reading aloud */
+export const PRACTISE_COIN = 1
 /** and at most once a minute. */
 const BONUS_GAP_MS = 60_000
 /** Coins for finishing a speed round, and as many again for beating your best time */
@@ -370,6 +372,18 @@ export class Progress {
     const coins = good && !list.some((x) => x.id === a.id && sameDay(x.at) && x.reached >= x.total * 0.8 && x.right / Math.max(1, x.of) >= 0.8) ? ALOUD_COINS : 0
     if (coins) { const c = this.child; c.xp += 10; c.coins += coins; c.stats = { ...c.stats, coinsEarned: (c.stats.coinsEarned ?? 0) + coins }; this.childDirty = true }
     this.setReading({ ...r, aloud: [...list, { ...a, at: now }].slice(-ALOUD_KEEP) })
+    return coins
+  }
+  /** Tricky words from the last reading aloud of a passage, said right in practice: a coin each. */
+  aloudPractised(id: string, said: string[]) {
+    const r = this.reading(), list = [...(r.aloud ?? [])]
+    const k = list.map((a) => a.id).lastIndexOf(id)
+    if (k < 0) return 0
+    const was = list[k].practised ?? [], fresh = said.filter((w) => !was.includes(w))
+    list[k] = { ...list[k], practised: [...was, ...fresh] }
+    const coins = fresh.length * PRACTISE_COIN
+    if (coins) { const c = this.child; c.coins += coins; c.stats = { ...c.stats, coinsEarned: (c.stats.coinsEarned ?? 0) + coins }; this.childDirty = true }
+    this.setReading({ ...r, aloud: list })
     return coins
   }
   /** Written methods finished in Bridge Builders, by method. */

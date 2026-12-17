@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { markReading, tokens, saysNumber, cardinal, yearSaid, passageWords, bare, type Heard } from './readAloud'
+import { markReading, liveView, LiveHeard, saysWord, passageNames, tokens, saysNumber, cardinal, yearSaid, passageWords, bare, type Heard } from './readAloud'
 import { PASSAGE, PASSAGES } from './passages'
 import pipHeard from './readAloud.pip.json'
 
@@ -85,5 +85,99 @@ describe('reading aloud', () => {
       const a = markReading(p, say(spoken))
       expect(a.right, p.id).toBe(a.of)
     }
+  })
+})
+
+describe('self-corrections and help', () => {
+  it('counts "bell… ball" as right, put right by the child, not as an extra word', () => {
+    const ws = text('pip').split(' ')
+    const at = ws.indexOf('ball!')
+    ws.splice(at, 0, 'bell')
+    const a = markReading(PASSAGE.pip, say(ws.join(' ')))
+    expect(a.right).toBe(a.of)
+    expect(a.selfFixed).toBe(1)
+    expect(a.extra).toEqual([])
+    const pw = passageWords(PASSAGE.pip).map((x) => x.w)
+    expect(pw.filter((_, g) => a.fixed[g])).toEqual(['ball!'])
+  })
+  it('does not call a repeated word a self-correction', () => {
+    const ws = text('pip').split(' ')
+    ws.splice(3, 0, 'little')
+    const a = markReading(PASSAGE.pip, say(ws.join(' ')))
+    expect(a.selfFixed).toBe(0)
+    expect(a.extra).toEqual(['little'])
+  })
+  it('marks a word tapped to hear as helped: not right, and a tricky word', () => {
+    const pw = passageWords(PASSAGE.pip).map((x) => x.w)
+    const g = pw.indexOf('tired,')
+    const a = markReading(PASSAGE.pip, say(text('pip')), new Set([g]))
+    expect(a.marks[g]).toBe('help')
+    expect(a.of - a.right).toBe(1)
+    expect(a.tricky).toEqual(['tired'])
+    expect(a.helped).toBe(1)
+  })
+})
+
+describe('reading live', () => {
+  const pw = passageWords(PASSAGE.pip).map((x) => x.w)
+  it('marks words once settled, points at the next word, and shows a skip only after two more words', () => {
+    // read "Pip is a little brown puppy. He lives" with "a" left out
+    const heard = say('Pip is little brown puppy. He lives')
+    let v = liveView(PASSAGE.pip, heard, heard.length - 2)
+    const at = (w: string, k = 0) => pw.indexOf(w, k)
+    const body = 3 // after the title
+    expect(v.marks[at('Pip', body)]).toBe('ok')
+    expect(v.marks[at('little')]).toBe('ok')
+    expect(v.marks[at('a')]).toBe('skip')
+    expect(v.marks[at('He')]).toBeUndefined() // not settled yet
+    expect(pw[v.next]).toBe('with')
+    // only two words heard after the skip, one settled: no skip shown yet
+    const early = say('Pip is little brown')
+    v = liveView(PASSAGE.pip, early, 3)
+    expect(v.marks[at('a')]).toBeUndefined()
+    expect(pw[v.next]).toBe('puppy.')
+  })
+  it('points at the first word before anything is heard, past the title once reading has started', () => {
+    expect(liveView(PASSAGE.pip, [], 0).next).toBe(0)
+    const v = liveView(PASSAGE.pip, say('Pip is'), 2)
+    expect(pw[v.next]).toBe('a')
+  })
+  it('puts live results together: finals kept, the latest interim replacing the last', () => {
+    const h = new LiveHeard()
+    h.add({ transcript: 'Pip is a', isFinal: false }, 1000)
+    h.add({ transcript: 'Pip is a little', isFinal: false }, 1500)
+    expect(h.all().map((w) => w.w)).toEqual(['Pip', 'is', 'a', 'little'])
+    expect(h.settled()).toBe(2)
+    h.add({ transcript: 'Pip is a little brown puppy.', isFinal: true, wordTimestamps: say('Pip is a little brown puppy.').map((w) => ({ word: w.w, startTimeMs: w.s, endTimeMs: w.e })) }, 2600)
+    h.add({ transcript: 'He lives', isFinal: false }, 3200)
+    expect(h.all().map((w) => w.w)).toEqual(['Pip', 'is', 'a', 'little', 'brown', 'puppy.', 'He', 'lives'])
+    expect(h.settled()).toBe(6)
+    // a later final with times counted from its own turn moves after the words before
+    h.add({ transcript: 'He lives', isFinal: true, wordTimestamps: [{ word: 'He', startTimeMs: 0, endTimeMs: 200 }, { word: 'lives', startTimeMs: 200, endTimeMs: 500 }] }, 3600)
+    const f = h.finals
+    expect(f[6].s).toBeGreaterThan(f[5].e)
+  })
+})
+
+describe('practising tricky words', () => {
+  it('hears a word among others', () => {
+    expect(saysWord('ball!', ['the', 'ball'])).toBe(true)
+    expect(saysWord('tired,', ['tried'])).toBe(false)
+    expect(saysWord('rolled-up', ['rolled', 'up'])).toBe(true)
+  })
+  it('finds the names in a passage for speech-to-text to expect', () => {
+    expect(passageNames(PASSAGE.pip)).toEqual(['Ella', 'Pip'])
+  })
+})
+
+describe('a reading that stops partway', () => {
+  it('lines the last words heard up where they are read, not with the end of the passage', () => {
+    // the Pip transcript up to "dig and garden"
+    const upTo = (pipHeard as Heard[]).slice(0, (pipHeard as Heard[]).findIndex((w) => w.w === 'One'))
+    const a = markReading(PASSAGE.pip, upTo)
+    const pw = passageWords(PASSAGE.pip).map((x) => x.w)
+    expect(a.marks[pw.indexOf('garden.')]).toBe('ok')
+    expect(a.marks[pw.lastIndexOf('sun.')]).toBe('unread')
+    expect(liveView(PASSAGE.pip, upTo, upTo.length).next).toBe(pw.indexOf('One'))
   })
 })

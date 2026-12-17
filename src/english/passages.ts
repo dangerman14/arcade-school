@@ -398,8 +398,11 @@ export interface ReadState {
   /** readings out loud, marked by speech-to-text (src/english/readAloud.ts), newest last */
   aloud?: AloudRead[]
 }
-/** A reading out loud: words right of those reached, how far they got, words right a minute, and words to practise. */
-export interface AloudRead { id: string; at: number; right: number; of: number; reached: number; total: number; wcpm: number; tricky: string[] }
+/**
+ * A reading out loud: words right of those reached, how far they got, words right a minute, and words to practise.
+ * Read live: words tapped to hear (helped), words put right by the child, and tricky words then said right.
+ */
+export interface AloudRead { id: string; at: number; right: number; of: number; reached: number; total: number; wcpm: number; tricky: string[]; helped?: number; selfFixed?: number; practised?: string[] }
 /** Readings out loud kept for the report */
 export const ALOUD_KEEP = 60
 export const READ_KEY = 'read'

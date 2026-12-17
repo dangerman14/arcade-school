@@ -531,7 +531,8 @@ function AloudReport({ child, rs, day }: { child: Child; rs: ReadState; day: (at
   const recent = list.slice(0, 5), whole = recent.filter((a) => a.reached >= a.total * 0.8)
   const acc = recent.length ? Math.round((recent.reduce((s, a) => s + a.right, 0) / Math.max(1, recent.reduce((s, a) => s + a.of, 0))) * 100) : 0
   const speed = whole.length ? Math.round(whole.reduce((s, a) => s + a.wcpm, 0) / whole.length) : 0
-  const tricky = [...new Set(recent.flatMap((a) => a.tricky))].slice(0, 12)
+  const tricky = [...new Set(recent.flatMap((a) => a.tricky.filter((w) => !a.practised?.includes(w))))].slice(0, 12)
+  const fixedSelf = recent.reduce((s, a) => s + (a.selfFixed ?? 0), 0), helped = recent.reduce((s, a) => s + (a.helped ?? 0), 0)
   const typical = TYPICAL_WCPM[Math.min(6, Math.max(1, child.year_level))]
   return (
     <>
@@ -544,10 +545,12 @@ function AloudReport({ child, rs, day }: { child: Child; rs: ReadState; day: (at
             <div><b>{acc}%</b><span>words read right (last {recent.length})</span></div>
             <div><b>{speed || '–'}</b><span>words right a minute{speed ? '' : ' (read a whole passage)'}</span></div>
             <div><b>{list.length}</b><span>readings aloud</span></div>
+            <div><b>{fixedSelf}</b><span>words they fixed themselves{helped ? ` · ${helped} tapped to hear` : ''}</span></div>
           </div>
           <p className="muted small">
             A typical Year {child.year_level} reader, by the end of the year, reads about {typical} words right a minute out loud (a rough guide: the middle of a large study; children vary a lot). Accuracy matters more than speed: 95% or more means the passage is at a good level for reading alone.
-            {' '}Speech-to-text sometimes mishears, or tidies up a small slip, so treat a single misread word as a hint, not a mark.
+            {' '}Fixing a word themselves ("bell… ball") is what good readers do, so it counts as right. A word they tapped to hear while reading counts as not right, like a word you tell them.
+            {' '}Speech-to-text sometimes mishears, or tidies up a small slip, so treat a single misread word as a hint, not a mark. Tricky words they then said right in practice are ticked.
           </p>
           {tricky.length > 0 && <p><b>Words to practise:</b> {tricky.map((w) => <span key={w} className="ra-chip">{w}</span>)}</p>}
           <table className="tbl">
@@ -557,7 +560,7 @@ function AloudReport({ child, rs, day }: { child: Child; rs: ReadState; day: (at
                 <td>{PASSAGE[a.id]?.title ?? a.id}{a.reached < a.total ? <span className="muted small"> · read {a.reached} of {a.total} words</span> : null}</td>
                 <td>{a.of ? Math.round((a.right / a.of) * 100) : 0}% <span className="muted small">{a.right} of {a.of}</span></td>
                 <td>{a.wcpm || '–'}</td>
-                <td className="small">{a.tricky.join(', ') || <span className="muted">none</span>}</td>
+                <td className="small">{a.tricky.length ? a.tricky.map((w, k) => <span key={w}>{k ? ', ' : ''}{w}{a.practised?.includes(w) ? ' ✓' : ''}</span>) : <span className="muted">none</span>}</td>
                 <td className="rr-right">{day(a.at)}</td>
               </tr>
             ))}</tbody>

@@ -9,7 +9,7 @@
 import type { SttResult } from './readAloud'
 
 export const STT_URL = 'wss://api.inworld.ai/stt/v1/transcribe:streamBidirectional'
-/** How long to wait for the connection, and for the last results after closeStream */
+/** Audio goes in 50 ms pieces, so words come back sooner. How long to wait for the connection, and for the last results after closeStream */
 const OPEN_MS = 8000, DRAIN_MS = 5000
 
 export interface Live {
@@ -72,7 +72,7 @@ export async function startLive(o: LiveOpts): Promise<Live> {
     await ctx.audioWorklet.addModule(url)
     URL.revokeObjectURL(url)
     const rate = ctx.sampleRate
-    const node = new AudioWorkletNode(ctx, 'pcm16', { processorOptions: { size: Math.round(rate / 10) } })
+    const node = new AudioWorkletNode(ctx, 'pcm16', { processorOptions: { size: Math.round(rate / 20) } })
     const src = ctx.createMediaStreamSource(stream), quiet = ctx.createGain()
     quiet.gain.value = 0
     src.connect(node); node.connect(quiet); quiet.connect(ctx.destination)

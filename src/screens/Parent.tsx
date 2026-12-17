@@ -10,6 +10,8 @@ import { Avatar } from '../ui/Px'
 import { SPELL_KEY, newSpell, setStar, summary, currentList, passList, setOwn, MASTERED, type SpellState } from '../english/spelling'
 import { WORD, WORDS, PATTERN, SPELL_TOP, OWN_MAX, parseOwn, usesWord, setOwnWords } from '../english/words'
 import { GRAMMAR, EN_KEY, EN_TOP, newEn, type EnState } from '../english/grammar'
+import { READ_KEY, newRead, readingList, TOPICS, KIND_NAME, PASSAGES, type ReadState } from '../english/passages'
+import { readReport, type SkillRow } from '../english/readReport'
 
 interface Props { fam: Family; store: Store; onBack: () => void; onChanged: () => Promise<void>; onSignOut: () => void; initialTab?: string }
 
@@ -110,6 +112,7 @@ function Reports({ fam, store }: { fam: Family; store: Store }) {
       </div>
       <MathsReport key={'m' + c.id} child={c} fam={fam} store={store} />
       <GrammarReport key={'g' + c.id} child={c} fam={fam} store={store} />
+      <ReadingReport key={'r' + c.id} child={c} fam={fam} />
       <SpellReport key={c.id} child={c} fam={fam} store={store} />
     </div>
   )
@@ -226,6 +229,87 @@ function GrammarReport({ child, fam, store }: { child: Child; fam: Family; store
       </div>
       <p className="muted small">The arcade games are set to {mode}. {child.name} can switch between Maths, English and Mix above the games. English plays in Star Blaster, Banner Brawl, Catapult Keep, Sky Hopper and Number Serpent; the others stay maths. About 3 in 10 English questions are "which spelling is right?" about {child.name}'s own spelling words. The level moves up by itself once most of a year is mastered; set skills one by one below, as for maths.</p>
       <SkillSettings key={en.wy} name="English" skills={GRAMMAR} years={Array.from({ length: EN_TOP }, (_, i) => i + 1)} level={en.wy} set={set} st={skills} save={(s, states) => put({ ...en, set: s }, states)} />
+    </div>
+  )
+}
+
+/** Reading: passages read, how the child does on each kind of reading question, and a tip for reading at home. */
+function ReadingReport({ child, fam }: { child: Child; fam: Family }) {
+  const [all, setAll] = useState(false)
+  const st = fam.states[child.id] ?? {}
+  const rs = (st[READ_KEY] as ReadState | undefined) ?? newRead()
+  const en = (st[EN_KEY] as EnState | undefined) ?? newEn(child.year_level)
+  const r = readReport(st, rs)
+  const pc = (a: number, b: number) => `${Math.round((a / b) * 100)}%`
+  const left = readingList(rs, en.wy).filter((p) => !rs.done[p.id]).length
+  const likes = rs.likes?.length ? TOPICS.filter((t) => rs.likes!.includes(t.id)) : []
+  const day = (at: number) => new Date(at).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })
+  const shown = all ? r.read : r.read.slice(0, 6)
+  const status = (k: SkillRow) => (k.mastered ? 'Mastered' : !k.seen ? <span className="muted">not started</span> : `Stage ${k.tier} of 3`)
+  const right = (correct: number, seen: number, slow = 0) => seen
+    ? <span className="rr-right"><b>{pc(correct, seen)}</b> <span className="muted small">{correct} of {seen}{slow ? ` · ${slow} out of time` : ''}</span></span>
+    : <span className="muted">–</span>
+  return (
+    <div className="card rr">
+      <h3>Reading</h3>
+      <div className="statrow">
+        <div><b>{r.read.length}</b><span>of {PASSAGES.length} passages read{r.times > r.read.length ? ` (${r.times} reads)` : ''}</span></div>
+        <div><b>{r.of ? pc(r.right, r.of) : '–'}</b><span>right first time{r.of ? ` (${r.right} of ${r.of})` : ''}</span></div>
+        <div><b>{r.finds ? pc(r.found, r.finds) : '–'}</b><span>proof found{r.finds ? ` (${r.found} of ${r.finds})` : ''}</span></div>
+        <div><b>{left}</b><span>new ones at their level</span></div>
+      </div>
+      <p className="muted small">
+        {child.name} reads from the 📖 Reading button. {likes.length ? <>Likes reading about {likes.map((t) => `${t.icon} ${t.name.toLowerCase()}`).join(', ')}, so those come first.</> : 'They choose what they like to read about the first time they open it.'}{' '}
+        Right first time counts the best read of each passage. Proof found: after each right answer they tap the sentence that proves it ("show me where"); after two wrong taps it is shown, which counts as not found.
+      </p>
+
+      {r.weak ? (
+        <div className="rr-tip">
+          <b>Try at home: {r.weak.group.name.toLowerCase()}</b> <span className="muted small">({pc(r.weak.correct, r.weak.seen)} right over {r.weak.seen} questions)</span>
+          <p>{r.weak.group.home}</p>
+        </div>
+      ) : r.groups.some((g) => g.seen) ? <p className="muted small">No kind of question stands out as hard right now. A tip for reading at home shows here if one does.</p> : null}
+
+      <h4>By kind of question</h4>
+      <table className="tbl rr-tbl">
+        <thead><tr><th>Kind of question</th><th>Year</th><th>Right</th><th>Progress</th></tr></thead>
+        <tbody>{r.groups.map((g) => [
+          <tr key={g.group.id} className="rr-group">
+            <td><b>{g.group.name}</b> <span className="muted small">{g.group.what}</span></td>
+            <td />
+            <td>{right(g.correct, g.seen, g.slow)}</td>
+            <td>{g.seen ? <span className="bar"><i style={{ width: pc(g.correct, g.seen) }} /></span> : null}</td>
+          </tr>,
+          ...g.skills.map((k) => (
+            <tr key={k.skill.id} className="rr-skill">
+              <td>{k.skill.title} <span className="muted small">{k.skill.blurb}</span></td>
+              <td>{k.skill.year}</td>
+              <td>{right(k.correct, k.seen, k.slow)}</td>
+              <td>{status(k)}</td>
+            </tr>
+          )),
+        ])}</tbody>
+      </table>
+      <p className="muted small">Counts every reading question: in passages, in Learn lessons and in the arcade games when they play English. In a passage, only the first try at each question counts.</p>
+
+      <h4>Passages read</h4>
+      {r.read.length === 0 ? <p className="muted">None yet.</p> : (
+        <>
+          <table className="tbl">
+            <thead><tr><th>Passage</th><th>Year</th><th>Best score</th><th>Show me where</th><th>Last read</th></tr></thead>
+            <tbody>{shown.map((d) => (
+              <tr key={d.passage.id}>
+                <td>{TOPICS.find((t) => t.id === d.passage.topic)?.icon} {d.passage.title} <span className="muted small">{KIND_NAME[d.passage.kind]}{d.n > 1 ? ` · read ${d.n} times` : ''}</span></td>
+                <td>{d.passage.year}</td>
+                <td>{d.right} of {d.of}</td>
+                <td>{d.finds ? `${d.found} of ${d.finds}` : <span className="muted">–</span>}</td>
+                <td className="rr-right">{day(d.at)}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+          {r.read.length > 6 && <button className="link small" onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${r.read.length}`}</button>}
+        </>
+      )}
     </div>
   )
 }

@@ -115,6 +115,8 @@ function Read({ p, passage: ps, back, next }: { p: Progress; passage: Passage; b
   const [tries, setTries] = useState(0)
   const [wrongS, setWrongS] = useState(-1)
   const [coins, setCoins] = useState(0)
+  // "show me where": sentences found by the child, out of those asked
+  const [found, setFound] = useState({ n: 0, of: 0 })
   const q = ps.qs[qi], ev = q ? evidence(ps, q) : -1
   const choices = useMemo(() => (q ? shuffle([q.a, ...q.w]) : []), [q])
   const say = useReader(p, ps, ch)
@@ -124,18 +126,19 @@ function Read({ p, passage: ps, back, next }: { p: Progress; passage: Passage; b
     const ok = c === q.a
     if (!picked.length) { p.passageAnswer(q.skill, ok); if (ok) setRight((n) => n + 1) }
     if (!ok) { setPicked((x) => [...x, c]); return }
+    if (ev >= 0) setFound((f) => ({ ...f, of: f.of + 1 }))
     setPhase(ev >= 0 ? 'find' : 'found')
   }
   const tap = (s: number) => {
     if (phase !== 'find') return
-    if (s === ev) { setPhase('found'); setTries(0); return }
+    if (s === ev) { setPhase('found'); setTries(0); setFound((f) => ({ ...f, n: f.n + 1 })); return }
     setWrongS(s); setTimeout(() => setWrongS(-1), 700)
     if (tries + 1 >= 2) { setPhase('found'); setTries(2) } else setTries(1)
   }
   const nextQ = () => {
     say.stop()
     if (qi + 1 < ps.qs.length) { setQi(qi + 1); setPicked([]); setPhase('ask'); setTries(0); return }
-    setCoins(p.passageDone(ps.id, right, ps.qs.length)); setPhase('end')
+    setCoins(p.passageDone(ps.id, right, ps.qs.length, found.n, found.of)); setPhase('end')
   }
   const after = readingList(p.reading(), p.en().wy).find((x) => x.id !== ps.id)
   const topic = topicOf(ps)

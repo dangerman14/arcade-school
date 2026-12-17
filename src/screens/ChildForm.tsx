@@ -7,13 +7,14 @@ import { Avatar } from '../ui/Px'
 
 const FREE_AVATARS = ITEMS.filter((i) => i.slot === 'avatar' && i.price === 0)
 
-export function ChildForm({ initial, onSave, onCancel }: { initial?: Child; onSave: (c: Omit<Child, 'id'>) => Promise<void>; onCancel?: () => void }) {
+export function ChildForm({ initial, onSave, onCancel, cloud }: { initial?: Child; onSave: (c: Omit<Child, 'id'>) => Promise<void>; onCancel?: () => void; /** a family account: read-aloud marking can be turned on */ cloud?: boolean }) {
   const [name, setName] = useState(initial?.name ?? '')
   const [year, setYear] = useState(initial?.year_level ?? 3)
   const [wy, setWy] = useState<number | null>(initial ? initial.working_year : null)
   const [av, setAv] = useState(initial?.avatar ?? 'av_fox')
   const [relaxed, setRelaxed] = useState(initial?.settings.relaxed ?? false)
   const [plan, setPlan] = useState(initial?.settings.plan ?? true)
+  const [mic, setMic] = useState(initial?.settings.micReading ?? false)
   const [levels, setLevels] = useState<Record<string, number>>(() => ({ ...(initial?.stats.gameLevel ?? {}) }))
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
@@ -28,7 +29,7 @@ export function ChildForm({ initial, onSave, onCancel }: { initial?: Child; onSa
         await onSave({
           name: name.trim(), year_level: year, working_year: wy ?? startingYear(year), avatar: av,
           coins: initial?.coins ?? 0, xp: initial?.xp ?? 0, streak: initial?.streak ?? 0, best_streak: initial?.best_streak ?? 0, last_active: initial?.last_active ?? null,
-          equipped: initial?.equipped ?? { ...DEFAULT_EQUIPPED, avatar: av }, settings: { ...(initial?.settings ?? {}), relaxed, plan }, stats: withLevels(initial?.stats ?? {}, levels),
+          equipped: initial?.equipped ?? { ...DEFAULT_EQUIPPED, avatar: av }, settings: { ...(initial?.settings ?? {}), relaxed, plan, micReading: mic }, stats: withLevels(initial?.stats ?? {}, levels),
         })
       } catch (e) { setErr((e as Error).message) }
       setBusy(false)
@@ -70,6 +71,9 @@ export function ChildForm({ initial, onSave, onCancel }: { initial?: Child; onSa
       )}
       <label className="check"><input type="checkbox" checked={relaxed} onChange={(e) => setRelaxed(e.target.checked)} /> Relaxed mode: slower games and no countdowns</label>
       <label className="check"><input type="checkbox" checked={plan} onChange={(e) => setPlan(e.target.checked)} /> Daily plan: three short steps on what needs work most (maths, spelling, and one more), before the other games open</label>
+      {cloud && (
+        <label className="check"><input type="checkbox" checked={mic} onChange={(e) => setMic(e.target.checked)} /> <span>Reading aloud: on the Reading screen they can record themselves reading a passage, and see which words they read right and how fast. <span className="muted small">The recording goes to Inworld, a speech-to-text service, to be turned into words. Arcade School doesn't keep the recording, only the marks.</span></span></label>
+      )}
       {err && <p className="err">{err}</p>}
       <div className="row">
         <button className="btn" disabled={busy || !name.trim()}>{initial ? 'Save' : 'Add child'}</button>

@@ -11,7 +11,7 @@ import { SPELL_KEY, newSpell, record as spellRecord, setStar, passList, seenInGa
 import { SPELL_Q, GAME_WORD_MAX, pickWord, spellQuestion } from '../english/spellQ'
 import { PATTERN, setOwnWords, type SpellWord } from '../english/words'
 import { GRAMMAR, GRAMMAR_SKILL, grammarBoss, EN_KEY, EN_TOP, newEn, type EnState, type Subject } from '../english/grammar'
-import { READ_KEY, newRead, type ReadState, type Topic } from '../english/passages'
+import { READ_KEY, newRead, ALOUD_KEEP, type ReadState, type Topic, type AloudRead } from '../english/passages'
 import { PLAN_KEY, PLAN_COINS, PLAN_XP, PIC_GAMES, makePlan, count as planCount, planDone, gameCounts, stepFor, canAsk, type PlanState, type PlanEvent } from '../engine/plan'
 import type { Need } from '../engine/adaptive'
 import { TOPIC } from '../engine/naplan'
@@ -24,6 +24,8 @@ const SPELL_SHARE = 0.3
 export const BONUS_EVERY = 4
 /** Coins for finishing a reading passage, the first time and after that */
 export const READ_COINS = 15, READ_AGAIN_COINS = 5
+/** Coins for reading a passage out loud, most of it and mostly right, once a day for each passage */
+export const ALOUD_COINS = 5
 /** and at most once a minute. */
 const BONUS_GAP_MS = 60_000
 /** Coins for finishing a speed round, and as many again for beating your best time */
@@ -358,6 +360,16 @@ export class Progress {
     c.xp += 20; c.coins += coins; c.stats = { ...c.stats, coinsEarned: (c.stats.coinsEarned ?? 0) + coins }
     this.planTick({ t: 'read' })
     this.lessonDone()
+    return coins
+  }
+  /** A passage read out loud and marked (src/english/readAloud.ts): kept for the report, and coins for a good one. */
+  aloudDone(a: Omit<AloudRead, 'at'>) {
+    const r = this.reading(), list = r.aloud ?? [], now = Date.now()
+    const sameDay = (t: number) => new Date(t).toDateString() === new Date(now).toDateString()
+    const good = a.reached >= a.total * 0.8 && a.of > 0 && a.right / a.of >= 0.8
+    const coins = good && !list.some((x) => x.id === a.id && sameDay(x.at) && x.reached >= x.total * 0.8 && x.right / Math.max(1, x.of) >= 0.8) ? ALOUD_COINS : 0
+    if (coins) { const c = this.child; c.xp += 10; c.coins += coins; c.stats = { ...c.stats, coinsEarned: (c.stats.coinsEarned ?? 0) + coins }; this.childDirty = true }
+    this.setReading({ ...r, aloud: [...list, { ...a, at: now }].slice(-ALOUD_KEEP) })
     return coins
   }
   /** Written methods finished in Bridge Builders, by method. */

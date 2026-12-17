@@ -117,3 +117,17 @@ describe("today's plan", () => {
     expect(p.planLocked('splitter')).toBe(false)
   })
 })
+
+describe('reading aloud', () => {
+  it('keeps each reading for the report, with coins once a day for a good reading of a passage', () => {
+    const p = new Progress(store([]), family(), 'k')
+    const good = { id: 'pip', right: 52, of: 55, reached: 55, total: 55, wcpm: 80, tricky: ['brown'] }
+    expect(p.aloudDone(good)).toBe(5)
+    expect(p.aloudDone(good)).toBe(0)
+    expect(p.aloudDone({ ...good, id: 'wombats' })).toBe(5)
+    expect(p.aloudDone({ ...good, id: 'possum', reached: 20 })).toBe(0)
+    expect(p.aloudDone({ ...good, id: 'classpet', right: 30 })).toBe(0)
+    expect(p.reading().aloud?.map((a) => a.id)).toEqual(['pip', 'pip', 'wombats', 'possum', 'classpet'])
+    expect(p.child.coins).toBe(10)
+  })
+})

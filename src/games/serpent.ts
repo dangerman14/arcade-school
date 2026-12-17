@@ -193,12 +193,14 @@ class Serpent implements Game {
     if (ph.kind === 'rule') {
       pill(ph.round.rule, 330, 30, fit(ph.round.rule, 24, 380), SUN, NAVY, 16)
       TO(`${ph.got} / ${ph.need}`, 600, 30, 20, WHITE)
-    } else {
+    }
+    let comboY = 68
+    if (ph.kind !== 'rule') {
       const label = ask(ph.q.prompt)
-      askPill(label, 330, 34, 24, 440)
+      comboY = Math.max(comboY, 6 + askPill(label, 330, 6, 24, 440, WHITE, NAVY, 16, true, 84).h + 14)
       TO(`${ph.n} / ${ph.of}`, 600, 30, 20, WHITE)
     }
-    if (this.combo > 1) TO(`Combo ×${this.combo}`, 330, 68, 16, SUN)
+    if (this.combo > 1) TO(`Combo ×${this.combo}`, 330, comboY, 16, SUN)
     if (this.msg) { X.globalAlpha = Math.min(1, this.msg.life * 3); pill(this.msg.t, 320, 446, 18, this.msg.c, WHITE, 14, 600); X.globalAlpha = 1 }
     if (this.banner) { X.globalAlpha = Math.min(1, this.banner.life * 2); TO(this.banner.t, 320, 230, fit(this.banner.t, 40, 600), SUN); X.globalAlpha = 1 }
     if (this.ready > 0 && !this.banner) TP('Swipe or tap to steer', 320, 300, 20, WHITE)

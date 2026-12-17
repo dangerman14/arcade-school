@@ -157,7 +157,7 @@ export class Progress {
     this.checkTrophies()
     this.emit()
   }
-  /* -------- English: grammar and punctuation -------- */
+  /* -------- English: grammar, punctuation and reading -------- */
   en(): EnState { return (this.fam.states[this.childId]?.[EN_KEY] as EnState) ?? newEn(this.child.year_level) }
   private setEn(e: EnState) { (this.fam.states[this.childId] ??= {})[EN_KEY] = e; this.dirtyStates[EN_KEY] = e; this.save(); this.emit() }
   setSubject(subject: Subject) { this.setEn({ ...this.en(), subject }) }

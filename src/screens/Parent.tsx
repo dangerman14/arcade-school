@@ -115,7 +115,7 @@ function Reports({ fam, store }: { fam: Family; store: Store }) {
   )
 }
 
-const STRAND: Record<string, string> = { number: 'Number', algebra: 'Algebra', measurement: 'Measurement', space: 'Shape', statistics: 'Data', probability: 'Chance', grammar: 'Grammar', punctuation: 'Punctuation' }
+const STRAND: Record<string, string> = { number: 'Number', algebra: 'Algebra', measurement: 'Measurement', space: 'Shape', statistics: 'Data', probability: 'Chance', grammar: 'Grammar', punctuation: 'Punctuation', reading: 'Reading' }
 const SETTINGS: [SkillSetting | 'auto', string, string][] = [
   ['auto', 'Auto', 'The app decides when it comes up.'],
   ['known', 'Knows it', 'Counted as mastered and skipped, with the odd quick check. A wrong answer brings it back.'],
@@ -201,7 +201,7 @@ function MathsReport({ child, fam, store }: { child: Child; fam: Family; store: 
   )
 }
 
-/** Grammar and punctuation: the English level, and a parent's say over each skill, as for maths. */
+/** Grammar, punctuation and reading: the English level, and a parent's say over each skill, as for maths. */
 function GrammarReport({ child, fam, store }: { child: Child; fam: Family; store: Store }) {
   const [, bump] = useState(0)
   // read the states fresh each time: marking a skill as known changes them
@@ -215,7 +215,7 @@ function GrammarReport({ child, fam, store }: { child: Child; fam: Family; store
   const mode = { maths: 'maths only', english: 'English only', mix: 'a mix of maths and English' }[en.subject]
   return (
     <div className="card">
-      <h3>Grammar and punctuation</h3>
+      <h3>Grammar, punctuation and reading</h3>
       <div className="row sp-level">
         <label>English level{' '}
           <select value={en.wy} onChange={(e) => put({ ...en, wy: +e.target.value })} style={{ width: 'auto' }}>

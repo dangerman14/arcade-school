@@ -1,5 +1,5 @@
 import {
-  askPill, X, W, NAVY, SUN, CORAL, TEAL, WHITE, PANEL, clock, shake, spr, ask, bg, TO, TP, pill, heart, fit, wrap, burst, ring, floatT, SFX, shuffle, speak,
+  askPill, X, W, NAVY, SUN, CORAL, TEAL, WHITE, PANEL, clock, shake, spr, ask, bg, TO, TP, pill, heart, wrap, burst, ring, floatT, SFX, shuffle, speak,
   type Game, type GameCtx, type GameInfo,
   thinkTime,
 } from './engine'
@@ -163,7 +163,7 @@ class Hopper implements Game {
         TP('🔊', 582, 128, 14, WHITE)
         askPill(cur.prompt, 330, 178, 22, 480, cur.plan ? SUN : WHITE)
       } else {
-        pill(cur.prompt, 330, 40, fit(cur.prompt, 32, 440), WHITE, NAVY, 20)
+        askPill(cur.prompt, 330, 8, 32, 440, WHITE, NAVY, 20, true)
         if (this.limit) {
           const f = Math.max(0, this.left / this.full)
           X.fillStyle = NAVY; X.fillRect(210, 76, 240, 14); X.fillStyle = '#3b4560'; X.fillRect(212, 78, 236, 10)

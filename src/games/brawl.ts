@@ -284,7 +284,8 @@ class Brawl implements Game {
   drawQuestion() {
     if (this.msg?.fix) { pill('Read the red box, then tap it to go on.', W / 2, 380, 18, PANEL, WHITE, 16); return }
     const p = ask(this.q.prompt)
-    askPill(p, W / 2, 368, 26, 600)
+    // between the army's badges and the countdown bar: a three-line reading question shrinks to fit
+    askPill(p, W / 2, p.includes('\n') ? 356 : 368, 26, 600, WHITE, NAVY, 16, false, 66)
     // countdown: gold zone first, then silver, then bronze when it runs out
     const bx = 120, bw = 400, by = 394
     X.fillStyle = INK; X.fillRect(bx - 2, by - 2, bw + 4, 14)

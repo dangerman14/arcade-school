@@ -11,6 +11,7 @@ import { SPELL_KEY, newSpell, record as spellRecord, setStar, passList, seenInGa
 import { SPELL_Q, GAME_WORD_MAX, pickWord, spellQuestion } from '../english/spellQ'
 import { PATTERN, setOwnWords, type SpellWord } from '../english/words'
 import { GRAMMAR, GRAMMAR_SKILL, grammarBoss, EN_KEY, EN_TOP, newEn, type EnState, type Subject } from '../english/grammar'
+import { READ_KEY, newRead, type ReadState, type Topic } from '../english/passages'
 import { PLAN_KEY, PLAN_COINS, PLAN_XP, makePlan, count as planCount, planDone, gameCounts, stepFor, canAsk, type PlanState, type PlanEvent } from '../engine/plan'
 import type { Need } from '../engine/adaptive'
 import type { Skill } from '../curriculum/types'
@@ -20,6 +21,8 @@ import { today, type Child, type Family, type Goal, type Store, type Attempt, ty
 const SPELL_SHARE = 0.3
 /** A bonus word to write comes up in a game after this many English answers right, */
 export const BONUS_EVERY = 4
+/** Coins for finishing a reading passage, the first time and after that */
+export const READ_COINS = 15, READ_AGAIN_COINS = 5
 /** and at most once a minute. */
 const BONUS_GAP_MS = 60_000
 /** Coins for finishing a speed round, and as many again for beating your best time */
@@ -31,7 +34,7 @@ export const BONUS_COINS = 3 + BONUS_EXTRA
 export interface Toast { id: number; kind: 'level' | 'mastered' | 'tier' | 'trophy' | 'quest' | 'goal' | 'year' | 'coins'; text: string; sub?: string }
 
 /** States that aren't skills: word-problem coaching, spelling and English settings. */
-const isWord = (k: string) => k.startsWith('words-') || k === SPELL_KEY || k === EN_KEY || k === MATHS_KEY || k === SPEED_KEY || k === METHODS_KEY || k === PLAN_KEY
+const isWord = (k: string) => k.startsWith('words-') || k === SPELL_KEY || k === EN_KEY || k === MATHS_KEY || k === SPEED_KEY || k === METHODS_KEY || k === PLAN_KEY || k === READ_KEY
 const yesterday = () => { const d = new Date(Date.now() - 86_400_000); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 
 /** Everything that happens while one child is playing. Mutates the family in place and saves in the background. */
@@ -325,6 +328,23 @@ export class Progress {
     c.xp += 20; c.coins += coins; c.stats = { ...c.stats, coinsEarned: (c.stats.coinsEarned ?? 0) + coins }
     this.lessonDone()
     return was
+  }
+  /* -------- reading passages -------- */
+  reading(): ReadState { return (this.fam.states[this.childId]?.[READ_KEY] as ReadState | undefined) ?? newRead() }
+  private setReading(r: ReadState) { (this.fam.states[this.childId] ??= {})[READ_KEY] = r; this.dirtyStates[READ_KEY] = r; this.save(); this.emit() }
+  /** The topics a child likes to read about */
+  setLikes(likes: Topic[]) { this.setReading({ ...this.reading(), likes }) }
+  /** A question about a passage, first try only: it counts for its reading skill, like a lesson question. */
+  passageAnswer(skill: string, correct: boolean) { this.answer(skill, correct, this.tierOf(GRAMMAR_SKILL[skill]), 'reading') }
+  /** A passage finished: coins (more the first time), and a step of today's plan. */
+  passageDone(id: string, right: number, of: number) {
+    const r = this.reading(), was = r.done[id]
+    this.setReading({ ...r, done: { ...r.done, [id]: { right: Math.max(right, was?.right ?? 0), of, at: Date.now(), n: (was?.n ?? 0) + 1 } } })
+    const coins = was ? READ_AGAIN_COINS : READ_COINS, c = this.child
+    c.xp += 20; c.coins += coins; c.stats = { ...c.stats, coinsEarned: (c.stats.coinsEarned ?? 0) + coins }
+    this.planTick({ t: 'read' })
+    this.lessonDone()
+    return coins
   }
   /** Written methods finished in Bridge Builders, by method. */
   methods(): MethodsState { return (this.fam.states[this.childId]?.[METHODS_KEY] as MethodsState | undefined) ?? { kind: 'methods', done: {} } }

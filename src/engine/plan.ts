@@ -6,14 +6,14 @@ import { focusSkills, type Need, type States } from './adaptive'
  * In a "skill" step the child still picks the game: any game that can ask that kind of
  * question asks only that skill until the step is done.
  */
-export type StepKind = 'maths' | 'grammar' | 'spell' | 'bridge' | 'word' | 'speed'
+export type StepKind = 'maths' | 'grammar' | 'spell' | 'bridge' | 'word' | 'speed' | 'read'
 export interface PlanStep { kind: StepKind; /** maths, grammar and speed steps: the skill */ skill?: string; title: string; target: number; n: number }
 export interface PlanState { kind: 'plan'; day: string; steps: PlanStep[]; rewarded?: boolean }
 export const PLAN_KEY = 'plan'
 export const PLAN_COINS = 25, PLAN_XP = 50
 
-/** Right answers needed in a skill step, words to spell, bridges to build, word problems to solve */
-export const TARGET: Record<StepKind, number> = { maths: 10, grammar: 8, spell: 6, bridge: 2, word: 2, speed: 1 }
+/** Right answers needed in a skill step, words to spell, bridges to build, word problems to solve, passages to read */
+export const TARGET: Record<StepKind, number> = { maths: 10, grammar: 8, spell: 6, bridge: 2, word: 2, speed: 1, read: 1 }
 
 /**
  * The skill the child most needs: one a parent asked to practise, then an older-year gap,
@@ -44,7 +44,7 @@ export interface PlanInput {
   bridge: boolean
 }
 
-/** Three steps: the maths skill most needed, some spelling, and one of grammar, written methods, word problems or a speed round. */
+/** Three steps: the maths skill most needed, some spelling, and one of grammar, written methods, word problems, a reading passage or a speed round. */
 export function makePlan(i: PlanInput): PlanState {
   const steps: PlanStep[] = []
   const m = lagging(i.st, i.maths.wy, i.maths.all, i.maths.pin)
@@ -55,6 +55,7 @@ export function makePlan(i: PlanInput): PlanState {
   if (g) third.push({ kind: 'grammar', skill: g.id, title: g.title, target: TARGET.grammar, n: 0 })
   if (i.bridge) third.push({ kind: 'bridge', title: 'Bridge Builders', target: TARGET.bridge, n: 0 })
   third.push({ kind: 'word', title: 'Word problems', target: TARGET.word, n: 0 })
+  third.push({ kind: 'read', title: 'Reading', target: TARGET.read, n: 0 })
   if (i.slow && i.slow.id !== m?.id) third.push({ kind: 'speed', skill: i.slow.id, title: i.slow.title, target: TARGET.speed, n: 0 })
   steps.push(third[i.dayNum % third.length])
   return { kind: 'plan', day: i.day, steps }
@@ -66,7 +67,7 @@ export const planDone = (p: PlanState) => p.steps.every(stepDone)
 /** Something the child did that a step may count. */
 export type PlanEvent =
   | { t: 'answer'; skill: string; correct: boolean; game: string }
-  | { t: 'spell' } | { t: 'word' } | { t: 'speed'; skill: string }
+  | { t: 'spell' } | { t: 'word' } | { t: 'speed'; skill: string } | { t: 'read' }
 
 /** The plan after one event: the same object when nothing changed. */
 export function count(p: PlanState, e: PlanEvent): PlanState {

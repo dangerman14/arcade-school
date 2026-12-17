@@ -180,7 +180,7 @@ function Step({ s, go }: { s: PlanStep; go: (s: Screen) => void }) {
     <div className={`pstep ${done ? 'done' : ''}`}>
       <span className="pi">{done ? '✓' : w.icon}</span>
       <div className="ptext">
-        <b>{w.head}</b>
+        <b>{w.head}{s.focus && <span className="badge focus" title="A parent picked this to practise">★ Focus</span>}</b>
         <span className="muted small">{w.how}</span>
         <span className="bar"><i style={{ width: `${Math.min(1, s.n / s.target) * 100}%` }} /></span>
       </div>

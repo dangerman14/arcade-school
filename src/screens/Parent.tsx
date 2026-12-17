@@ -20,6 +20,9 @@ export function Parent({ fam, store, onBack, onChanged, onSignOut, initialTab }:
   const [pin, setPin] = useState('')
   const [bad, setBad] = useState(false)
   const [tab, setTab] = useState(initialTab ?? 'progress')
+  const [pick, setCid] = useState(fam.children[0]?.id)
+  // the child whose progress shows; the first one if that child was removed
+  const cid = fam.children.find((c) => c.id === pick)?.id ?? fam.children[0]?.id
 
   if (!ok) {
     return (
@@ -43,10 +46,8 @@ export function Parent({ fam, store, onBack, onChanged, onSignOut, initialTab }:
         <h1 className="title">Parent area</h1>
         <span />
       </header>
-      <div className="seg tabs">
-        {[['progress', 'Progress'], ['children', 'Children'], ['goals', 'Goals'], ['account', 'Account']].map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}
-      </div>
-      {tab === 'progress' && <Reports fam={fam} store={store} />}
+      <ParentBar fam={fam} store={store} tab={tab} setTab={setTab} cid={cid} setCid={setCid} onBack={onBack} />
+      {tab === 'progress' && <Reports fam={fam} store={store} cid={cid} />}
       {tab === 'children' && <Children fam={fam} store={store} onChanged={onChanged} />}
       {tab === 'goals' && <Goals fam={fam} store={store} onChanged={onChanged} />}
       {tab === 'account' && <Account fam={fam} store={store} onChanged={onChanged} onSignOut={onSignOut} />}
@@ -54,9 +55,48 @@ export function Parent({ fam, store, onBack, onChanged, onSignOut, initialTab }:
   )
 }
 
+const TABS = [['progress', 'Progress'], ['children', 'Children'], ['goals', 'Goals'], ['account', 'Account']]
+
+/** Stays at the top while scrolling: the family account, the tabs, and on Progress, whose report it is. */
+function ParentBar({ fam, store, tab, setTab, cid, setCid, onBack }: {
+  fam: Family; store: Store; tab: string; setTab: (t: string) => void; cid?: string; setCid: (id: string) => void; onBack: () => void
+}) {
+  const [email, setEmail] = useState('')
+  const [stuck, setStuck] = useState(false)
+  useEffect(() => { if (store.mode === 'cloud') void store.user().then((u) => setEmail(u?.email ?? '')).catch(() => {}) }, [store])
+  useEffect(() => {
+    const on = () => setStuck(window.scrollY > 90)
+    on(); window.addEventListener('scroll', on, { passive: true })
+    return () => window.removeEventListener('scroll', on)
+  }, [])
+  return (
+    <nav className={`pbar ${stuck ? 'stuck' : ''}`} aria-label="Parent area">
+      <div className="pbar-top">
+        {stuck && <button className="chip small" onClick={onBack} title="Back to the kids">←</button>}
+        <span className="pbar-acct" title={store.mode === 'cloud' ? 'The family account this device is signed in to' : 'Progress is saved in this browser only'}>
+          {store.mode === 'cloud' ? <>👪 Family account: <b>{email || '…'}</b></> : <>👪 <b>Device-only family</b> <span className="muted">(not synced)</span></>}
+        </span>
+      </div>
+      <div className="pbar-row">
+        <div className="seg tabs">
+          {TABS.map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} aria-current={tab === k ? 'page' : undefined} onClick={() => setTab(k)}>{l}</button>)}
+        </div>
+        {tab === 'progress' && fam.children.length > 0 && (
+          <div className="seg pbar-kids" role="group" aria-label="Child">
+            {fam.children.map((x) => (
+              <button key={x.id} className={x.id === cid ? 'on' : ''} aria-pressed={x.id === cid} onClick={() => setCid(x.id)}>
+                <Avatar id={x.avatar} size={26} /> {x.name}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </nav>
+  )
+}
+
 /* ---------------- Progress reports ---------------- */
-function Reports({ fam, store }: { fam: Family; store: Store }) {
-  const [cid, setCid] = useState(fam.children[0]?.id)
+function Reports({ fam, store, cid }: { fam: Family; store: Store; cid?: string }) {
   const [att, setAtt] = useState<(Attempt & { created_at: string })[] | null>(null)
   const c = fam.children.find((x) => x.id === cid)
   useEffect(() => { setAtt(null); if (cid) void store.recentAttempts(cid, 14).then(setAtt).catch(() => setAtt([])) }, [cid, store])
@@ -76,7 +116,6 @@ function Reports({ fam, store }: { fam: Family; store: Store }) {
 
   return (
     <div className="reports">
-      <div className="seg">{fam.children.map((x) => <button key={x.id} className={x.id === cid ? 'on' : ''} onClick={() => setCid(x.id)}>{x.name}</button>)}</div>
       <div className="card prow">
         <Avatar id={c.avatar} size={64} />
         <div className="statrow">

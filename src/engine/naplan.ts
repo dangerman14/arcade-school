@@ -29,10 +29,10 @@ export const TOPICS: Topic[] = [
   T('algebra', 'numeracy', 'Patterns and algebra', 'maths', 'y2-skip y6-order y6-unknown y7-sub y7-solve y7-terms y8-index y8-expand y8-factorise y8-equations'),
   T('data', 'numeracy', 'Graphs, data and chance', 'maths', 'y2-graphs y3-graphs y3-chance y7-stats y8-prob'),
   T('word', 'numeracy', 'Word problems', 'word', ''),
-  T('reading', 'reading', 'Reading comprehension', 'read', 'r1-find r1-feel r2-order r2-words r2-who r3-why r3-clues r3-next r4-main r4-purpose r4-sayings'),
+  T('reading', 'reading', 'Reading comprehension', 'read', 'r1-find r1-feel r2-order r2-words r2-who r3-why r3-clues r3-next r4-main r4-purpose r4-sayings r5-fact r5-char r5-figure r6-theme r6-tone r6-writer'),
   T('spell', 'conventions', 'Spelling', 'spell', ''),
-  T('grammar', 'conventions', 'Grammar', 'grammar', 'e1-nouns e1-verbs e1-plural e2-adj e2-past e2-conj e2-an e3-pron e3-adv e3-agree e4-prep e4-tense e4-homo'),
-  T('punct', 'conventions', 'Punctuation', 'grammar', 'e1-caps e1-end e2-kinds e2-contr e3-poss e3-comma e4-poss e4-speech e4-front'),
+  T('grammar', 'conventions', 'Grammar', 'grammar', 'e1-nouns e1-verbs e1-plural e2-adj e2-past e2-conj e2-an e3-pron e3-adv e3-agree e4-prep e4-tense e4-homo e5-subconj e5-modal e5-compare e5-perfect e5-confused e6-voice e6-relative e6-tense e6-link'),
+  T('punct', 'conventions', 'Punctuation', 'grammar', 'e1-caps e1-end e2-kinds e2-contr e3-poss e3-comma e4-poss e4-speech e4-front e5-comma e5-caps e6-colon e6-apos'),
 ]
 export const TOPIC: Record<string, Topic> = Object.fromEntries(TOPICS.map((t) => [t.id, t]))
 

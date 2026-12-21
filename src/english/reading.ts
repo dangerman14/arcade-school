@@ -1,5 +1,5 @@
 /*
- * Reading comprehension, Years 1 to 4 (Australian Curriculum: English, Literacy strand, "Interpreting,
+ * Reading comprehension, Years 1 to 6 (Australian Curriculum: English, Literacy strand, "Interpreting,
  * analysing, evaluating"). Each question is a short text of one or two sentences, a line each, then a
  * question about it on its own line, so it plays in every arcade game that asks plain questions.
  *
@@ -229,6 +229,129 @@ const SAYINGS: Item[] = [
   [3, 'Our classroom was a zoo today.', 'What was it like?', 'very noisy', 'had animals', 'very quiet', 'It is not a real zoo. It means the class was wild and noisy.'],
 ]
 
+/* ---------------- Year 5 ---------------- */
+const FQ = 'Is it a fact or an opinion?', FW = 'Which word shows it is an opinion?', FS = 'Which sentence is an opinion?'
+const FACT: Item[] = [
+  [1, 'Sydney is a city in Australia.', FQ, 'fact', 'opinion', 'a question', 'You can check it on a map, so it is a fact.'],
+  [1, 'Sydney is the best city in the world.', FQ, 'opinion', 'fact', 'a question', '"Best" is what someone thinks. Not everyone would agree.'],
+  [1, 'Water freezes at zero degrees.', FQ, 'fact', 'opinion', 'a question', 'You can test it, so it is a fact.'],
+  [1, 'Winter is the most boring season.', FQ, 'opinion', 'fact', 'a question', '"Boring" is what someone feels. Others might love winter.'],
+  [1, 'A spider has eight legs.', FQ, 'fact', 'opinion', 'a question', 'You can count them, so it is a fact.'],
+  [1, 'Pizza is the tastiest food ever.', FQ, 'opinion', 'fact', 'a question', '"Tastiest" is what someone thinks. It can\'t be proved.'],
+  [2, 'Soccer is the best sport to play.', FW, 'best', 'sport', 'play', '"Best" shows what the writer thinks.'],
+  [2, 'Broccoli is a disgusting vegetable.', FW, 'disgusting', 'vegetable', 'is', '"Disgusting" is a feeling, not a fact.'],
+  [2, 'Everyone should learn to swim.', FW, 'should', 'learn', 'swim', '"Should" tells you what the writer thinks people ought to do.'],
+  [2, 'The new movie is really exciting.', FW, 'exciting', 'movie', 'new', '"Exciting" is what the writer felt. Others might be bored.'],
+  [2, 'Cats make much better pets than fish.', FW, 'better', 'pets', 'fish', '"Better" is a judgement, so it is an opinion.'],
+  [2, 'Our school has a beautiful garden.', FW, 'beautiful', 'school', 'garden', '"Beautiful" is what the writer thinks of it.'],
+  [3, 'Koalas eat gum leaves.\nThey are the cutest animals.', FS, 'the second', 'the first', 'both', 'You can check what koalas eat. "Cutest" is just what the writer thinks.'],
+  [3, 'Homework is a waste of time.\nMost schools give homework.', FS, 'the first', 'the second', 'both', '"A waste of time" is a view. The second can be checked.'],
+  [3, 'The beach is the best place.\nIt has sand and waves.', FS, 'the first', 'the second', 'both', '"Best" is an opinion. Sand and waves are facts.'],
+  [3, 'The Moon goes around the Earth.\nIt looks lovely when it is full.', FS, 'the second', 'the first', 'both', '"Lovely" is what the writer thinks. The first is a fact.'],
+  [3, 'Chess is a game for two players.\nIt is more fun than cards.', FS, 'the second', 'the first', 'both', '"More fun" is an opinion. The first can be checked.'],
+  [3, 'Rugby is too rough for kids.\nIt is played with an oval ball.', FS, 'the first', 'the second', 'both', '"Too rough" is a view. The ball\'s shape is a fact.'],
+]
+const CQ = (x: string) => `What is ${x} like?`
+const CHAR: Item[] = [
+  [1, '{G} handed in a wallet she found.', CQ('{G}'), 'honest', 'greedy', 'lazy', 'She gave back something that wasn\'t hers: she is honest.'],
+  [1, '{B} gave half his lunch to a friend.', CQ('{B}'), 'generous', 'selfish', 'shy', 'Giving away what you have is generous.'],
+  [1, '{G} jumped in to save a drowning dog.', CQ('{G}'), 'brave', 'cowardly', 'lazy', 'She did something dangerous to help: she is brave.'],
+  [1, '{B} always says please and thank you.', CQ('{B}'), 'polite', 'rude', 'bossy', 'Please and thank you are good manners: he is polite.'],
+  [1, '{G} waited an hour without a fuss.', CQ('{G}'), 'patient', 'grumpy', 'bossy', 'Waiting calmly is being patient.'],
+  [1, '{B} asks questions about everything.', CQ('{B}'), 'curious', 'bored', 'lazy', 'Wanting to know about everything is being curious.'],
+  [2, '{B} kept the biggest slice for himself.\nHe didn\'t share any.', CQ('{B}'), 'selfish', 'generous', 'kind', 'Keeping the most for yourself is selfish.'],
+  [2, '{G} told everyone what to do.\nShe never let others choose.', CQ('{G}'), 'bossy', 'shy', 'patient', 'Always telling others what to do is bossy.'],
+  [2, '{B} left his bike out in the rain.\nHe lost his hat too.', CQ('{B}'), 'careless', 'careful', 'honest', 'He doesn\'t look after his things: careless.'],
+  [2, '{G} practised piano every day.\nShe kept going for a whole year.', CQ('{G}'), 'determined', 'lazy', 'careless', 'Sticking at something for a long time shows she is determined.'],
+  [2, '{B} hid behind Mum at the party.\nHe spoke only in a whisper.', CQ('{B}'), 'shy', 'bossy', 'rude', 'Hiding and whispering are clues that he is shy.'],
+  [2, '{G} broke a vase.\nShe said sorry and paid for it.', CQ('{G}'), 'responsible', 'careless', 'sneaky', 'She owned up and fixed it: that is responsible.'],
+  [3, '{G} laughed when {B} fell over.\nThen she just walked away.', CQ('{G}'), 'unkind', 'helpful', 'brave', 'Laughing and not helping is unkind.'],
+  [3, '{B} was scared of heights.\nStill, he climbed to the top.', CQ('{B}'), 'brave', 'cowardly', 'lazy', 'Being brave isn\'t having no fear. It\'s doing it anyway.'],
+  [3, '{G} said, "It was my fault."\nNo one had seen her do it.', CQ('{G}'), 'honest', 'sneaky', 'bossy', 'She could have kept quiet, but she told the truth.'],
+  [3, '{B} saw a new kid alone.\nHe asked him to join the game.', CQ('{B}'), 'friendly', 'shy', 'rude', 'Including someone new is friendly.'],
+  [3, '{G} wouldn\'t give up on the puzzle.\nAt midnight, she finished it.', CQ('{G}'), 'determined', 'lazy', 'careless', 'Not giving up shows she is determined.'],
+  [3, '{B} said he\'d help, then hid.\nHe does it every time.', CQ('{B}'), 'unreliable', 'helpful', 'honest', 'You can\'t count on him: he is unreliable.'],
+]
+const MEAN = 'What does it mean?'
+const FIGURE: Item[] = [
+  [1, '"I\'ve told you a million times!"', MEAN, 'many times', 'a million', 'once', 'It is an exaggeration (hyperbole): it means many, many times.'],
+  [1, '{B}\'s school bag weighed a tonne.', MEAN, 'very heavy', 'very light', 'very full', 'A bag can\'t really weigh a tonne. It is an exaggeration for very heavy.'],
+  [1, '{G} was so hungry she could eat a horse.', MEAN, 'very hungry', 'has a horse', 'not hungry', 'It is an exaggeration: she was very hungry.'],
+  [1, 'The queue went on forever.', MEAN, 'very long', 'very short', 'very fast', 'Nothing really goes on forever. It means very long.'],
+  [1, '{B} was dying of thirst after the run.', MEAN, 'thirsty', 'sick', 'sleepy', 'He wasn\'t really dying. It is an exaggeration for very thirsty.'],
+  [2, 'The wind howled at the window.', 'What does "howled" tell you?', 'it was loud', 'it was wet', 'it was calm', 'The wind is given an animal\'s noise (personification): it was loud and wild.'],
+  [2, 'The old car coughed and died.', 'What happened to the car?', 'it stopped', 'it got sick', 'it sped up', 'Cars can\'t cough or die. It means it spluttered and stopped.'],
+  [2, 'The sun smiled down on us.', 'What was the day like?', 'sunny', 'stormy', 'dark', 'The sun can\'t smile. It means it was a bright, sunny day.'],
+  [2, 'The leaves danced in the breeze.', 'What were the leaves doing?', 'moving', 'sleeping', 'growing', 'Leaves can\'t dance. It means they moved about in the wind.'],
+  [2, 'My alarm clock screamed at me.', MEAN, 'it was loud', 'it broke', 'it was soft', 'Clocks can\'t scream. It means it rang very loudly.'],
+  [2, 'The stairs groaned under Dad\'s feet.', 'What did the stairs do?', 'creaked', 'broke', 'sang', 'Stairs can\'t groan. It means they creaked.'],
+  [3, '{B} is a walking dictionary.', MEAN, 'knows words', 'is a book', 'walks a lot', 'It is a metaphor: he knows lots of words, like a dictionary does.'],
+  [3, 'The classroom was an oven today.', MEAN, 'very hot', 'had food', 'very cold', 'It is a metaphor: the room was as hot as an oven.'],
+  [3, 'Mum is a real night owl.', MEAN, 'stays up', 'has wings', 'eats mice', 'It is a metaphor: like an owl, she stays up late.'],
+  [3, '{G}\'s bedroom was a pigsty.', MEAN, 'very messy', 'had pigs', 'very clean', 'It is a metaphor: the room was as messy as a pig\'s pen.'],
+  [3, 'The maths test was a breeze.', MEAN, 'very easy', 'very windy', 'very hard', 'It is a metaphor: it was as easy as a breeze blowing by.'],
+  [3, 'The giant had a heart of stone.', MEAN, 'very unkind', 'strong', 'sick', 'It is a metaphor: his heart was hard and cold, so he was unkind.'],
+]
+
+/* ---------------- Year 6 ---------------- */
+const TQ = 'What is the message?'
+const THEME: Item[] = [
+  [1, 'The hare raced ahead, then napped.\nThe slow tortoise won.', TQ, 'keep going', 'run fast', 'sleep more', 'The tortoise never stopped. Slow and steady wins.'],
+  [1, '{B} told one lie, then another.\nSoon he was in big trouble.', TQ, 'be honest', 'tell jokes', 'hide things', 'His lies made things worse, so the message is to be honest.'],
+  [1, '{G} fell off her bike again and again.\nAt last she rode it.', TQ, 'never quit', 'buy a bike', 'stay home', 'She kept trying until she did it.'],
+  [1, 'No ant could lift the crumb alone.\nTogether, they carried it.', TQ, 'teamwork', 'eat crumbs', 'be strong', 'They did it together: teamwork.'],
+  [1, '{B} shared his new toys.\nSoon everyone wanted to play.', TQ, 'share', 'be rich', 'hide toys', 'Sharing made him friends.'],
+  [2, 'The boy cried "Wolf!" for fun.\nWhen a wolf came, nobody helped.', TQ, 'be honest', 'run fast', 'keep sheep', 'After his tricks, no one believed him: tell the truth.'],
+  [2, '{B} rushed his model to go and play.\nIt fell apart the next day.', TQ, 'take care', 'play more', 'buy models', 'Rushing ruined it. Take care over your work.'],
+  [2, '{G} saved a little every week.\nBy summer she had enough.', TQ, 'save up', 'spend it', 'give up', 'Saving a little at a time adds up.'],
+  [2, 'The ant worked all summer.\nThe grasshopper played, then starved.', TQ, 'plan ahead', 'play more', 'sing songs', 'The ant got ready for winter. Plan ahead.'],
+  [2, 'The crow dropped pebbles in the jug.\nThe water rose, and it drank.', TQ, 'be clever', 'drink more', 'give up', 'It solved the problem by thinking: use your brain.'],
+  [3, '{B} cheated to win the game.\nHe won, but he felt empty.', TQ, 'play fair', 'always win', 'try harder', 'Winning by cheating didn\'t feel good. Play fair.'],
+  [3, '{G} chose the scruffy dog.\nIt became her best friend.', TQ, 'don\'t judge', 'get a dog', 'wash dogs', 'She didn\'t judge it by its looks.'],
+  [3, 'The tall tree mocked the reed.\nIn the storm, the tree fell; the reed bent.', TQ, 'be flexible', 'grow tall', 'stay still', 'The reed bent and survived. Being flexible can be stronger.'],
+  [3, 'Two kids wanted the last swing.\nThey took turns and both had fun.', TQ, 'take turns', 'be first', 'go home', 'Taking turns meant they both won.'],
+  [3, 'The lion let the mouse go.\nLater, the mouse freed the lion.', TQ, 'help others', 'eat mice', 'be a lion', 'Even the small can help, and kindness comes back.'],
+  [3, '{B} helped an old man up the hill.\nThe man turned out to be a king.', TQ, 'be kind', 'climb hills', 'find kings', 'Kindness to anyone can be rewarded.'],
+]
+const MQ = 'What is the mood?'
+const TONE: Item[] = [
+  [1, 'The house was dark and silent.\nA door creaked open.', MQ, 'spooky', 'cheerful', 'silly', 'Dark, silent and a creaking door make it spooky.'],
+  [1, 'Balloons bobbed and music played.\nEveryone was laughing.', MQ, 'cheerful', 'spooky', 'sad', 'Balloons, music and laughing make it cheerful.'],
+  [1, 'Rain fell on the empty park.\nThe swings hung still.', MQ, 'gloomy', 'exciting', 'funny', 'Rain, empty and still make it feel gloomy.'],
+  [1, 'Birds sang softly by the lake.\nThe water was calm.', MQ, 'peaceful', 'scary', 'angry', 'Soft songs and calm water make it peaceful.'],
+  [1, 'The crowd roared as the ball flew.\nIt was the final kick!', MQ, 'exciting', 'sleepy', 'gloomy', 'A roaring crowd and a final kick make it exciting.'],
+  [2, 'Shadows crept across the floor.', 'Which word makes it creepy?', 'crept', 'floor', 'across', 'Shadows that "creep" sound alive and sneaky.'],
+  [2, 'The lake lay calm in the morning sun.', 'Which word makes it peaceful?', 'calm', 'lake', 'morning', '"Calm" sets a peaceful mood.'],
+  [2, 'Thunder crashed over the hills.', 'Which word makes it frightening?', 'crashed', 'over', 'hills', '"Crashed" is a loud, scary word.'],
+  [2, 'Giggles bubbled up from the tent.', 'Which word makes it happy?', 'Giggles', 'tent', 'up', 'Giggles are a happy sound.'],
+  [2, 'The wind wailed through the trees.', 'Which word makes it creepy?', 'wailed', 'trees', 'through', 'A wail is a long, sad cry, which makes it eerie.'],
+  [3, '"Oh great," {B} muttered.\n"Another flat tyre."', 'What is his tone?', 'annoyed', 'delighted', 'calm', 'He says "great" but he means the opposite (sarcasm): he is annoyed.'],
+  [3, '"We did it!" {G} cried.\n"We actually won!"', 'What is her tone?', 'thrilled', 'bored', 'angry', 'Exclamation marks and "actually won" show she is thrilled.'],
+  [3, 'Please, please let me go!\nI will never ask again.', 'What is the tone?', 'pleading', 'bossy', 'calm', '"Please, please" is begging, or pleading.'],
+  [3, 'Clean your room. Now.\nI will not ask again.', 'What is the tone?', 'stern', 'playful', 'worried', 'Short, strict sentences give a stern tone.'],
+  [3, 'I miss you every day.\nThe house is so quiet now.', 'What is the tone?', 'sad', 'cheerful', 'angry', 'Missing someone and a quiet house give a sad tone.'],
+  [3, 'Wow, a whole day of maths.\nI can hardly wait.', 'What is the tone?', 'sarcastic', 'excited', 'serious', 'The words sound keen, but the writer means the opposite: sarcastic.'],
+]
+const WQ = 'Who probably wrote it?', AQ = 'Who is it written for?', DQ = 'Who might disagree?', RQ = 'Should you trust it?'
+const WRITER: Item[] = [
+  [1, 'Our pies are the best in town!\nCome in today.', WQ, 'a pie shop', 'a doctor', 'a school', 'It wants you to come in and buy pies.'],
+  [1, 'Dear Mum, camp is great.\nI miss your cooking!', WQ, 'a child', 'a teacher', 'a chef', 'Someone at camp writing to their mum.'],
+  [1, 'Bring a hat for sports day.\nThe bus leaves at nine.', WQ, 'a teacher', 'a baker', 'a pilot', 'It gives school information.'],
+  [1, 'Lost: a grey cat called Smudge.\nPlease ring if found.', WQ, 'the owner', 'a vet', 'the cat', 'The person who lost the cat wants it back.'],
+  [1, 'Take one tablet twice a day.\nKeep away from children.', WQ, 'a doctor', 'a chef', 'a coach', 'Instructions about medicine.'],
+  [2, 'Don\'t forget your library book!\nMiss Lee, Room 4', AQ, 'students', 'doctors', 'toddlers', 'A teacher is reminding her class.'],
+  [2, 'Kids! Collect all six toys.\nOnly in Yummy Pops cereal.', AQ, 'children', 'adults', 'farmers', 'It starts with "Kids!" and is about toys.'],
+  [2, 'Dear parents, the trip costs $10.\nPlease pay by Friday.', AQ, 'parents', 'students', 'bus drivers', 'It starts "Dear parents" and asks for money.'],
+  [2, 'Plant tomatoes in spring.\nWater them every day.', AQ, 'gardeners', 'swimmers', 'babies', 'It tells you how to grow tomatoes.'],
+  [2, 'Players must arrive by 8 am.\nBring your boots and water.', AQ, 'the players', 'shoppers', 'the umpire', 'It says "Players must arrive".'],
+  [3, 'Toy Town has the best toys!\nSigned, the owner of Toy Town.', DQ, 'other shops', 'the owner', 'Toy Town', 'The owner wants you to shop there. Other toy shops would not agree.'],
+  [3, 'Cats are the perfect pet.\nFrom the Cat Lovers Club.', DQ, 'dog lovers', 'cat lovers', 'the club', 'A cat club will always say cats are best. Dog lovers might not agree.'],
+  [3, 'Homework should be banned!\nBy {B}, aged 11.', DQ, 'teachers', '{B}', 'his friends', 'Teachers set homework, so many would disagree.'],
+  [3, 'Our town needs a skate park.\nFrom the Skate Club.', 'Why is the writer keen?', 'they skate', 'they swim', 'they cook', 'The Skate Club would use the park.'],
+  [3, 'Sugar is not that bad for you.\nFrom Sweet Treats Lollies.', RQ, 'not fully', 'yes, fully', 'yes, always', 'A lolly company makes money from sugar, so it may be one-sided.'],
+  [3, 'Brush your teeth twice a day.\nFrom the Dental Association.', RQ, 'yes, mostly', 'no, never', 'no, it lies', 'Dentists know about teeth and don\'t sell lollies, so it is a fair source.'],
+]
+
 /* ---------------- the skills ---------------- */
 /** Each skill's texts, for the tests. */
 export const READING_TEXTS: Record<string, Item[]> = {}
@@ -249,4 +372,10 @@ export const READING: Skill[] = [
   rd('r4-main', 4, 'What is it mostly about?', 'The main idea', ['The main idea is what the whole text is about, not just one detail.', 'A good title fits all of the sentences.'], MAIN),
   rd('r4-purpose', 4, 'Why was it written?', 'Inform, persuade or entertain', ['To inform: it gives facts.', 'To persuade: it tries to make you think or do something.', 'To entertain: a story, joke or poem, for fun.'], PURPOSE),
   rd('r4-sayings', 4, 'Sayings and similes', 'as busy as a bee', ['A simile compares two things with "as" or "like": as quick as a cheetah.', 'A saying doesn\'t mean what the words say: "raining cats and dogs" means heavy rain.'], SAYINGS),
+  rd('r5-fact', 5, 'Fact or opinion?', 'What can be checked, and what someone thinks', ['A fact can be checked: a spider has eight legs.', 'An opinion is what someone thinks or feels: spiders are scary.', 'Words like best, should, boring and beautiful are clues for an opinion.'], FACT),
+  rd('r5-char', 5, 'What is the character like?', 'Honest, selfish, brave...', ['Writers show what a character is like through what they do and say.', 'Gives back a wallet? Honest. Keeps the biggest slice? Selfish.', 'Think of a word for the kind of person they are.'], CHAR),
+  rd('r5-figure', 5, 'Figurative language', 'Metaphors, exaggeration, personification', ['Exaggeration (hyperbole) makes things bigger than they are: a bag that weighs a tonne.', 'Personification gives things human actions: the wind howled.', 'A metaphor says one thing IS another: the room was an oven.'], FIGURE),
+  rd('r6-theme', 6, 'What is the message?', 'The lesson of the story', ['Many stories teach a lesson, or message, without saying it.', 'Ask: what happened in the end, and why? What should we learn from it?'], THEME),
+  rd('r6-tone', 6, 'Mood and tone', 'Spooky, peaceful, sarcastic', ['The mood is the feeling a text gives you: spooky, cheerful, peaceful.', 'Writers choose words to set the mood: creaked, crept, wailed.', 'Tone is how the writer or speaker sounds: stern, pleading, sarcastic.'], TONE),
+  rd('r6-writer', 6, 'Writer and audience', 'Who wrote it, for whom, and is it fair?', ['Ask who wrote it and who it is for: an ad is written to sell, a letter to a friend.', 'Someone who gains from it may tell only one side.', 'Think about who might disagree.'], WRITER),
 ]

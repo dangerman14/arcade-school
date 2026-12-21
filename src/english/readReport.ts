@@ -16,15 +16,15 @@ export const GROUPS: Group[] = [
     home: 'After a page, ask a who, what or where question, then "Show me where it says that." Pointing to the words matters more than remembering.',
   },
   {
-    id: 'infer', name: 'Working it out from clues', what: 'Adding up clues the text doesn\'t spell out: feelings, reasons, what happens next.', skills: ['r1-feel', 'r3-why', 'r3-clues', 'r3-next'],
+    id: 'infer', name: 'Working it out from clues', what: 'Adding up clues the text doesn\'t spell out: feelings, reasons, what happens next, what a character is like, the mood.', skills: ['r1-feel', 'r3-why', 'r3-clues', 'r3-next', 'r5-char', 'r6-tone'],
     home: 'Stop now and then to ask "How do you think they feel?" or "What will happen next?", and always "How do you know?" Model it yourself: "I think she\'s nervous, because she\'s biting her nails."',
   },
   {
-    id: 'words', name: 'Words and language', what: 'Working out new words from the sentences around them, and sayings and similes.', skills: ['r2-words', 'r4-sayings'],
+    id: 'words', name: 'Words and language', what: 'Working out new words from the sentences around them, sayings, similes and metaphors.', skills: ['r2-words', 'r4-sayings', 'r5-figure'],
     home: 'When you meet a new word, don\'t explain it straight away. Ask "What could it mean? What helped you guess?" Point out sayings like "over the moon" and talk about what they really mean.',
   },
   {
-    id: 'big', name: 'The big picture', what: 'What a whole text is mostly about, and why it was written.', skills: ['r4-main', 'r4-purpose'],
+    id: 'big', name: 'The big picture', what: 'What a whole text is mostly about, why and by whom it was written, fact or opinion, and the message.', skills: ['r4-main', 'r4-purpose', 'r5-fact', 'r6-theme', 'r6-writer'],
     home: 'At the end, ask for the whole thing in one sentence, or a new title for it. With ads, signs and news, ask "What does the writer want you to think or do?"',
   },
 ]

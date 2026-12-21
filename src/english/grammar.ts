@@ -1,5 +1,5 @@
 /*
- * Grammar and punctuation, Years 1 to 4 (Australian Curriculum: English, Language strand).
+ * Grammar and punctuation, Years 1 to 6 (Australian Curriculum: English, Language strand).
  * Each skill makes multiple-choice questions, so it plays in any arcade game that uses plain questions,
  * and some make "eat the ..." rounds for Number Serpent. Prompts either end in "?" or have a "___" gap,
  * and `fixed` holds the sentence written correctly, for feedback.
@@ -258,6 +258,318 @@ const e4homo = (t: Tier): Question => {
   return mk('e4-homo', s, a, w, why, s.replace('___', a))
 }
 
+/* ---------------- Year 5 ---------------- */
+/** sentence with a gap, the joining word, two that don't make sense there, why */
+const SUBCONJ: [string, string, string[], string][] = [
+  ['Wait here ___ the bell rings.', 'until', ['although', 'whereas'], '"until" means up to the time that something happens.'],
+  ["We can't go out ___ the rain stops.", 'until', ['although', 'whereas'], '"until" means up to the time that something happens.'],
+  ['Dad cooked dinner ___ we set the table.', 'while', ['unless', 'whereas'], '"while" means at the same time.'],
+  ['Brush your teeth ___ you go to bed.', 'before', ['although', 'whereas'], '"before" tells you which comes first.'],
+  ['The dog barked ___ the postie came.', 'when', ['although', 'unless'], '"when" tells you the time it happened.'],
+  ['We will be late ___ we hurry.', 'unless', ['because', 'so that'], '"unless" means "if not": we\'ll be late if we don\'t hurry.'],
+  ["I won't swim ___ the water is warm.", 'unless', ['whereas', 'so'], '"unless" means "if not": no swim if the water isn\'t warm.'],
+  ['I went outside ___ it was raining.', 'although', ['unless', 'whereas'], '"although" joins two ideas that seem to clash.'],
+  ['She kept running ___ she was tired.', 'although', ['unless', 'so that'], '"although" joins two ideas that seem to clash.'],
+  ['Mia likes tea, ___ Leo likes juice.', 'whereas', ['unless', 'until'], '"whereas" shows how two things are different.'],
+  ['We stayed inside ___ it was so cold.', 'since', ['unless', 'whereas'], '"since" can mean "because".'],
+]
+const SUBCL: [string, string, string[]][] = [
+  ['Although it was cold, we swam.', 'Although', ['cold', 'swam']],
+  ['When the bell rang, we ran out.', 'When', ['bell', 'ran']],
+  ['We stayed in because it rained.', 'because', ['stayed', 'rained']],
+  ['If you hurry, you can come too.', 'If', ['hurry', 'come']],
+  ['I read a book while I waited.', 'while', ['read', 'waited']],
+  ['Unless it rains, we will play.', 'Unless', ['rains', 'play']],
+]
+const e5subconj = (t: Tier): Question => {
+  if (t === 3) {
+    const [s, a, w] = pick(SUBCL)
+    return mk('e5-subconj', `${s}\nWhich word starts the subordinate clause?`, a, w, 'The subordinate clause can\'t stand on its own. It starts with a joining word like when, if, because or although.')
+  }
+  const pool = t === 1 ? SUBCONJ.filter((c) => ['until', 'while', 'before', 'when'].includes(c[1])) : SUBCONJ
+  const [s, a, w, why] = pick(pool)
+  return mk('e5-subconj', s, a, w, why, s.replace('___', a))
+}
+const MODAL_GAP: [string, string, string[]][] = [
+  ['It is the law. You ___ wear a seatbelt.', 'must', ['might', 'may']],
+  ['Stop! You ___ not cross on a red light.', 'must', ['might', 'could']],
+  ['Take a coat. It ___ rain later.', 'might', ['must', 'shall']],
+  ["I'm not sure. I ___ come to the party.", 'might', ['must', 'shall']],
+  ['Ask Mum. She ___ say yes.', 'might', ['must', 'shall']],
+]
+const MODAL_SURE: [string[], string, string][] = [
+  [['must', 'might', 'could'], 'must', 'most'], [['will', 'may', 'might'], 'will', 'most'], [['must', 'should', 'may'], 'must', 'most'],
+  [['might', 'will', 'must'], 'might', 'least'], [['could', 'must', 'will'], 'could', 'least'], [['may', 'should', 'must'], 'may', 'least'],
+]
+const MODAL_LEVEL: [string, string, string][] = [
+  ['You must wear a helmet.', 'must', 'high'], ['We will win the game.', 'will', 'high'], ['You should eat your greens.', 'should', 'medium'],
+  ['It would be nice to go.', 'would', 'medium'], ['It might snow tonight.', 'might', 'low'], ['You could try the red one.', 'could', 'low'], ['We may be a bit late.', 'may', 'low'],
+]
+const MODALS = ['must', 'will', 'shall', 'should', 'would', 'might', 'could', 'may', 'can']
+const e5modal = (t: Tier): Question => {
+  if (t === 1) {
+    const [s, a, w] = pick(MODAL_GAP)
+    return mk('e5-modal', s, a, w, a === 'must' ? '"must" means there is no choice.' : '"might" means it is possible, but not certain.', s.replace('___', a))
+  }
+  if (t === 2) {
+    const [ws, a, k] = pick(MODAL_SURE)
+    return mk('e5-modal', `Which word sounds the ${k} sure?`, a, ws.filter((x) => x !== a), 'must and will are very sure (high). should and would are in the middle. might, could and may are not very sure (low).')
+  }
+  const [s, w, lvl] = pick(MODAL_LEVEL)
+  return mk('e5-modal', `${s}\nHow strong is "${w}": high, medium or low?`, lvl, ['high', 'medium', 'low'].filter((x) => x !== lvl), 'High: must, will. Medium: should, would. Low: might, could, may.')
+}
+/** tier, sentence, answer, two wrong */
+const COMPARE: [Tier, string, string, string[]][] = [
+  [1, 'Leo is ___ than his little brother.', 'taller', ['tallest', 'more tall']],
+  [1, 'A cheetah is ___ than a horse.', 'faster', ['fastest', 'more fast']],
+  [1, 'Of all the puppies, Max is the ___.', 'smallest', ['smaller', 'most small']],
+  [1, 'Mia is the ___ girl in her class.', 'tallest', ['taller', 'most tall']],
+  [1, 'Which is ___: a mouse or a horse?', 'heavier', ['heaviest', 'more heavy']],
+  [2, 'This is the ___ pie I have ever had.', 'best', ['goodest', 'better']],
+  [2, 'My cold is ___ today than yesterday.', 'worse', ['worst', 'badder']],
+  [2, 'That was the ___ film ever!', 'worst', ['baddest', 'worse']],
+  [2, 'A phone is ___ than a brick.', 'more useful', ['usefuller', 'most useful']],
+  [2, 'Your drawing is ___ than mine.', 'better', ['gooder', 'best']],
+  [3, 'I have ___ marbles than you.', 'fewer', ['less', 'lesser']],
+  [3, 'There is ___ milk than yesterday.', 'less', ['fewer', 'lesser']],
+  [3, 'Of the two twins, Ava is the ___.', 'older', ['oldest', 'more old']],
+  [3, 'There were ___ people than last year.', 'fewer', ['less', 'lesser']],
+  [3, 'Which of the two bags is ___?', 'lighter', ['lightest', 'more light']],
+]
+const e5compare = (t: Tier): Question => {
+  const [, s, a, w] = pick(COMPARE.filter((c) => c[0] === t))
+  const hint = a === 'fewer' ? 'Use "fewer" for things you can count (marbles) and "less" for things you can\'t (milk).'
+    : a === 'less' ? 'Use "less" for things you can\'t count, like milk or water.'
+      : ['best', 'worse', 'worst', 'better'].includes(a) ? 'good, better, best. bad, worse, worst.'
+        : a.startsWith('more') ? 'Long words use "more" and "most" instead of -er and -est.'
+          : a === 'older' || a === 'lighter' ? 'Comparing two? Use -er. Three or more? Use -est.'
+            : a.endsWith('est') ? 'Comparing three or more? Use -est: the tallest.' : 'Comparing two things? Use -er and "than": taller than.'
+  return mk('e5-compare', s, a, w, hint, s.replace('___', a))
+}
+/** tier, sentence, answer, two wrong */
+const PERFECT: [Tier, string, string, string[]][] = [
+  [1, 'She has ___ all her lunch.', 'eaten', ['ate', 'eated']],
+  [1, 'I have ___ that film twice.', 'seen', ['saw', 'seed']],
+  [1, 'They have ___ home already.', 'gone', ['went', 'goed']],
+  [1, 'Have you ___ your homework?', 'done', ['did', 'doed']],
+  [1, 'Who has ___ my pencil?', 'taken', ['took', 'taked']],
+  [2, 'He has ___ a letter to Nan.', 'written', ['wrote', 'writed']],
+  [2, 'She has ___ the ball over the fence.', 'thrown', ['threw', 'throwed']],
+  [2, 'We have ___ in the sea today.', 'swum', ['swam', 'swimmed']],
+  [2, 'The kids have ___ their lunches.', 'brought', ['brang', 'bringed']],
+  [2, 'The bell had ___ before we got there.', 'rung', ['rang', 'ringed']],
+  [2, 'Our team has ___ the cup!', 'won', ['winned', 'wins']],
+  [3, 'Yesterday I ___ a whale.', 'saw', ['seen', 'seed']],
+  [3, 'Last week we ___ to Perth.', 'went', ['gone', 'goed']],
+  [3, 'She ___ her dinner an hour ago.', 'ate', ['eaten', 'eated']],
+  [3, 'The vase was ___ into pieces.', 'broken', ['broke', 'breaked']],
+  [3, 'I ___ my homework last night.', 'did', ['done', 'doed']],
+]
+const e5perfect = (t: Tier): Question => {
+  const [, s, a, w] = pick(PERFECT.filter((c) => c[0] === t))
+  const hint = /\b(has|have|had|was)\b[^_]*___/i.test(s) ? `After has, have, had or was, use the special past form: ${a}.` : `It happened at a set time in the past, with no "has" or "have", so use "${a}".`
+  return mk('e5-perfect', s, a, w, hint, s.replace('___', a))
+}
+const OPENERS: [string, string][] = [
+  ['When the bell rang', 'we ran outside'], ['If it rains', 'we will stay in'], ['Although she was tired', 'Ava kept going'],
+  ['Because the bus was late', 'we missed it'], ['While Dad cooked', 'we set the table'], ['Before you leave', 'turn off the light'], ['As soon as we arrived', 'it began to rain'],
+]
+const NAMED: [string, string][] = [
+  ["Yes I'd love to come.", 'Yes'], ["No we can't stay.", 'No'], ['Mia can you pass the salt?', 'Mia'], ['Ben look at this!', 'Ben'], ['Well that was a surprise.', 'Well'], ['Come here Max.', 'here'],
+]
+const e5comma = (t: Tier): Question => {
+  if (t === 3) {
+    const [s, a] = pick(NAMED)
+    const others = s.replace(/[.?!]/g, '').split(' ').filter((x) => x !== a && x.length > 1)
+    const fixed = s.replace(new RegExp(`\\b${a}\\b`), `${a},`)
+    return mk('e5-comma', `${s}\nWhich word needs a comma after it?`, a, two(others), a === 'here' ? 'Put a comma before the name of someone you are talking to.' : ['Yes', 'No', 'Well'].includes(a) ? 'Put a comma after yes, no or well at the start.' : 'Put a comma after the name of someone you are talking to.', fixed)
+  }
+  const [f, rest] = pick(OPENERS)
+  const last = f.split(' ').at(-1)!, after = rest.split(' ')[0], end = rest.split(' ').at(-1)!
+  if (t === 1) return mk('e5-comma', `${f}___ ${rest}.`, ',', ['.', '!'], 'When a sentence starts with the subordinate clause, put a comma after it.', `${f}, ${rest}.`)
+  return mk('e5-comma', `${f} ${rest}.\nWhich word needs a comma after it?`, last, [after, end], `"${f}" can't stand on its own and comes first, so a comma follows it.`, `${f}, ${rest}.`)
+}
+/** tier, sentence, answer, two wrong, why */
+const MIXUP: [Tier, string, string, string[], string][] = [
+  [1, 'My dog is bigger ___ yours.', 'than', ['then', 'that'], '"than" compares. "then" means next.'],
+  [1, 'We had lunch, ___ we went swimming.', 'then', ['than', 'that'], '"then" means next. "than" compares.'],
+  [1, '___ did you put my hat?', 'Where', ['Were', 'Wear'], '"where" asks about a place.'],
+  [1, 'We ___ late for school.', 'were', ['where', 'wear'], '"were" is the past of "are".'],
+  [2, '___ bag is this?', 'Whose', ["Who's", 'Whos'], '"whose" asks who owns it. "who\'s" means "who is".'],
+  [2, '___ coming to the party?', "Who's", ['Whose', 'Whos'], '"who\'s" means "who is".'],
+  [2, 'Please be ___ in the library.', 'quiet', ['quite', 'quit'], '"quiet" means not noisy. "quite" means "fairly".'],
+  [2, 'The film was ___ good.', 'quite', ['quiet', 'quit'], '"quite" means "fairly". "quiet" means not noisy.'],
+  [2, "Don't ___ your ticket.", 'lose', ['loose', 'loss'], '"lose" is the opposite of find. "loose" is the opposite of tight.'],
+  [2, 'My tooth is ___ and wobbly.', 'loose', ['lose', 'loss'], '"loose" is the opposite of tight.'],
+  [3, 'I should ___ brought a coat.', 'have', ['of', 'off'], '"should have" can sound like "should of", but it is always "have".'],
+  [3, 'We could ___ won that game!', 'have', ['of', 'off'], '"could have" can sound like "could of", but it is always "have".'],
+  [3, 'You must ___ been tired.', 'have', ['of', 'off'], '"must have" can sound like "must of", but it is always "have".'],
+  [3, '___ going to be late!', "We're", ['Were', 'Where'], '"we\'re" means "we are".'],
+  [3, 'This box is heavier ___ that one.', 'than', ['then', 'that'], '"than" compares two things.'],
+]
+const e5confused = (t: Tier): Question => {
+  const [, s, a, w, why] = pick(MIXUP.filter((m) => m[0] === t))
+  return mk('e5-confused', s, a, w, why, s.replace('___', a))
+}
+/** tier, sentence with one proper noun not capitalised, that word, hint */
+const PROPER: [Tier, string, string, string][] = [
+  [1, 'We learn french on Fridays.', 'french', 'Languages start with a capital: French.'],
+  [1, 'My uncle speaks japanese.', 'japanese', 'Languages start with a capital: Japanese.'],
+  [1, 'Our neighbour is greek.', 'greek', 'Where people are from starts with a capital: Greek.'],
+  [1, 'Mars is closer to us than jupiter.', 'jupiter', 'Planets are names, so they start with a capital.'],
+  [1, 'Dr smith checked my ears.', 'smith', 'People\'s names start with a capital, after a title like Dr too.'],
+  [2, 'We march on anzac Day.', 'anzac', 'Special days start with a capital: Anzac Day.'],
+  [2, 'We had a picnic on australia Day.', 'australia', 'Special days start with a capital: Australia Day.'],
+  [2, 'Have you ever climbed uluru?', 'uluru', 'Names of places and landmarks start with a capital.'],
+  [2, 'The murray River is very long.', 'murray', 'Every word in a place name gets a capital: Murray River.'],
+  [3, "Our class read Charlotte's web.", 'web', 'The main words of a book title start with capitals.'],
+  [3, 'We went to see the Sydney opera House.', 'opera', 'Every main word in a name gets a capital: Sydney Opera House.'],
+  [3, 'We swam in the Indian ocean.', 'ocean', 'Every word in a place name gets a capital: Indian Ocean.'],
+  [3, 'Mum works at Sunny Hill hospital.', 'hospital', 'Every word in a name gets a capital: Sunny Hill Hospital.'],
+]
+const e5caps = (t: Tier): Question => {
+  const [, s, target, hint] = pick(PROPER.filter((p) => p[0] === t))
+  const others = s.replace(/[.?!]/g, '').split(' ').filter((w, i) => i > 0 && w !== target && w.length > 1 && w === w.toLowerCase() && w !== 'the')
+  return mk('e5-caps', `${s}\nWhich word needs a capital?`, target, two(others), hint, s.replace(new RegExp(`\\b${target}\\b`), cap(target)))
+}
+
+/* ---------------- Year 6 ---------------- */
+const BY: [string, string, string, string, string][] = [
+  ['The window was smashed by a ball.', 'What smashed the window?', 'a ball', 'the window', 'a bird'],
+  ['The song was sung by the choir.', 'Who sang the song?', 'the choir', 'the song', 'the band'],
+  ['The fish was caught by Nan.', 'Who caught the fish?', 'Nan', 'the fish', 'Pop'],
+  ['The mouse was chased by the cat.', 'Who did the chasing?', 'the cat', 'the mouse', 'the dog'],
+  ['The cup was won by our team.', 'Who won the cup?', 'our team', 'the cup', 'no one'],
+  ['The cake was eaten by the dog.', 'Who ate the cake?', 'the dog', 'the cake', 'Dad'],
+]
+const ACTIVE = ['The dog ate the cake.', 'Nan caught a big fish.', 'Our team won the cup.', 'The cat chased the mouse.', 'A ball smashed the window.']
+const BE: [string, string, string[]][] = [
+  ['The ball ___ kicked by Sam.', 'was', ['were', 'did']], ['The cakes ___ eaten by the kids.', 'were', ['was', 'did']],
+  ['The letters ___ written by hand.', 'were', ['was', 'did']], ['The road ___ closed by police.', 'was', ['were', 'did']],
+  ['The kids ___ told to wait outside.', 'were', ['was', 'did']], ['The bridge ___ built in 1932.', 'was', ['were', 'did']],
+]
+const e6voice = (t: Tier): Question => {
+  if (t === 1) {
+    const [s, q, a, w1, w2] = pick(BY)
+    return mk('e6-voice', `${s}\n${q}`, a, [w1, w2], 'In a passive sentence, the one doing it comes after "by".', s)
+  }
+  if (t === 2) {
+    const passive = Math.random() < 0.5, s = passive ? pick(BY)[0] : pick(ACTIVE), a = passive ? 'passive' : 'active'
+    return mk('e6-voice', `${s}\nIs it active or passive?`, a, [passive ? 'active' : 'passive', 'a command'], passive ? 'The thing it happened to comes first, then "was ... by": passive.' : 'The one doing it comes first: active.', s)
+  }
+  const [s, a, w] = pick(BE)
+  return mk('e6-voice', s, a, w, 'Passive sentences use was (one) or were (more than one) with the verb.', s.replace('___', a))
+}
+const REL: [Tier, string, string, string[]][] = [
+  [1, 'The girl ___ won the race is my cousin.', 'who', ['which', 'whose']],
+  [1, 'The book ___ I borrowed was great.', 'which', ['who', 'whose']],
+  [1, 'Our teacher, ___ is from Perth, loves art.', 'who', ['which', 'whose']],
+  [1, 'The bike, ___ was red, was stolen.', 'which', ['who', 'where']],
+  [2, 'This is the park ___ we play soccer.', 'where', ['who', 'whose']],
+  [2, 'That is the shop ___ I got my shoes.', 'where', ['who', 'whose']],
+  [2, 'The boy ___ dog barks lives next door.', 'whose', ['who', 'which']],
+  [2, 'The man ___ car broke down called us.', 'whose', ['who', 'which']],
+  [2, 'The girl ___ hat blew away is upset.', 'whose', ['who', 'which']],
+]
+const RELFIND: [string, string, string[]][] = [
+  ['The boy who lives next door is ten.', 'who', ['boy', 'lives']], ['The cake, which was huge, was gone.', 'which', ['cake', 'huge']],
+  ['That is the beach where we swam.', 'where', ['beach', 'swam']], ['The girl whose bag was lost cried.', 'whose', ['girl', 'lost']],
+]
+const e6relative = (t: Tier): Question => {
+  if (t === 3) {
+    const [s, a, w] = pick(RELFIND)
+    return mk('e6-relative', `${s}\nWhich word starts the relative clause?`, a, w, 'A relative clause adds information about a noun. It starts with who, which, whose, where or that.')
+  }
+  const [, s, a, w] = pick(REL.filter((r) => r[0] === t || (t === 2 && r[0] === 1 && Math.random() < 0.3)))
+  const why = { who: '"who" is for people.', which: '"which" is for things and animals.', where: '"where" is for places.', whose: '"whose" shows who something belongs to.' }[a]!
+  return mk('e6-relative', s, a, w, why, s.replace('___', a))
+}
+const SAME: [string, string, string[]][] = [
+  ['We went to the beach and ___ a sandcastle.', 'built', ['build', 'building']],
+  ['She walks to school and ___ the bus home.', 'catches', ['caught', 'catching']],
+  ['He opened the door and ___ inside.', 'looked', ['looks', 'looking']],
+  ['When I got home, I ___ a snack.', 'made', ['make', 'makes']],
+  ['Tomorrow we will pack and ___ early.', 'leave', ['left', 'leaving']],
+  ['The dog barks whenever someone ___.', 'knocks', ['knocked', 'knocking']],
+  ['Last night it rained and the wind ___.', 'howled', ['howls', 'will howl']],
+  ['I eat breakfast, then I ___ my teeth.', 'brush', ['brushed', 'brushing']],
+]
+const SHIFT: [string, string, string[], string][] = [
+  ['We ran to the park and play on the swings.', 'play', ['ran', 'park'], 'We ran to the park and played on the swings.'],
+  ['Yesterday she opened the box and finds a pup.', 'finds', ['opened', 'box'], 'Yesterday she opened the box and found a pup.'],
+  ['Last week we visit Nan and ate her cake.', 'visit', ['ate', 'Nan'], 'Last week we visited Nan and ate her cake.'],
+  ['Every morning I wake up and brushed my teeth.', 'brushed', ['wake', 'morning'], 'Every morning I wake up and brush my teeth.'],
+  ['Yesterday Leo kicks the ball and scored.', 'kicks', ['scored', 'ball'], 'Yesterday Leo kicked the ball and scored.'],
+]
+const e6tense = (t: Tier): Question => {
+  if (t === 3) {
+    const [s, a, w, fixed] = pick(SHIFT)
+    return mk('e6-tense', `${s}\nWhich verb is in the wrong tense?`, a, w, 'Keep the verbs in the same tense. Words like "yesterday" and "every morning" tell you which.', fixed)
+  }
+  const pool = t === 1 ? SAME.slice(0, 4) : SAME
+  const [s, a, w] = pick(pool)
+  return mk('e6-tense', s, a, w, 'Keep the tense the same as the other verbs in the sentence.', s.replace('___', a))
+}
+/** tier, first sentence, linking word, rest of the second sentence, two wrong, why */
+const LINK: [Tier, string, string, string, string[], string][] = [
+  [1, 'First, mix the flour and eggs.', 'Next', 'pour it into a tin.', ['However', 'For example'], '"Next" tells you what comes after.'],
+  [1, 'We drove for hours and hours.', 'Finally', 'we reached the beach.', ['However', 'For example'], '"Finally" tells you it is at the end.'],
+  [1, 'Mum cooked dinner.', 'Meanwhile', 'Dad set the table.', ['Therefore', 'For example'], '"Meanwhile" means at the same time.'],
+  [1, 'Put on your shoes.', 'Then', 'grab your bag.', ['However', 'For example'], '"Then" tells you what comes after.'],
+  [2, 'It was raining heavily.', 'However', 'the match went ahead.', ['Therefore', 'For example'], '"However" shows a contrast: rain, but the match still went ahead.'],
+  [2, 'The shop was closed.', 'Therefore', 'we went home.', ['However', 'For example'], '"Therefore" means "so": it shows a result.'],
+  [2, 'Many animals live in the bush.', 'For example', 'koalas and wombats do.', ['However', 'Therefore'], '"For example" gives an example.'],
+  [2, 'The test was hard.', 'However', 'I still passed.', ['Therefore', 'For example'], '"However" shows a contrast.'],
+  [3, 'I studied hard all week.', 'As a result', 'I passed the test.', ['However', 'Instead'], '"As a result" shows what happened because of it.'],
+  [3, "We didn't go to the beach.", 'Instead', 'we went to the pool.', ['For example', 'Firstly'], '"Instead" means in place of something else.'],
+  [3, 'Exercise keeps you fit.', 'Furthermore', 'it helps you sleep.', ['However', 'Instead'], '"Furthermore" adds another point.'],
+  [3, 'Cats sleep most of the day.', 'In contrast', 'dogs need lots of exercise.', ['Therefore', 'For example'], '"In contrast" shows how two things are different.'],
+  [3, 'The team trained every day.', 'As a result', 'they won the cup.', ['However', 'Meanwhile'], '"As a result" shows what happened because of it.'],
+]
+const e6link = (t: Tier): Question => {
+  const [, a, j, b, w, why] = pick(LINK.filter((l) => l[0] === t))
+  return mk('e6-link', `${a}\n___, ${b}`, j, w, why, `${a} ${j}, ${b}`)
+}
+const COLON: [string, string][] = [
+  ['Bring three things', 'a hat, food and water.'], ['I have two pets', 'a cat and a dog.'], ['We grow three herbs', 'mint, basil and sage.'],
+  ['The sign has two colours', 'red and white.'], ['You need two things', 'paper and glue.'],
+]
+const SEMI: [string, string][] = [
+  ['It was late', 'we went home.'], ['Mia loves maths', 'Leo loves art.'], ['The sun set', 'the stars came out.'],
+  ['I was tired', 'I went to bed early.'], ['The rain stopped', 'we went outside.'],
+]
+const e6colon = (t: Tier): Question => {
+  if (t === 1 || (t === 3 && Math.random() < 0.5)) {
+    const [a, b] = pick(COLON)
+    if (t === 3) {
+      const last = a.split(' ').at(-1)!, first = b.split(' ').find((x) => x.length > 2)!.replace(/[,.]/g, '')
+      return mk('e6-colon', `${a} ${b}\nWhich word needs a colon after it?`, last, [first, a.split(' ')[0]], 'A colon goes after a full sentence, just before the list it introduces.', `${a}: ${b}`)
+    }
+    return mk('e6-colon', `${a}___ ${b}`, ':', [';', '?'], 'A colon introduces a list.', `${a}: ${b}`)
+  }
+  const [a, b] = pick(SEMI)
+  return mk('e6-colon', `${a}___ ${b}`, ';', [',', '?'], 'Two sentences that go together can be joined with a semicolon. A comma alone is not strong enough.', `${a}; ${b}`)
+}
+/** tier, sentence, answer, two wrong, why */
+const APOS: [Tier, string, string, string[], string][] = [
+  [1, 'I bought three ___ at the shop.', 'apples', ["apple's", "apples'"], 'Just more than one, not owning anything: no apostrophe.'],
+  [1, 'The ___ are ripe.', 'bananas', ["banana's", "bananas'"], 'Just more than one, not owning anything: no apostrophe.'],
+  [1, '___ been raining all day.', "It's", ['Its', "Its'"], '"It\'s" means "it has" or "it is".'],
+  [1, 'The cat licked ___ paw.', 'its', ["it's", "its'"], '"its" means belonging to it. No apostrophe.'],
+  [2, 'All the ___ bags were wet.', "girls'", ["girl's", 'girls'], 'Many owners ending in s: the apostrophe goes after the s.'],
+  [2, 'Both ___ tails were wagging.', "dogs'", ["dog's", 'dogs'], 'Two dogs own the tails: apostrophe after the s.'],
+  [2, 'The ___ hats were on the bench.', "children's", ["childrens'", 'childrens'], '"children" has no s, so add \'s.'],
+  [2, "My ___ bike has a flat tyre.", "sister's", ["sisters'", 'sisters'], 'One sister owns it: \'s.'],
+  [3, 'The ___ shoes were by the door.', "men's", ["mens'", 'mens'], '"men" has no s, so add \'s.'],
+  [3, 'Two ___ ago we went camping.', 'weeks', ["week's", "weeks'"], 'Just more than one week, not owning anything: no apostrophe.'],
+  [3, 'The ___ nests were high up.', "birds'", ["bird's", 'birds'], 'Many birds, so the apostrophe goes after the s.'],
+  [3, '___ been a long day.', "It's", ['Its', "Its'"], '"It\'s" here means "it has".'],
+]
+const e6apos = (t: Tier): Question => {
+  const [, s, a, w, why] = pick(APOS.filter((x) => x[0] === t))
+  return mk('e6-apos', s, a, w, why, s.replace('___', a))
+}
+
 /* ---------------- the skills ---------------- */
 const sk = (id: string, year: YearLevel, strand: 'grammar' | 'punctuation', title: string, blurb: string, teach: string[], q: (t: Tier) => Question, extra: Partial<Skill> = {}): Skill =>
   ({ id, year, strand, title, blurb, teach, q, ...extra })
@@ -285,12 +597,25 @@ const GRAMMAR_ONLY: Skill[] = [
   sk('e4-front', 4, 'punctuation', 'Fronted adverbials', 'After lunch, we played.', ['Words at the start that say when, where or how are a fronted adverbial.', 'Put a comma after them: After lunch, we played outside.'], e4front),
   sk('e4-tense', 4, 'grammar', 'Past, present and future', 'went, am going, will go', ['Past: Last Sunday I went.', 'Now: Right now I am going.', 'Future: Tomorrow I will go.'], e4tense),
   sk('e4-homo', 4, 'grammar', 'their, there, they\'re', 'Words that sound the same', ['their = belongs to them. there = a place. they\'re = they are.', 'your = belongs to you. you\'re = you are.', 'to, too (also, very) and two (2). its (belongs to it), it\'s (it is).'], e4homo),
+  sk('e5-subconj', 5, 'grammar', 'Joining clauses', 'although, unless, until, while', ['A main clause makes sense on its own: we swam.', 'A subordinate clause doesn\'t: although it was cold. It needs the main clause.', 'Joining words like although, unless, until, while, when and since start a subordinate clause.'], e5subconj),
+  sk('e5-modal', 5, 'grammar', 'How sure? Modal verbs', 'must, should, might', ['Modal verbs show how sure or how strong something is.', 'High: must, will. Medium: should, would. Low: might, could, may.', 'You must wear a seatbelt (no choice). It might rain (maybe).'], e5modal, { classify: () => eat('e5-modal', 'Eat the MODAL verbs (must, might...)', MODALS, [...NOUNS, ...ADJS]) }),
+  sk('e5-compare', 5, 'grammar', 'Comparing', 'taller, tallest, better, best', ['Comparing two: add -er and use "than": taller than.', 'Comparing three or more: add -est: the tallest.', 'Long words use more and most: more useful. Some change: good, better, best; bad, worse, worst.', 'Fewer is for things you can count; less is for things you can\'t.'], e5compare, { classify: () => eat('e5-compare', 'Eat the words for THREE OR MORE (-est)', ['tallest', 'fastest', 'smallest', 'heaviest', 'best', 'worst', 'oldest'], ['taller', 'faster', 'smaller', 'heavier', 'better', 'worse', 'older']) }),
+  sk('e5-perfect', 5, 'grammar', 'has eaten, had gone', 'Verbs after has, have and had', ['After has, have or had, many verbs change: I ate, but I have eaten.', 'I saw, I have seen. I went, I have gone. I did, I have done.', 'Never "I seen" or "I done": they need has or have.'], e5perfect, { classify: () => eat('e5-perfect', 'Eat the words that go after HAS (has eaten)', ['eaten', 'seen', 'gone', 'done', 'taken', 'written', 'thrown', 'swum', 'rung', 'broken'], ['ate', 'saw', 'went', 'did', 'took', 'wrote', 'threw', 'swam', 'rang', 'broke']) }),
+  sk('e5-comma', 5, 'punctuation', 'Commas in longer sentences', 'When it rang, we ran.', ['When a sentence starts with a subordinate clause, put a comma after it: When the bell rang, we ran outside.', 'Put a comma after yes, no or well at the start: Yes, please.', 'Use commas around the name of someone you talk to: Mia, can you help?'], e5comma),
+  sk('e5-confused', 5, 'grammar', 'Words people mix up', 'than, then, whose, should have', ['than compares (bigger than); then means next.', 'whose asks who owns it; who\'s means who is.', 'quiet is not noisy; quite means fairly. lose is the opposite of find; loose is the opposite of tight.', 'It is always "should have", never "should of".'], e5confused),
+  sk('e5-caps', 5, 'punctuation', 'Capitals for names of things', 'French, Anzac Day, Indian Ocean', ['Languages and where people are from: French, Greek.', 'Special days, planets and landmarks: Anzac Day, Jupiter, Uluru.', 'Every main word of a name or title: Sydney Opera House, Charlotte\'s Web.'], e5caps),
+  sk('e6-voice', 6, 'grammar', 'Active and passive', 'The ball was kicked by Sam.', ['Active: the one doing it comes first: Sam kicked the ball.', 'Passive: the thing it happened to comes first: The ball was kicked by Sam.', 'Passive sentences use was or were, and often "by".'], e6voice),
+  sk('e6-relative', 6, 'grammar', 'who, which, whose, where', 'Relative clauses', ['A relative clause adds information about a noun: the girl who won.', 'who is for people, which is for things and animals, where is for places.', 'whose shows who owns something: the boy whose dog barks.'], e6relative),
+  sk('e6-tense', 6, 'grammar', 'Keeping the tense the same', 'went and built, not went and build', ['In one sentence or story, keep the verbs in the same tense.', 'We went to the beach and built a sandcastle (both past).', 'Time words like yesterday, every day and tomorrow tell you which tense.'], e6tense),
+  sk('e6-link', 6, 'grammar', 'Linking words', 'However, Therefore, For example', ['Linking words join ideas between sentences, usually with a comma after them.', 'Time: First, Next, Meanwhile, Finally.', 'Contrast: However, In contrast. Result: Therefore, As a result.', 'Adding: Furthermore, For example.'], e6link),
+  sk('e6-colon', 6, 'punctuation', 'Colons and semicolons', 'Bring three things: a hat, food and water.', ['A colon (:) goes after a full sentence to introduce a list: I have two pets: a cat and a dog.', 'A semicolon (;) joins two sentences that go closely together: It was late; we went home.', 'A comma alone can\'t join two sentences.'], e6colon),
+  sk('e6-apos', 6, 'punctuation', 'Apostrophes: all the rules', "apples, dogs', children's, its", ['Just more than one? No apostrophe: three apples.', "One owner: 's (the dog's bone). Many owners ending in s: s' (the dogs' bones).", "Plurals without s add 's: the children's hats.", "its = belongs to it. it's = it is or it has."], e6apos),
 ]
 /**
  * All the English skills the games and lessons ask: grammar, punctuation and reading. Within each year, grammar
  * and reading take turns, so the year's first focus skills (the first three not yet mastered) include both.
  */
-export const GRAMMAR: Skill[] = [1, 2, 3, 4].flatMap((y) => {
+export const GRAMMAR: Skill[] = [1, 2, 3, 4, 5, 6].flatMap((y) => {
   const g = GRAMMAR_ONLY.filter((s) => s.year === y), r = READING.filter((s) => s.year === y)
   return Array.from({ length: Math.max(g.length, r.length) }, (_, i) => [g[i], r[i]]).flat().filter((s): s is Skill => !!s)
 })
@@ -309,7 +634,15 @@ const FAULTS: Fault[] = [
   } },
   { label: 'Comma', year: 3, make: () => { const [start, items] = pick(LISTS); return { bad: `${start} ${items[0]} ${items[1]} and ${items[2]}.`, good: `${start} ${items[0]}, ${items[1]} and ${items[2]}.`, ask: 'Which word needs a comma after it?', answer: items[0], wrong: [items[1], 'and'], hint: 'Commas separate the items in a list.' } } },
   { label: 'Wrong word', year: 4, make: () => { const [s, a, w, why] = pick(HOMO.slice(0, 5)); const bad = s.replace('___', w[0]); return { bad, good: s.replace('___', a), ask: `What should "${w[0]}" be?`, answer: a, wrong: [w[0], w[1]], hint: why } } },
+  { label: 'Verb form', year: 5, make: () => { const [, s, a, w] = pick(PERFECT.filter((p) => p[0] < 3)); const bad = s.replace('___', w[0]); return { bad, good: s.replace('___', a), ask: `What should "${w[0]}" be?`, answer: a, wrong: [w[0], w[1]], hint: `After has, have or had, use "${a}".` } } },
+  { label: 'Comparing', year: 5, make: () => { const [, s, a, w] = pick(COMPARE.filter((c) => c[0] === 2)); const bad = s.replace('___', w[0]); return { bad, good: s.replace('___', a), ask: `What should "${w[0]}" be?`, answer: a, wrong: [w[0], w[1]], hint: 'good, better, best. bad, worse, worst.' } } },
+  { label: 'Tense mix-up', year: 6, make: () => { const [s, a, w, good] = pick(SHIFT); const fix = good.split(' ').find((x, i) => x !== s.split(' ')[i])!; return { bad: s, good, ask: `What should "${a}" be?`, answer: fix, wrong: [a, w[0]], hint: 'Keep the verbs in the same tense.' } } },
 ]
+/** Mistakes that could be named either way, so they aren't offered as the wrong name for each other. */
+const CLASH: Record<string, string[]> = {
+  'Past tense': ['Verb form', 'Tense mix-up'], 'Verb form': ['Past tense', 'Tense mix-up'], 'Tense mix-up': ['Past tense', 'Verb form'],
+  'Comparing': ['Wrong word'], 'Wrong word': ['Comparing'],
+}
 /**
  * A "fix the sentence" boss in the shape of a word problem: for each mistake, first say what kind of
  * mistake it is (the plan step), then fix it.
@@ -320,7 +653,7 @@ export function grammarBoss(year: number): WordProblem {
   const steps: WordStep[] = faults.map((f) => {
     const m = f.make()
     return {
-      planPrompt: `${m.bad}\nWhat needs fixing?`, plan: f.label, planWrong: two(FAULTS.map((x) => x.label), [f.label]), planHint: m.hint,
+      planPrompt: `${m.bad}\nWhat needs fixing?`, plan: f.label, planWrong: two(FAULTS.filter((x) => x.year <= Math.max(4, year)).map((x) => x.label), [f.label, ...(CLASH[f.label] ?? [])]), planHint: m.hint,
       calcPrompt: `${m.bad}\n${m.ask}`, expr: `${m.bad}\n${m.ask}`, answer: m.answer, wrong: m.wrong.filter((w) => w !== m.answer).slice(0, 2), numeric: 0,
     }
   })
@@ -332,7 +665,7 @@ export type Subject = 'maths' | 'english' | 'mix'
 /** Saved with the child's skill states under EN_KEY. */
 export interface EnState {
   kind: 'en'
-  /** grammar year being worked on, 1 to 4 */
+  /** English year being worked on, 1 to EN_TOP */
   wy: number
   /** what the arcade games ask */
   subject: Subject
@@ -340,6 +673,6 @@ export interface EnState {
   set?: Record<string, SkillSetting>
 }
 export const EN_KEY = 'en'
-export const EN_TOP = 4
+export const EN_TOP = 6
 /** Start a year below school year (like maths), so they start winning. */
 export const newEn = (schoolYear: number): EnState => ({ kind: 'en', wy: Math.max(1, Math.min(EN_TOP, schoolYear - 1)), subject: 'maths' })

@@ -1,5 +1,5 @@
 /*
- * Reading passages for the Reading screen, Years 1 to 4: one per year for each interest topic, so a child
+ * Reading passages for the Reading screen, Years 1 to 6: one per year for each interest topic, so a child
  * can read about what they like. Stories, facts, instructions, opinion pieces and a poem.
  *
  * Each question practises one of the reading skills (src/english/reading.ts), so answers here count towards
@@ -366,6 +366,226 @@ export const PASSAGES: Passage[] = [
       q('r3-next', 'What might happen next?', 'Mr Penn wakes up', ['Ivy goes to school', 'the door turns blue'], 'Mr Penn gave a sleepy cough.', 'sleepy cough'),
     ],
   },
+  /* ---------------- Years 5 and 6 ---------------- */
+  {
+    id: 'echidna', year: 5, topic: 'animals', kind: 'facts', title: 'The Echidna: A Spiky Puzzle',
+    paras: [
+      P('At first glance, an echidna looks like a small, spiky ball with a long nose.', 'But this shy Australian animal is one of the strangest creatures on Earth.'),
+      H('An egg-laying mammal', 'Echidnas are mammals, but unlike almost every other mammal, they lay eggs.', 'A mother lays a single soft egg and keeps it in a pouch on her belly.', 'After about ten days, a tiny baby called a puggle hatches.', 'It stays in the pouch until its spines start to grow.'),
+      H('A sticky dinner', 'Echidnas have no teeth.', 'Instead, they use their strong claws to break open ant nests and termite mounds.', 'Then they flick out a long, sticky tongue to scoop up the insects.'),
+      H('Staying safe', 'An echidna\'s spines are really stiff, thick hairs.', 'When danger comes, it curls into a prickly ball, or digs straight down into the soil until only its spines show.'),
+    ],
+    qs: [
+      q('r4-main', 'What is the text mostly about?', 'the echidna and how it lives', ['ants and termites', 'how all mammals lay eggs'], 'Look at the title and the headings: they are all about the echidna.'),
+      q('r1-find', 'What is a baby echidna called?', 'a puggle', ['a joey', 'a pup'], 'Look under "An egg-laying mammal".', 'called a puggle'),
+      q('r2-words', 'What does "single" mean here?', 'just one', ['very soft', 'a few'], 'A mother lays a single egg, then one baby hatches.', 'single soft egg'),
+      q('r3-why', 'Why does an echidna need a sticky tongue?', 'to scoop up insects, since it has no teeth', ['to clean its spines', 'to drink water'], 'Look under "A sticky dinner".', 'sticky tongue'),
+      q('r1-find', 'What does an echidna do when danger comes?', 'curls up or digs down', ['runs up a tree', 'swims away'], 'Look under "Staying safe".', 'curls into'),
+      q('r5-fact', '"One of the strangest creatures on Earth" is...', 'an opinion', ['a fact', 'a question'], '"Strangest" is what the writer thinks. Someone else might not agree.', 'strangest creatures'),
+    ],
+  },
+  {
+    id: 'blackout', year: 5, topic: 'space', kind: 'story', title: 'The Night the Lights Went Out',
+    paras: [
+      P('When the storm knocked out the power, the whole street went black.', 'Kai\'s little brother wailed, and Mum hunted through the drawers for candles.'),
+      P('"Brilliant," muttered Kai\'s sister, Nell, staring at her dead phone. "Just brilliant."'),
+      P('Kai pulled on his jacket and stepped into the backyard.', 'Above him, the clouds had cleared, and the sky was blazing with stars.', 'A pale, misty band stretched from one side of the sky to the other, like spilt milk.'),
+      P('"Nell, come and look!" he called.', 'Nell sighed loudly, but she came out.', 'For a long moment, neither of them said a word.'),
+      P('"That\'s the Milky Way," Nell whispered at last. "It\'s our galaxy. Every one of those stars is a sun."', 'Kai felt very small, and very lucky.'),
+      P('When the lights flickered back on an hour later, Nell reached over and switched off the porch light.', '"Five more minutes," she said.'),
+    ],
+    qs: [
+      q('r6-tone', 'When Nell says "Just brilliant," she really means...', 'this is annoying', ['this is wonderful', 'her phone works'], 'Her phone is dead. She says the opposite of what she means.', 'Just brilliant'),
+      q('r2-words', 'What does "blazing" mean here?', 'shining brightly', ['burning down', 'very hot'], 'The sky was full of bright stars.', 'blazing with stars'),
+      q('r4-sayings', '"Like spilt milk" describes...', 'the misty band across the sky', ['a mess in the kitchen', 'the storm clouds'], 'It is a simile. What was pale and misty?', 'spilt milk'),
+      q('r1-find', 'What is the Milky Way?', 'our galaxy', ['a cloud', 'a comet'], 'Nell tells Kai.', 'our galaxy'),
+      q('r1-feel', 'How did Kai feel looking at the stars?', 'small and lucky', ['bored', 'angry'], 'The story tells you.', 'very small'),
+      q('r3-clues', 'Why did Nell switch off the porch light?', 'so they could keep looking at the stars', ['to save power', 'because Mum asked'], 'Lights make stars hard to see. What did she say next?', 'switched off the porch light'),
+    ],
+  },
+  {
+    id: 'teamsport', year: 5, topic: 'sport', kind: 'opinion', title: 'Why Every Kid Should Play a Team Sport',
+    paras: [
+      P('Every child in Australia should play at least one team sport.', 'Whether it is netball, soccer, cricket or basketball, being part of a team is one of the best experiences you can have.'),
+      P('Firstly, team sport keeps you fit and healthy.', 'Kids who play sport run, jump and throw for hours without even noticing that they are exercising.'),
+      P('Secondly, you learn to work with others.', 'A team only wins when everyone plays their part, passes the ball and listens to the coach.'),
+      P('Finally, team sport teaches you how to lose.', 'Nobody wins every game, and learning to shake hands after a loss is a skill you will use for the rest of your life.'),
+      P('Some people say that team sport is too competitive.', 'However, most junior clubs care more about fun and fairness than about winning.'),
+      P('So grab your boots, find a local club, and give it a go!'),
+    ],
+    qs: [
+      q('r4-purpose', 'Why was it written?', 'to persuade', ['to inform', 'to entertain'], 'It tries to get you to join a team: "give it a go!"'),
+      q('r4-main', 'What is the writer\'s main opinion?', 'every child should play a team sport', ['netball is the best sport', 'winning matters most'], 'The first sentence says it. The rest gives reasons.', 'at least one team sport'),
+      q('r5-fact', 'Which of these is an opinion?', 'a team is one of the best experiences', ['netball is a team sport', 'nobody wins every game'], 'Look for a word like "best": it is what the writer thinks.', 'best experiences'),
+      q('r2-words', 'What does "competitive" mean here?', 'all about winning', ['very friendly', 'very tiring'], 'The next sentence talks about winning.', 'too competitive'),
+      q('r3-why', 'How does the writer answer "too competitive"?', 'junior clubs care about fun and fairness', ['you will win more games', 'coaches are always kind'], 'Look for "However".', 'fun and fairness'),
+      q('r1-find', 'What skill will you use for the rest of your life?', 'shaking hands after a loss', ['running fast', 'throwing a ball'], 'Look under the reason that starts "Finally".', 'rest of your life'),
+    ],
+  },
+  {
+    id: 'claw', year: 5, topic: 'dinos', kind: 'story', title: 'The Claw',
+    paras: [
+      P('The sun beat down on the dusty paddock as Ruby scraped at the red dirt with her brush.', 'She had been on the outback dinosaur dig for three days, and so far she had found nothing but rocks.'),
+      P('"Patience," said Dr Okafor, the palaeontologist in charge. "Fossils have waited a hundred million years. They can wait a little longer."'),
+      P('Ruby sighed and kept brushing.', 'Then her brush hit something smooth.', 'Slowly, carefully, she swept away the dirt.', 'A long, curved shape appeared, shiny and dark, with a sharp point at one end.'),
+      P('"Dr Okafor!" she called, trying not to shout. "I think it\'s a claw!"'),
+      P('Dr Okafor knelt beside her and peered at it through a magnifying glass for a long time.', 'Then a huge grin spread across her face.', '"Ruby," she said, "you may have just found a new kind of dinosaur."'),
+    ],
+    qs: [
+      q('r5-figure', '"The sun beat down" means...', 'it was very hot and sunny', ['the sun hit Ruby', 'it was raining'], 'The sun can\'t really beat. It means it shone down hard.', 'sun beat down'),
+      q('r2-words', 'What is a palaeontologist?', 'a scientist who studies fossils', ['a kind of dinosaur', 'a farmer'], 'She is in charge of a dinosaur dig.', 'palaeontologist in charge'),
+      q('r5-char', 'What is Ruby like?', 'patient and careful', ['lazy and careless', 'bossy and loud'], 'She kept brushing, slowly and carefully.', 'Slowly, carefully'),
+      q('r1-find', 'What did Ruby find?', 'a claw', ['a tooth', 'an egg'], 'Read what she called out.', 'it\'s a claw'),
+      q('r1-feel', 'How did Dr Okafor feel about the claw?', 'delighted', ['annoyed', 'bored'], 'Look at her face.', 'huge grin'),
+      q('r6-theme', 'What is the message of the story?', 'patience pays off', ['digging is boring', 'always shout when you find something'], 'Three days of nothing, but she kept going.'),
+    ],
+  },
+  {
+    id: 'nightreef', year: 5, topic: 'ocean', kind: 'poem', title: 'The Reef at Night',
+    paras: [
+      P('When the sun slips under the sea', 'and the reef turns blue and grey,', 'the night shift starts to wake up', 'from where it hid all day.'),
+      P('The coral opens tiny arms', 'to catch what drifts nearby,', 'a moray eel slides from its cave', 'with one unblinking eye.'),
+      P('A parrotfish blows a slimy bubble', 'and tucks itself inside,', 'while the octopus, master of disguise,', 'turns rock-coloured to hide.'),
+      P('So when you snorkel in the sun', 'and think you\'ve seen it all,', 'remember half the reef is waiting', 'for the night to fall.'),
+    ],
+    qs: [
+      q('r5-figure', '"The night shift starts to wake up" means...', 'night animals become busy', ['workers arrive', 'the sun rises'], 'A night shift works at night. Which creatures come out at night?', 'night shift'),
+      q('r1-find', 'Where does the parrotfish sleep?', 'inside a slimy bubble', ['in a cave', 'under the sand'], 'Read the third verse.', 'slimy bubble'),
+      q('r2-words', 'What does "unblinking" mean?', 'not closing', ['very sleepy', 'blinking fast'], 'Un- means not.', 'unblinking eye'),
+      q('r5-figure', '"Master of disguise" tells you the octopus...', 'is very good at hiding', ['wears a mask', 'is the boss of the reef'], 'Read the next line.', 'master of disguise'),
+      q('r3-why', 'Why does the octopus turn rock-coloured?', 'so it is hard to see', ['because it is cold', 'to look pretty'], 'The line tells you why.', 'rock-coloured'),
+      q('r4-main', 'What is the poem mostly about?', 'what happens on the reef at night', ['snorkelling in the day', 'how coral grows'], 'Every verse is about the reef after dark.'),
+    ],
+  },
+  {
+    id: 'broom', year: 5, topic: 'magic', kind: 'story', title: 'The Borrowed Broom',
+    paras: [
+      P('Hazel was not allowed to touch Grandma\'s broom.', 'It leaned in the corner of the kitchen, old and crooked, with bristles that twitched whenever someone walked past.'),
+      P('But Grandma had gone to the market, and the broom seemed to be watching Hazel with interest.', '"Just one tiny ride," Hazel whispered. "Around the garden. She\'ll never know."'),
+      P('The moment she sat on it, the broom shot straight up through the open window.', 'The garden shrank to the size of a postage stamp.', 'Hazel clung on, her knuckles white and her stomach somewhere near her shoes.'),
+      P('"Down!" she shouted. "Please, please go down!"', 'The broom did a lazy loop around a cloud, then zoomed home and dropped Hazel in a pile of leaves.'),
+      P('Grandma was standing at the gate with her shopping bags.', 'She raised one eyebrow.', '"I see you\'ve met Twiggy," she said. "Tomorrow, I\'ll teach you how to steer."'),
+    ],
+    qs: [
+      q('r5-figure', '"The garden shrank to the size of a postage stamp" shows...', 'she was very high up', ['the garden got smaller', 'she was posting a letter'], 'The garden didn\'t really shrink. It looked tiny from far above.', 'postage stamp'),
+      q('r5-figure', '"Her stomach somewhere near her shoes" means...', 'she felt sick with fright', ['she dropped her lunch', 'she was hungry'], 'It is an exaggeration for a sinking, scared feeling.', 'stomach somewhere'),
+      q('r6-tone', 'What is Hazel\'s tone when she shouts "Please, please go down!"?', 'pleading', ['bossy', 'calm'], 'Saying "please" twice is begging.', 'Please, please'),
+      q('r3-clues', 'Who is Twiggy?', 'the broom', ['Grandma\'s cat', 'Hazel\'s friend'], 'What had Hazel just ridden?', 'met Twiggy'),
+      q('r5-char', 'What is Grandma like?', 'calm and understanding', ['angry and strict', 'scared and upset'], 'She doesn\'t shout. She offers to teach Hazel.', 'how to steer'),
+      q('r3-next', 'What will probably happen tomorrow?', 'Grandma teaches Hazel to fly the broom', ['Hazel is sent to her room', 'the broom flies away for good'], 'Read the last thing Grandma says.', 'how to steer'),
+    ],
+  },
+  {
+    id: 'magpie', year: 6, topic: 'animals', kind: 'story', title: 'Swooping Season',
+    paras: [
+      P('Every September, the magpie in the big gum tree on Banksia Street declared war on Theo.', 'The moment his bike rolled past, a black-and-white shape would dive out of the branches, wings whooshing, beak snapping just above his helmet.'),
+      P('"I\'m going to get that bird," Theo announced, slamming his bag down on the kitchen table. "Tomorrow I\'ll take a water pistol and soak it."'),
+      P('Nan put down her cup of tea.', '"Have you ever wondered why it swoops?" she asked.', 'Theo shrugged. "Because it\'s evil?"'),
+      P('"Because it\'s a dad," said Nan. "Somewhere in that tree is a nest full of chicks. He doesn\'t know you\'re just riding to school. He thinks you\'re a giant coming for his babies."'),
+      P('Theo thought about that.', 'The next morning, he left five minutes early and took the long way round, past the park.', 'It added a few minutes to his ride, but nothing swooped.'),
+      P('Weeks later, he spotted three fluffy grey young magpies hopping clumsily across the oval, squawking for food.', 'Their dad stood guard nearby, and this time, he didn\'t even look at Theo.'),
+    ],
+    qs: [
+      q('r5-figure', '"Declared war on Theo" means the magpie...', 'kept attacking him', ['wrote him a letter', 'made friends with him'], 'It is a metaphor. Read what the magpie did when he rode past.', 'declared war'),
+      q('r5-char', 'At the start, what is Theo like?', 'angry and wanting revenge', ['calm and patient', 'scared of Nan'], 'What does he plan to do to the bird?', 'get that bird'),
+      q('r3-why', 'Why does the magpie swoop?', 'to protect its chicks', ['because it is evil', 'to steal Theo\'s lunch'], 'Nan explains it.', 'nest full of chicks'),
+      q('r3-clues', 'How did Theo solve the problem?', 'he went a different way to school', ['he soaked the magpie', 'he stopped riding'], 'Read what he did the next morning.', 'long way round'),
+      q('r3-clues', 'Why did the magpie ignore Theo at the end?', 'its chicks had grown up', ['it was asleep', 'Theo had a water pistol'], 'What had happened to the chicks by then?', 'didn\'t even look'),
+      q('r6-theme', 'What is the message of the story?', 'try to understand why others act as they do', ['magpies are dangerous', 'always carry a water pistol'], 'Theo stopped being angry once he understood the magpie.'),
+    ],
+  },
+  {
+    id: 'mars', year: 6, topic: 'space', kind: 'facts', title: 'Mars: Our Next Home?',
+    paras: [
+      P('Mars is the fourth planet from the Sun, and for hundreds of years, people have wondered whether we could one day live there.', 'Space agencies are now planning to send astronauts to Mars, but it would be one of the hardest journeys humans have ever attempted.'),
+      H('A long way from home', 'Depending on where the planets are in their orbits, the trip could take six to nine months.', 'Astronauts would need to carry all their food, water and air with them, because there would be nowhere to stop on the way.'),
+      H('A cold, red desert', 'Mars gets its rusty colour from iron in its dust.', 'Its air is very thin and mostly carbon dioxide, so humans could not breathe it.', 'The average temperature is about minus 60 degrees Celsius.'),
+      H('Why go?', 'Scientists believe Mars once had rivers and lakes.', 'If tiny living things ever existed there, finding signs of them would tell us that life might be common in the universe.'),
+      H('Is it worth it?', 'Some people argue that the money should be spent on solving problems on Earth instead.', 'Others say that exploring space has always led to inventions that help us at home.', 'What do you think?'),
+    ],
+    qs: [
+      q('r4-main', 'Which heading tells you about the weather on Mars?', 'A cold, red desert', ['Why go?', 'A long way from home'], 'Headings tell you what each part is about.'),
+      q('r1-find', 'Why is Mars red?', 'there is iron in its dust', ['it is very hot', 'its rivers are red'], 'Look under "A cold, red desert".', 'rusty colour'),
+      q('r3-why', 'Why couldn\'t humans breathe on Mars?', 'its air is thin and mostly carbon dioxide', ['it is too windy', 'it has too much oxygen'], 'Look under "A cold, red desert".', 'mostly carbon dioxide'),
+      q('r2-words', 'What does "attempted" mean?', 'tried', ['finished', 'forgotten'], 'Nobody has been to Mars yet.', 'attempted'),
+      q('r5-fact', '"Exploring space has always led to useful inventions" is...', 'what some people say', ['a proven fact', 'a question'], 'The writer says "Others say": it is their view.', 'Others say'),
+      q('r6-writer', 'Why does the writer end by asking what you think?', 'to get you to make up your own mind', ['to test your maths', 'because the facts are wrong'], 'The last part gives both sides, then asks you.', 'What do you think'),
+    ],
+  },
+  {
+    id: 'pass', year: 6, topic: 'sport', kind: 'story', title: 'The Pass',
+    paras: [
+      P('There was one minute left in the grand final, and the Kestrels were level with the Sharks at two goals each.', 'The crowd stamped on the metal stands so hard that the whole ground seemed to shake.'),
+      P('Lena dribbled the ball down the left wing, past one defender, then another.', 'This was her moment.', 'She had scored in every game that season, and everyone expected her to shoot.'),
+      P('But out of the corner of her eye, Lena saw Sophie standing alone near the far post.', 'Sophie was the quietest player on the team.', 'She had spent most of the season on the bench, and she had never scored a goal.'),
+      P('Two Sharks defenders closed in on Lena like a pair of jaws.', 'She had a split second to decide.'),
+      P('Lena chipped the ball across the box.', 'Sophie blinked, stuck out her foot, and the ball bounced off her boot and rolled, almost lazily, into the corner of the net.'),
+      P('The siren sounded.', 'For a moment Sophie just stood there, as if she couldn\'t believe it.', 'Then the whole team buried her in a cheering, screaming hug, and Lena cheered the loudest of all.'),
+    ],
+    qs: [
+      q('r6-tone', 'What is the mood at the start?', 'tense and exciting', ['calm and peaceful', 'sad and gloomy'], 'One minute left, a tied score and a shaking ground.', 'stamped on the metal stands'),
+      q('r3-why', 'Why did everyone expect Lena to shoot?', 'she had scored in every game', ['she was the captain', 'Sophie was hurt'], 'Read the second paragraph.', 'every game that season'),
+      q('r4-sayings', '"Closed in on Lena like a pair of jaws" means the defenders...', 'came at her from both sides', ['tried to bite her', 'were real sharks'], 'It is a simile: two defenders, like a top and bottom jaw.', 'pair of jaws'),
+      q('r5-char', 'What does passing to Sophie show about Lena?', 'she puts the team first', ['she was scared to shoot', 'she couldn\'t see the goal'], 'She gave up her own chance so a teammate could score.', 'chipped the ball'),
+      q('r1-feel', 'How did Sophie feel when she scored?', 'shocked, then thrilled', ['bored', 'angry'], 'She just stood there at first.', 'couldn\'t believe it'),
+      q('r6-theme', 'What is the message of the story?', 'helping others can matter more than glory', ['always take the shot', 'quiet players can\'t score'], 'Lena could have been the hero, but she chose to help Sophie.'),
+    ],
+  },
+  {
+    id: 'feathers', year: 6, topic: 'dinos', kind: 'facts', title: 'Dinosaurs with Feathers',
+    paras: [
+      P('For more than a hundred years, books and films showed dinosaurs as giant lizards with scaly, grey-green skin.', 'But in the last few decades, new discoveries have changed that picture completely.'),
+      H('The first feathers', 'In 1996, a farmer in China found the fossil of a small dinosaur called Sinosauropteryx.', 'Around its body was a fuzzy layer of thin, hair-like feathers, pressed into the rock.', 'It was the first time feathers had been found on a dinosaur that was clearly not a bird.'),
+      H('Colours from the past', 'Scientists have even worked out what colour some dinosaurs were.', 'By studying tiny shapes inside fossil feathers with powerful microscopes, they found that Sinosauropteryx had a tail striped with reddish-brown and white.'),
+      H('Not just for flying', 'Most feathered dinosaurs could not fly.', 'Their feathers probably kept them warm, helped them show off to a mate, or kept their eggs cosy in the nest.'),
+      H('Living dinosaurs', 'Today, most scientists agree that birds are a kind of dinosaur.', 'So the next time a pigeon pecks at your chips, remember: you are being robbed by a dinosaur!'),
+    ],
+    qs: [
+      q('r4-main', 'What is the main idea of the text?', 'many dinosaurs had feathers', ['all dinosaurs were grey', 'pigeons steal chips'], 'Every part of the text is about dinosaur feathers.'),
+      q('r1-find', 'Where was Sinosauropteryx found?', 'in China', ['in Australia', 'in a museum'], 'Look under "The first feathers".', 'farmer in China'),
+      q('r2-words', 'What does "decades" mean?', 'periods of ten years', ['dinosaur bones', 'scientists'], 'It is a measure of time, like a century.', 'few decades'),
+      q('r1-find', 'Besides flying, what could feathers be for?', 'keeping warm and showing off', ['digging and swimming', 'scaring away birds'], 'Look under "Not just for flying".', 'kept them warm'),
+      q('r5-fact', 'In "Their feathers probably kept them warm", what does "probably" show?', 'scientists are not completely sure', ['it is definitely true', 'it is the writer\'s joke'], '"Probably" means likely, but not proven.', 'probably'),
+      q('r6-writer', 'Why does the writer end with a pigeon stealing chips?', 'to make the idea fun and easy to picture', ['to warn you about pigeons', 'to sell bird seed'], 'It is a funny, everyday picture of a bird being a dinosaur.', 'pecks at your chips'),
+    ],
+  },
+  {
+    id: 'balloons', year: 6, topic: 'ocean', kind: 'opinion', title: 'Let\'s Stop Releasing Balloons',
+    paras: [
+      P('At weddings, school events and other celebrations, people sometimes let go of hundreds of balloons and watch them drift into the sky.', 'It looks beautiful, but what goes up must come down, and balloon releases should be banned.'),
+      P('Firstly, balloons are deadly to sea life.', 'Many released balloons end up in the ocean, where sea turtles mistake the floating rubber for jellyfish, one of their favourite foods.', 'Seabirds swallow them too, and the strings can tangle around their wings and necks.'),
+      P('Secondly, there is no such thing as a truly safe balloon.', 'Some are sold as "biodegradable", but they can take months or even years to break down in salt water, which is plenty of time to harm an animal.'),
+      P('Supporters of balloon releases say they are a harmless way to remember someone or to celebrate.', 'However, there are better choices that do no damage at all, such as blowing bubbles, planting a tree or lighting candles.'),
+      P('Some places in Australia already have laws against large balloon releases.', 'It is time for everyone else to follow.', 'Let\'s keep our celebrations colourful, and our oceans clean.'),
+    ],
+    qs: [
+      q('r4-purpose', 'Why was it written?', 'to persuade', ['to inform', 'to entertain'], 'It argues that something "should be banned".'),
+      q('r4-main', 'What does the writer want?', 'balloon releases to be banned', ['more balloons at weddings', 'turtles to eat more jellyfish'], 'The writer says it at the end of the first paragraph.', 'should be banned'),
+      q('r4-sayings', 'The saying "what goes up must come down" reminds us that the balloons...', 'land somewhere, often in the sea', ['float up for ever', 'are very cheap'], 'Read where released balloons end up.', 'must come down'),
+      q('r3-why', 'Why do turtles swallow balloons?', 'they think they are jellyfish', ['they like the taste of rubber', 'they are tangled in the strings'], 'Read the second paragraph.', 'mistake the floating rubber'),
+      q('r2-words', 'What does "biodegradable" mean?', 'able to break down naturally', ['made of rubber', 'safe to eat'], 'Read the rest of the sentence: "take months or even years to break down".', 'biodegradable'),
+      q('r6-writer', 'How does the writer deal with the other side\'s view?', 'suggests better choices instead', ['ignores it', 'agrees with it'], 'Look for "However".', 'better choices'),
+    ],
+  },
+  {
+    id: 'mapmaker', year: 6, topic: 'magic', kind: 'story', title: 'The Mapmaker\'s Apprentice',
+    paras: [
+      P('Nobody in the town of Wyncombe knew how old the mapmaker was.', 'Some said she had drawn the first map of the world; others said she had simply forgotten to stop living.'),
+      P('Ezra had been her apprentice for a year, but she had never let him touch the map in the locked glass case.', 'It showed a coastline he had never seen, with islands that drifted across the paper when no one was looking.'),
+      P('One stormy night, the mapmaker did not come home.', 'Her lamp was cold, and a note lay on the workbench in her spidery writing: "If I am not back by the full moon, follow the blue island."'),
+      P('Ezra\'s hands shook as he unlocked the case.', 'On the map, a tiny blue island was creeping towards the edge of the paper, and beside it, so small he almost missed it, was a dot of red ink in the shape of a boat.'),
+      P('He took a deep breath, rolled up the map and pulled on his coat.', 'Outside, the rain had stopped, and a full, silver moon was rising over the harbour.'),
+    ],
+    qs: [
+      q('r2-words', 'What is an apprentice?', 'someone learning a job from an expert', ['a kind of map', 'a sailor'], 'Ezra works for the mapmaker, but isn\'t allowed to touch the special map yet.', 'her apprentice'),
+      q('r5-figure', '"Forgotten to stop living" is a funny way of saying she was...', 'very, very old', ['very forgetful', 'very sick'], 'It is an exaggeration about her age.', 'forgotten to stop'),
+      q('r6-tone', 'What is the mood of the story?', 'mysterious', ['silly', 'peaceful'], 'A stormy night, a missing mapmaker and a magic map.'),
+      q('r3-clues', 'Who might the red boat on the map be?', 'the mapmaker', ['a storm', 'Ezra'], 'She is missing, and her note says to follow the blue island.', 'shape of a boat'),
+      q('r5-char', 'What does Ezra\'s choice show about him?', 'he is brave and loyal', ['he is greedy', 'he is lazy'], 'His hands shook, but he went anyway, to find her.', 'deep breath'),
+      q('r3-next', 'What will Ezra probably do next?', 'follow the blue island to find her', ['go back to bed', 'sell the map'], 'The note said "by the full moon". What is rising?', 'silver moon'),
+    ],
+  },
+
 ]
 export const PASSAGE: Record<string, Passage> = Object.fromEntries(PASSAGES.map((p) => [p.id, p]))
 

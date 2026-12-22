@@ -336,7 +336,7 @@ export const bare = (w: string) => w.replace(/^[^\p{L}\p{N}']+|[^\p{L}\p{N}']+$/
 
 /**
  * About how many words a minute a typical reader reads right, out loud, at the end of each school year
- * (the middle of the Hasbrouck and Tindal 2017 norms for Grades 1 to 4). A rough guide only.
+ * (the middle of the Hasbrouck and Tindal 2017 norms for Grades 1 to 6). A rough guide only.
  */
 export const TYPICAL_WCPM: Record<number, number> = { 1: 60, 2: 100, 3: 112, 4: 133, 5: 146, 6: 146 }
 

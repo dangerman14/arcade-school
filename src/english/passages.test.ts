@@ -7,12 +7,12 @@ const SKILLS = new Set(READING.map((s) => s.id))
 
 describe('reading passages', () => {
   it('has a passage for every topic in every year, with different ids', () => {
-    for (const t of TOPICS) for (const y of [1, 2, 3, 4]) expect(PASSAGES.some((p) => p.topic === t.id && p.year === y), `${t.id} year ${y}`).toBe(true)
+    for (const t of TOPICS) for (const y of [1, 2, 3, 4, 5, 6]) expect(PASSAGES.some((p) => p.topic === t.id && p.year === y), `${t.id} year ${y}`).toBe(true)
     expect(new Set(PASSAGES.map((p) => p.id)).size).toBe(PASSAGES.length)
   })
-  it('gets longer from Year 1 to Year 4', () => {
+  it('gets longer from Year 1 to Year 6', () => {
     const avg = (y: number) => { const ps = PASSAGES.filter((p) => p.year === y); return ps.reduce((a, p) => a + wordCount(p), 0) / ps.length }
-    for (const y of [2, 3, 4]) expect(avg(y)).toBeGreaterThan(avg(y - 1))
+    for (const y of [2, 3, 4, 5, 6]) expect(avg(y)).toBeGreaterThan(avg(y - 1))
     for (const p of PASSAGES.filter((x) => x.year === 1)) expect(wordCount(p), p.id).toBeLessThanOrEqual(60)
   })
   for (const p of PASSAGES) {

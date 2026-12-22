@@ -3,8 +3,8 @@ import { GRAMMAR, grammarBoss } from './grammar'
 import type { Tier } from '../curriculum/types'
 
 describe('grammar and punctuation', () => {
-  it('has skills for each of Years 1 to 4', () => {
-    for (const y of [1, 2, 3, 4]) expect(GRAMMAR.filter((s) => s.year === y).length).toBeGreaterThanOrEqual(5)
+  it('has skills for each of Years 1 to 6', () => {
+    for (const y of [1, 2, 3, 4, 5, 6]) expect(GRAMMAR.filter((s) => s.year === y).length).toBeGreaterThanOrEqual(5)
     expect(new Set(GRAMMAR.map((s) => s.id)).size).toBe(GRAMMAR.length)
   })
   for (const sk of GRAMMAR) {
@@ -38,7 +38,7 @@ describe('grammar and punctuation', () => {
     })
   }
   it('the fix-the-sentence boss has a plan and a fix for each mistake', () => {
-    for (const y of [1, 2, 3, 4]) for (let i = 0; i < 100; i++) {
+    for (const y of [1, 2, 3, 4, 5, 6]) for (let i = 0; i < 100; i++) {
       const P = grammarBoss(y)
       expect(P.english).toBe(true)
       expect(P.steps.length).toBe(y >= 3 ? 3 : 2)

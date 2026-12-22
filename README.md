@@ -33,29 +33,33 @@ Spelling and music are planned as further subjects.
   - Kids can star words to put them in "My words". Parents can add any listed word from the report.
   - The games ask about spelling too: when they play English, about 3 in 10 questions show one of the child's own words in its sentence with a gap ("Which spelling is right?"). Starred and still-learning words come up most. The wrong answers are typical mistakes, such as `jumpt`, `freind`, `becuase` and their / there / they're. Picking the wrong one brings the word back to practise in Spelling that day.
   - Bonus words: after 4 English answers right in a game (at most once a minute, the first no sooner than 45 seconds in), the game stops and a bonus word comes up. The child hears it and writes it the way they chose in Spelling (whole word, a letter at a time, or typed). Right first time gives the practice reward plus 5 coins (+8 in all). Either way it counts as spelling practice for that word, and a miss brings it back soon. Skip goes straight back to the game with nothing recorded. The game is frozen while the card is up.
-- **Grammar and punctuation, Years 1–4:** 22 skills from the Australian Curriculum Language strand. They cover:
-  - capital letters and end marks
+- **Grammar and punctuation, Years 1–6:** 35 skills from the Australian Curriculum Language strand. They cover:
+  - capital letters and end marks, and capitals for languages, special days, landmarks and titles (Year 5)
   - nouns, verbs, adjectives, adverbs and prepositions
-  - tense
-  - joining words
-  - pronouns
-  - contractions and apostrophes for owning
-  - commas in lists and after fronted adverbials
+  - tense, and keeping the tense the same (Year 6)
+  - joining words, and joining clauses with although, unless, until and while (Year 5)
+  - pronouns, and who, which, whose and where (Year 6)
+  - contractions and apostrophes for owning, then all the apostrophe rules together (Year 6)
+  - commas in lists, after fronted adverbials, after an opening clause and with names (Year 5)
   - speech marks
-  - their / there / they're
+  - their / there / they're, and other words people mix up: than / then, whose / who's, quiet / quite, should have (Year 5)
+  - modal verbs and how sure they sound, comparing (taller, tallest, better, best, fewer, less), has eaten / have seen (Year 5)
+  - active and passive, linking words (However, Therefore, As a result), colons and semicolons (Year 6)
 
   Above the games is a **Questions: Maths | English | Mix** switch. English plays in Star Blaster, Banner Brawl, Catapult Keep, Sky Hopper and Number Serpent ("Eat the NOUNS"). Their boss fights become "fix the sentence": first say what's wrong, then fix it. The other games stay maths.
 
   The skills use the same adaptive engine as maths, with their own working year. There are English lessons in Learn, and an English level and skill report in the parent area.
-- **Reading comprehension, Years 1–4:** 11 skills from the Australian Curriculum Literacy strand, asked alongside grammar as English questions (in the games, lessons, speed rounds and Today's plan):
+- **Reading comprehension, Years 1–6:** 17 skills from the Australian Curriculum Literacy strand, asked alongside grammar as English questions (in the games, lessons, speed rounds and Today's plan):
   - Year 1: finding it in the text (who, what, where, and "not"), how characters feel
   - Year 2: what happened first (then, before, after), word meaning from clues, who "he", "she" and "they" are
   - Year 3: why it happened (cause and effect), reading between the lines, what will happen next
   - Year 4: the main idea and the best title, why it was written (inform, persuade or entertain), sayings and similes
+  - Year 5: fact or opinion, what a character is like (honest, selfish, determined...), figurative language (exaggeration, personification, metaphors)
+  - Year 6: the message of a story, mood and tone (including sarcasm), who wrote it and for whom, and whether to trust it
 
   Each question is a short hand-written text of one or two sentences (`src/english/reading.ts`), a line each, then the question, with a hint that points to the clue. Names are swapped in for variety. Three tiers per skill: one plain sentence, then the answer in one of two sentences with the other as a distractor, then a twist ("not", "before", a feeling that changes, a saying). Within each year, grammar and reading skills take turns, so both are among the first focus skills. In the games, a three-line question shrinks to fit: every line is at most 46 characters, checked on screen in each game that asks English.
 - **Reading screen (📖 Reading on the home screen):** longer passages with questions, in `src/english/passages.ts`.
-  - The first time, the child picks what they like reading about: animals, space, sport, dinosaurs, the ocean, magic and dragons (they can change it any time). There is a passage for every topic in each of Years 1 to 4 (24 in all): stories, facts, instructions, opinion pieces and a poem, from about 45 words in Year 1 to about 120 in Year 4, with headings in some fact texts.
+  - The first time, the child picks what they like reading about: animals, space, sport, dinosaurs, the ocean, magic and dragons (they can change it any time). There is a passage for every topic in each of Years 1 to 6 (36 in all): stories, facts, instructions, opinion pieces and poems, from about 45 words in Year 1 to about 180 in Year 6, with headings in some fact texts.
   - The next passage is one not read yet at their English year, on a topic they like, then other topics, then a year easier, then a year harder. Read ones come back last, oldest first.
   - 🔊 Read to me plays a recording of the whole passage in the child's spelling voice (Maisie or Matilda), with each word lit up as it is read (Inworld TTS word timings, `npm run audio:passages`). Without a recording, the device's own voice reads it a sentence at a time.
   - 4 to 6 questions each, a mix of the reading skills. A wrong pick shows a hint and the child tries again. After a right answer, "show me where": the child taps the sentence that proves it. A wrong tap flashes red; after two, the right sentence is shown in yellow.

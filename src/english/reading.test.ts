@@ -6,8 +6,8 @@ import type { Tier } from '../curriculum/types'
 // The question format (3 different choices, short enough for the buttons, a question on its own line) is
 // checked for every English skill in grammar.test.ts. These are the checks only reading needs.
 describe('reading comprehension', () => {
-  it('has skills for each of Years 1 to 4, asked alongside grammar', () => {
-    for (const y of [1, 2, 3, 4]) expect(READING.filter((s) => s.year === y).length).toBeGreaterThanOrEqual(2)
+  it('has skills for each of Years 1 to 6, asked alongside grammar', () => {
+    for (const y of [1, 2, 3, 4, 5, 6]) expect(READING.filter((s) => s.year === y).length).toBeGreaterThanOrEqual(2)
     for (const s of READING) expect(GRAMMAR).toContain(s)
   })
   for (const sk of READING) {

@@ -103,6 +103,7 @@ describe("today's plan", () => {
     if (third.kind === 'word') { p.wordSolved(true); p.wordSolved(true) }
     else if (third.kind === 'bridge') { p.answer('y2-add', true, 1, 'bridge'); p.answer('y2-add', false, 1, 'bridge') }
     else if (third.kind === 'grammar') for (let i = 0; i < 8; i++) p.answer(third.skill!, true, 1, 'learn')
+    else if (third.kind === 'read') p.passageDone('any', 4, 4)
     else p.speedDone(third.skill!, 30_000)
     expect(planDone(p.plan()!)).toBe(true)
     expect(p.child.coins - coins).toBeGreaterThanOrEqual(PLAN_COINS)

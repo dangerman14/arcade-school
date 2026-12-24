@@ -172,6 +172,24 @@ label.check input { flex: none; width: 22px; min-height: 22px; }
 .win { background: rgba(63,163,155,.18); border: 3px solid var(--teal); padding: 14px; }
 .win b { font-size: 20px; display: block; margin-bottom: 6px; }
 
+/* hands-on lessons: fraction bars */
+.hands .fq { font-size: 22px; font-weight: 700; max-width: 34em; margin: 4px 0; }
+.hands .row { justify-content: center; }
+.hands.help { scroll-margin: 16px; width: min(100%, 720px); background: var(--panel2); border: 2px solid var(--ink); padding: 12px 14px; }
+.hands.help p { margin: 0; }
+.fbar { display: grid; grid-template-columns: 1fr 76px; gap: 12px; align-items: center; width: min(100%, 720px); }
+.fbar b { font-family: var(--px); font-weight: 400; font-size: 34px; text-align: left; }
+.fpieces { display: flex; height: 64px; border: 3px solid var(--ink); background: var(--cream); }
+.fpieces i { flex: 1; min-width: 0; border-right: 2px solid var(--ink); }
+.fpieces i.g { border-right-width: 6px; }
+.fpieces i:last-child { border-right: 0; }
+.fpieces i.f { background: var(--teal); }
+.fpieces.live { cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; box-shadow: 0 0 0 3px var(--sun); }
+.fpieces.live:focus-visible { outline-offset: 5px; }
+.fsay { min-height: 1.5em; margin: 4px 0; font-weight: 700; color: var(--cream2); }
+.fsay.ok { color: #8fe0d6; }
+.fsay.no { color: #ffc27a; }
+
 /* grid paper */
 .gtools { display: flex; flex-wrap: wrap; gap: 8px; }
 .paper { background: #f4ecd8; padding: 18px; display: flex; justify-content: center; border: 3px solid var(--ink); background-image: linear-gradient(#d9cfb5 1px, transparent 1px), linear-gradient(90deg, #d9cfb5 1px, transparent 1px); background-size: 24px 24px; }

@@ -41,24 +41,26 @@ export const isPrime = (n: number) => {
 /**
  * Build a question from an answer and candidate wrong answers.
  * Wrong answers that equal the answer or repeat are dropped; numeric
- * fallbacks keep it at 3 choices.
+ * fallbacks keep it at 3 choices. A wrong answer can say what mistake
+ * leads to it (`why`), which a lesson tells the child who picks it.
  */
 export function mk(
   skill: string,
   prompt: string,
   answer: number | string,
-  wrong: (number | string)[],
+  wrong: (number | string | { v: number | string; why: string })[],
   hint: string,
   fmt: (v: number) => string = neg,
 ): Question {
   const A = typeof answer === 'number' ? fmt(answer) : answer
-  const ws: string[] = []
-  for (const w of wrong) {
+  const ws: string[] = [], why: Record<string, string> = {}
+  for (const x of wrong) {
+    const w = typeof x === 'object' ? x.v : x
     if (typeof w === 'number' && (!Number.isFinite(w))) continue
     // Whole-number answer: odd decimals like 13.4 are giveaway distractors.
     if (typeof w === 'number' && typeof answer === 'number' && Number.isInteger(answer) && !Number.isInteger(w)) continue
     const s = typeof w === 'number' ? fmt(w) : w
-    if (s !== A && !ws.includes(s)) ws.push(s)
+    if (s !== A && !ws.includes(s)) { ws.push(s); if (typeof x === 'object') why[s] = x.why }
   }
   let k = 1
   while (ws.length < 2 && typeof answer === 'number') {
@@ -78,7 +80,7 @@ export function mk(
       if (s !== A && !ws.includes(s)) ws.push(s)
     }
   }
-  const picked = shuffle(ws).slice(0, 2)
+  const picked = shuffle(ws).slice(0, 2), said = picked.filter((s) => why[s])
   return {
     skill,
     prompt,
@@ -86,5 +88,6 @@ export function mk(
     choices: shuffle([A, ...picked]),
     hint,
     numeric: typeof answer === 'number' && /^−?\d+(\.\d+)?$/.test(A),
+    ...(said.length ? { why: Object.fromEntries(said.map((s) => [s, why[s]])) } : {}),
   }
 }

@@ -8,6 +8,9 @@ Spelling and music are planned as further subjects.
 
 - **Curriculum, Years 1–8:** 89 maths skills. Each skill has three difficulty tiers and a short lesson.
   - **Picture questions** (`src/curriculum/pictures.ts`, drawn by `pic.ts`): shapes (Y1), 3D objects, picture graphs and measuring with a ruler (Y2), column graphs, reading scales (jugs and thermometers), grid maps and chance with spinners (Y3), symmetry, angles and compass directions (Y4), coordinates, measuring angles with a protractor (the inner and outer scales) and area and perimeter on squared paper (Y5), nets of 3D objects, line graphs, and slides, flips and turns on a grid (Y6), angles on parallel lines and pie charts (Y7), volume of prisms and Venn diagrams (Y8). Each picture's answer is checked against the drawing in the tests (`pictures.test.ts`): the point at those coordinates, the squares counted, an L-shape that moves only one way, the angle rules at each crossing, one biggest pie slice. The time skills show a clock face for about half their questions. Each picture is one canvas drawing on a paper card, used in lessons, speed rounds, Banner Brawl (in the sky) and Catapult Keep (over the catapult); in Banner Brawl a picture adds 6 seconds to the timer. The other games never get a picture question: skills that always have a picture are left out there, and a question that happens to have one is asked again.
+- **Hands-on lessons** (`src/learn/handson.ts`, drawn by `HandsOn.tsx`): the child does something first and the rule comes after. So far this is Equivalent fractions (Year 4), with fraction bars: guess, shade a bar to match, cut the pieces smaller, test "add 1 to the top and bottom", then join pieces to simplify. Nothing in it is marked; the practice after it is. Other skills show their short teaching text.
+  - In practice, a wrong pick in this skill says what mistake leads to that answer ("It looks like you added 3 to the top and the bottom") instead of the general hint, and "Show me with bars" opens bars for that question (a second miss opens them by itself). The games still show the general hint.
+  - To add a skill: give it `hands` with its steps in `LESSONS`, give its wrong answers a `why` in `mk`, and give its questions `bars`.
 - **Adaptive engine:** It tracks mastery for each skill.
   - The tier goes up after a run of correct answers and down after misses. An answer that ran out of time counts half a miss and costs half as much mastery as a wrong one (the child may know it, just not quickly yet).
   - Mastered skills come back for spaced review after 1, 3, 7, 21 and 60 days.
@@ -144,7 +147,7 @@ The site is published to GitHub Pages by `.github/workflows/pages.yml` on every 
 | `src/engine/` | Adaptive engine and rewards (pure functions, tested) |
 | `src/lib/` | Store (localStorage or Supabase) and `Progress`, which links answers to rewards |
 | `src/games/` | Canvas arcade engine and the games. Each game implements `Game` from `engine.ts`. |
-| `src/learn/` | Grid paper and digit recognition |
+| `src/learn/` | Grid paper and digit recognition, and hands-on lessons |
 | `src/english/` | Spelling (word lists, spaced-review scheduler, audio playback) grammar and punctuation skills, and reading comprehension |
 | `src/screens/` | React screens |
 

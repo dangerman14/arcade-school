@@ -5,6 +5,7 @@ import type { Screen } from '../App'
 import { SKILL, SKILLS, wordProblem, type Question, type Skill, type Tier, type WordProblem } from '../curriculum'
 import { focusSkills } from '../engine/adaptive'
 import { GridPaper, gridNumbers, gridSum, type Kind, type Mode } from '../learn/gridpaper'
+import { HandsOn, BarHelp } from '../learn/HandsOn'
 import { speak, ask } from '../games/engine'
 import { TopBar } from './Hub'
 import { GRAMMAR_SKILL } from '../english/grammar'
@@ -49,9 +50,10 @@ function Lesson({ p, skillId, onGrid, english }: { p: Progress; skillId?: string
   const [q, setQ] = useState<Question>(() => skill.q(tier()))
   const [picked, setPicked] = useState<string[]>([])
   const [solved, setSolved] = useState(false)
+  const [bars, setBars] = useState(false) // the fraction bars for this question are open
   const others = focusSkills(p.states, wy, 'choice', ALL, pin).filter((s) => s.id !== sid)
 
-  const restart = (id: string) => { setSid(id); setPhase(p.states[id]?.seen ? 'practice' : 'teach'); setN(0); setRight(0); setQ(LOOK[id].q(p.states[id]?.tier ?? 1)); setPicked([]); setSolved(false) }
+  const restart = (id: string) => { setSid(id); setPhase(p.states[id]?.seen ? 'practice' : 'teach'); setN(0); setRight(0); setQ(LOOK[id].q(p.states[id]?.tier ?? 1)); setPicked([]); setSolved(false); setBars(false) }
   const choose = (c: string) => {
     if (solved || picked.includes(c)) return
     const first = picked.length === 0
@@ -61,12 +63,13 @@ function Lesson({ p, skillId, onGrid, english }: { p: Progress; skillId?: string
       p.answer(sid, first, tier(), 'learn')
     } else {
       if (first) p.answer(sid, false, tier(), 'learn')
+      if (!first && q.bars) setBars(true) // a second miss: see it instead of reading about it
       setPicked((x) => [...x, c])
     }
   }
   const next = () => {
     if (n + 1 >= LESSON_LEN) { setPhase('done'); p.lessonDone(); return }
-    setN(n + 1); setQ(skill.q(tier())); setPicked([]); setSolved(false)
+    setN(n + 1); setQ(skill.q(tier())); setPicked([]); setSolved(false); setBars(false)
   }
 
   return (
@@ -78,7 +81,8 @@ function Lesson({ p, skillId, onGrid, english }: { p: Progress; skillId?: string
           {others.map((s) => <option key={s.id} value={s.id}>{s.title}</option>)}
         </select>}
       </div>
-      {phase === 'teach' && (
+      {phase === 'teach' && skill.hands && <HandsOn key={sid} id={skill.hands} onDone={() => setPhase('practice')} />}
+      {phase === 'teach' && !skill.hands && (
         <div className="teach">
           {skill.teach.map((t, i) => <p key={i} className="tline"><span aria-hidden="true">▸</span>{t}</p>)}
           <div className="row"><button className="btn big" onClick={() => setPhase('practice')}>Let's practise</button>
@@ -96,7 +100,9 @@ function Lesson({ p, skillId, onGrid, english }: { p: Progress; skillId?: string
               <button key={c} className={`choice ${solved && c === q.answer ? 'ok' : ''} ${picked.includes(c) ? 'bad' : ''}`} onClick={() => choose(c)} disabled={picked.includes(c)}>{c}</button>
             ))}
           </div>
-          {picked.length > 0 && !solved && <p className="hint">Hint: {q.hint}</p>}
+          {picked.length > 0 && !solved && <p className="hint">{q.why?.[picked.at(-1)!] ?? `Hint: ${q.hint}`}</p>}
+          {picked.length > 0 && !solved && q.bars && !bars && <button className="btn ghost" onClick={() => setBars(true)}>Show me with bars</button>}
+          {bars && q.bars && <BarHelp key={n} {...q.bars} />}
           {solved && q.fixed && <p className="fixed">{q.fixed}</p>}
           {solved && <div className="row"><p className="okmsg">{picked.length ? `Yes, it's ${q.answer}. ${q.hint}` : 'Correct!'}</p><button className="btn" onClick={next} autoFocus>{n + 1 >= LESSON_LEN ? 'Finish' : 'Next'}</button></div>}
           <button className="link small" onClick={() => setPhase('teach')}>Show the lesson again</button>

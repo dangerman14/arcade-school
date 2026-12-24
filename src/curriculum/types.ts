@@ -5,6 +5,9 @@ export type YearLevel = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8
 /** A multiple-choice style question. Every game can use this. */
 import type { Pic } from './pic'
 
+/** A fraction as [top, bottom], not simplified */
+export type Frac = [number, number]
+
 export interface Question {
   skill: string
   /** Short form shown big, e.g. "7 × 8" or "x + 5 = 12, x = ?" */
@@ -19,6 +22,10 @@ export interface Question {
   numeric: boolean
   /** English: the sentence written correctly, shown as feedback in place of the prompt with the answer filled in */
   fixed?: string
+  /** Why a wrong choice is wrong, by the choice: shown in lessons in place of the hint */
+  why?: Record<string, string>
+  /** Fraction bars that show the answer: `of` is shaded, and a bar cut into `cut` pieces is shaded to match it */
+  bars?: { of: Frac; cut: number }
   /** a picture to look at: a clock, a shape, a graph… (src/curriculum/pic.ts) */
   pic?: Pic
 }
@@ -71,6 +78,8 @@ export interface Skill {
   blurb: string
   /** Short teaching card shown before first practice */
   teach: string[]
+  /** A hands-on lesson in place of the teaching card (src/learn/handson.ts) */
+  hands?: 'equivalent'
   prereq?: string[]
   q: (tier: Tier) => Question
   line?: (tier: Tier) => NumberLineQ

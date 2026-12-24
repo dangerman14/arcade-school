@@ -1,5 +1,5 @@
 import type { Skill, Tier } from './types'
-import { R, pick, mk, num, cents, money, frac, shuffle } from './util'
+import { R, pick, mk, num, cents, money, frac, shuffle, gcd } from './util'
 import { clockQ, TIMES as CLOCK } from './pictures'
 
 const T = <V,>(t: Tier, a: V, b: V, c: V): V => (t === 1 ? a : t === 2 ? b : c)
@@ -358,12 +358,29 @@ export const Y1_4: Skill[] = [
     id: 'y4-frac', year: 4, strand: 'number', title: 'Equivalent fractions',
     blurb: 'Fractions that are worth the same.',
     teach: ['1/2 = 2/4 = 4/8: multiply top and bottom by the same number.', '3/6 simplifies to 1/2.'],
+    hands: 'equivalent',
     prereq: ['y3-frac'],
     q: (t) => {
-      const d = pick([2, 3, 4, 5]), n = R(1, d - 1), k = R(2, T(t, 3, 4, 5))
-      return t === 3
-        ? mk('y4-frac', `Simplify ${n * k}/${d * k}`, frac(n, d), [`${n * k}/${d}`, `${n}/${d * k}`, frac(n + 1, d)], `Divide top and bottom by ${k}.`)
-        : mk('y4-frac', `${n}/${d} = ?/${d * k}`, n * k, [n + k, n * k + 1, d * k - n], `The bottom was multiplied by ${k}, so the top is too.`)
+      const d = pick([2, 3, 4, 5]), k = R(2, T(t, 3, 4, 5)), D = d * k
+      let n: number
+      // simplifying has to end at n/d, so n/d can't simplify further itself (2/4)
+      do n = R(1, d - 1); while (t === 3 && gcd(n, d) > 1)
+      if (t === 3) return {
+        ...mk('y4-frac', `Simplify ${n * k}/${D}`, `${n}/${d}`, [
+          { v: `${n * k}/${d}`, why: `You divided the bottom by ${k}, but not the top. Do the same to both.` },
+          { v: `${n}/${D}`, why: `You divided the top by ${k}, but not the bottom. Do the same to both.` },
+          { v: `${n + 1}/${d}`, why: `The bottom is right. Check the top: what is ${n * k} ÷ ${k}?` },
+        ], `Divide top and bottom by ${k}.`),
+        bars: { of: [n * k, D], cut: d },
+      }
+      return {
+        ...mk('y4-frac', `${n}/${d} = ?/${D}`, n * k, [
+          { v: n + D - d, why: `It looks like you added ${D - d} to the top and the bottom. Adding changes the size. Each piece was cut into ${k}, so multiply.` },
+          { v: n, why: `You kept the top the same. Each piece was cut into ${k}, so there are more shaded pieces now.` },
+          { v: n + k, why: `It looks like you added ${k}. Every shaded piece was cut into ${k}, so multiply by ${k}.` },
+        ], `The bottom was multiplied by ${k}, so the top is too.`),
+        bars: { of: [n, d], cut: D },
+      }
     },
     classify: () => { const base = pick([[1, 2], [1, 3], [3, 4], [2, 3]]); const g = `${base[0]}/${base[1]}`; return { skill: 'y4-frac', rule: `Eat fractions EQUAL to ${g}`, item: () => { const ok = Math.random() < 0.45; const k = R(2, 6); if (ok) return { label: `${base[0] * k}/${base[1] * k}`, ok }; return { label: `${base[0] * k + pick([1, -1])}/${base[1] * k}`, ok: false } } } },
     line: () => { const d = pick([4, 5, 8, 10]), n = R(1, d - 1); return { skill: 'y4-frac', lo: 0, hi: 1, value: n / d, label: `${n}/${d}`, ticks: pick([2, 4, 0]), fmt: (x) => num(Math.round(x * 100) / 100) } },
